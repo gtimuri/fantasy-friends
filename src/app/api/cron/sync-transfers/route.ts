@@ -1,11 +1,14 @@
+export const dynamic = 'force-dynamic';
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 
-const supabaseUrl = 'https://qslkygfonyhjxqfccwuz.supabase.co';
-const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFzbGt5Z2ZvbnloanhxZmNjd3V6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ2MzA2MTQsImV4cCI6MjEwMDIwNjYxNH0.buH42Q_IdZFWjSN7dzzCde6hfJ0HXi_8ws43b2jqOu4';
-const supabase = createClient(supabaseUrl, supabaseKey);
+// Берем ключи из переменных окружения Vercel! Никаких реальных ключей в тексте кода.
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY! 
+);
 
-const RAPIDAPI_KEY = '838cff68f2msh943854b4f7a0058p1a5ea0jsnce1bd692d69d';
+const RAPIDAPI_KEY = process.env.RAPIDAPI_KEY!;
 const RAPIDAPI_HOST = 'sportapi7.p.rapidapi.com';
 
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
