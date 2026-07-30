@@ -157,10 +157,17 @@ export default function SquadPage() {
   const currentSpent = selectedPlayers.reduce((sum, p) => sum + calculateAutomaticPrice(p), 0);
   const remainingBudget = Number((MAX_BUDGET - currentSpent).toFixed(1));
 
-  // Топ игроков тура: фильтруем строго по командам АПЛ (есть в TEAM_COLORS) и сортируем по очкам
+  // Топ игроков тура: фильтруем по АПЛ, сначала по очкам, а при равных очках — по стоимости (самые дорогие топы сверху)
   const topPerformers = useMemo(() => {
     const aplPlayers = players.filter(p => p.teams?.name && TEAM_COLORS[p.teams.name]);
-    return [...aplPlayers].sort((a, b) => (b.total_points || 0) - (a.total_points || 0)).slice(0, 5);
+    return [...aplPlayers].sort((a, b) => {
+      const pointsB = b.total_points || 0;
+      const pointsA = a.total_points || 0;
+      if (pointsB !== pointsA) {
+        return pointsB - pointsA;
+      }
+      return calculateAutomaticPrice(b) - calculateAutomaticPrice(a);
+    }).slice(0, 5);
   }, [players]);
 
   const starterIds = useMemo(() => {
@@ -774,8 +781,8 @@ export default function SquadPage() {
               <div className="bg-[#12141a]/80 backdrop-blur-xl p-5 rounded-2xl border border-white/[0.06] shadow-2xl space-y-4">
                 <div className="flex justify-between items-center border-b border-white/[0.06] pb-3">
                   <div>
-                    <h3 className="text-sm font-black uppercase tracking-wider text-white">Топ игроков АПЛ</h3>
-                    <p className="text-[10px] text-zinc-400 mt-0.5">Лидеры по набранным очкам</p>
+                    <h3 className="text-sm font-black uppercase tracking-wider text-white">Топ игроков тура</h3>
+                    <p className="text-[10px] text-zinc-400 mt-0.5">Лидеры по очкам и стоимости</p>
                   </div>
                   <span className="text-xl">🔥</span>
                 </div>
