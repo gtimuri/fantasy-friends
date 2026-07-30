@@ -644,6 +644,9 @@ export default function SquadPage() {
                       <div key={p.id} className="flex justify-between items-center bg-[#060709] p-3 rounded-xl border border-white/[0.04] text-sm">
                         <div className="flex items-center gap-3">
                           <span className="text-zinc-500 font-black text-xs w-7 bg-white/[0.03] py-1 text-center rounded-lg">{getRuPosition(p.position)}</span> 
+                          <button onClick={() => setInfoPlayer(p)} className="w-6 h-6 flex items-center justify-center text-blue-400 bg-blue-500/10 rounded-lg text-xs font-black shrink-0 hover:bg-blue-500/20 transition">
+                            <InfoIcon />
+                          </button>
                           {p.teams?.logo_url && <img src={p.teams.logo_url} alt={p.teams.name} className="w-4 h-4 object-contain shrink-0" />}
                           <span className="font-bold text-white">{p.name}</span>
                           {p.id === captainId && <span className="text-[#00e676] text-xs font-black bg-[#00e676]/10 px-2 py-0.5 rounded-md">(C)</span>}
@@ -763,6 +766,9 @@ export default function SquadPage() {
                     <div key={player.id} className="flex items-center justify-between bg-[#060709] p-3 rounded-xl border border-white/[0.04] hover:border-white/10 transition">
                       <div className="flex items-center gap-3">
                         <span className="text-zinc-500 font-black text-xs w-5 text-center">{idx + 1}</span>
+                        <button onClick={() => setInfoPlayer(player)} className="w-6 h-6 flex items-center justify-center text-blue-400 bg-blue-500/10 rounded-lg text-xs font-black shrink-0 hover:bg-blue-500/20 transition">
+                          <InfoIcon />
+                        </button>
                         <PlayerAvatar id={player.id} name={player.name} className="w-8 h-8 rounded-lg shrink-0" />
                         <div>
                           <div className="font-extrabold text-white text-xs">{player.name}</div>
