@@ -117,6 +117,7 @@ export default function SquadPage() {
   const [savedViceCaptainId, setSavedViceCaptainId] = useState<number | null>(null);
 
   const [savedPlayerIds, setSavedPlayerIds] = useState<number[]>([]);
+  const [savedStartersCount, setSavedStartersCount] = useState<number>(11);
   const [selectedPlayerIds, setSelectedPlayerIds] = useState<number[]>([]);
   const [isTransferMode, setIsTransferMode] = useState<boolean>(false);
   
@@ -161,6 +162,10 @@ export default function SquadPage() {
     });
     return ids;
   }, [selectedPlayers, currentFormation]);
+
+  const currentBenchIds = useMemo(() => {
+    return selectedPlayerIds.filter(id => !starterIds.includes(id));
+  }, [selectedPlayerIds, starterIds]);
   
   useEffect(() => {
     async function initData() {
@@ -212,6 +217,7 @@ export default function SquadPage() {
         const loadedBench = teamData.bench || [];
         const allLoaded = [...loadedStarters, ...loadedBench];
         setSavedPlayerIds(allLoaded);
+        setSavedStartersCount(loadedStarters.length);
         setSelectedPlayerIds(allLoaded);
 
         setCaptainId(teamData.captain_id || null);
@@ -283,10 +289,17 @@ export default function SquadPage() {
     setDraggedPlayerId(null);
   };
 
-  const hasUnsavedChanges = 
-    JSON.stringify([...selectedPlayerIds].sort()) !== JSON.stringify([...savedPlayerIds].sort()) ||
-    captainId !== savedCaptainId ||
-    viceCaptainId !== savedViceCaptainId;
+  const hasUnsavedChanges = useMemo(() => {
+    const savedStarters = savedPlayerIds.slice(0, savedStartersCount);
+    const savedBench = savedPlayerIds.slice(savedStartersCount);
+
+    const startersChanged = JSON.stringify(starterIds) !== JSON.stringify(savedStarters);
+    const benchChanged = JSON.stringify(currentBenchIds) !== JSON.stringify(savedBench);
+    const captainChanged = captainId !== savedCaptainId;
+    const viceCaptainChanged = viceCaptainId !== savedViceCaptainId;
+
+    return startersChanged || benchChanged || captainChanged || viceCaptainChanged;
+  }, [starterIds, currentBenchIds, savedPlayerIds, savedStartersCount, captainId, savedCaptainId, viceCaptainId, savedViceCaptainId]);
 
   const canSave = selectedPlayerIds.length === MAX_PLAYERS && hasUnsavedChanges;
 
@@ -317,6 +330,7 @@ export default function SquadPage() {
   };
 
   const saveToDatabase = async (teamName: string, starters: number[], bench: number[], cap: number | null, vice: number | null) => {
+    const combined = [...starters, ...bench];
     const { error } = await supabase
       .from('user_teams')
       .upsert({ 
@@ -332,7 +346,8 @@ export default function SquadPage() {
     if (error) {
       alert('Ошибка при сохранении команды: ' + error.message);
     } else {
-      setSavedPlayerIds([...starters, ...bench]);
+      setSavedPlayerIds(combined);
+      setSavedStartersCount(starters.length);
       setSavedCaptainId(cap);
       setSavedViceCaptainId(vice);
       setUserTeamName(teamName);
@@ -429,7 +444,10 @@ export default function SquadPage() {
         if (player) setInfoPlayer(player);
         return;
       }
+      
+      // Автоматически переключаем вкладку рынка на нужную позицию при клике на слот на поле
       setActiveTab(expectedRole);
+      setIsTransferMode(true);
     };
 
     if (!player) {
