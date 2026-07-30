@@ -16,6 +16,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Fantasy Football",
   description: "Create your ultimate fantasy squad",
+  referrer: "no-referrer",
 };
 
 export default function RootLayout({
