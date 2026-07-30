@@ -754,6 +754,7 @@ export default function SquadPage() {
                             <div className="font-extrabold text-white text-xs">{player.name}</div>
                             <div className="text-[10px] text-zinc-400 flex items-center gap-1.5 mt-0.5">
                               <span className="font-bold text-zinc-300 bg-white/[0.05] px-1.5 py-0.2 rounded">{getRuPosition(player.position)}</span>
+                              {player.teams?.logo_url && <img src={player.teams.logo_url} alt={player.teams?.name} className="w-3.5 h-3.5 object-contain shrink-0" />}
                               <span>{player.teams?.name}</span>
                             </div>
                           </div>
@@ -800,6 +801,7 @@ export default function SquadPage() {
                           <div className="font-extrabold text-white text-xs">{player.name}</div>
                           <div className="text-[10px] text-zinc-400 flex items-center gap-1.5 mt-0.5">
                             <span className="font-bold text-zinc-300 bg-white/[0.05] px-1.5 py-0.2 rounded">{getRuPosition(player.position)}</span>
+                            {player.teams?.logo_url && <img src={player.teams.logo_url} alt={player.teams?.name} className="w-3.5 h-3.5 object-contain shrink-0" />}
                             <span>{player.teams?.name}</span>
                           </div>
                         </div>
