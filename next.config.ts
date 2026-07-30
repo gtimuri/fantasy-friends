@@ -1,7 +1,22 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  images: {
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'api.sofascore.app',
+        port: '',
+        pathname: '/api/v1/team/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'img.sofascore.com',
+        port: '',
+        pathname: '/api/v1/player/**',
+      }
+    ],
+  },
 };
 
 export default nextConfig;
