@@ -93,6 +93,14 @@ const getRuPosition = (pos: string) => {
   }
 };
 
+const TEAM_COLORS: Record<string, string> = {
+  'Arsenal': '#ef0107', 'Aston Villa': '#670e36', 'Bournemouth': '#b91c1c', 'Brentford': '#e31b23',
+  'Brighton & Hove Albion': '#0057b8', 'Chelsea': '#034694', 'Coventry City': '#002b49', 'Crystal Palace': '#1b458f',
+  'Everton': '#003399', 'Fulham': '#ffffff', 'Hull City': '#ff6600', 'Ipswich Town': '#0000ff',
+  'Leeds United': '#ffffff', 'Liverpool FC': '#c8102e', 'Manchester City': '#6cabdd', 'Manchester United': '#da291c',
+  'Newcastle United': '#241f20', 'Nottingham Forest': '#dd1021', 'Sunderland': '#eb172b', 'Tottenham Hotspur': '#132257'
+};
+
 export default function SquadPage() {
   const [gameweek, setGameweek] = useState<{id: number, name: string, deadline: string} | null>(null);
   const [fixtures, setFixtures] = useState<Fixture[]>([]);
@@ -149,8 +157,10 @@ export default function SquadPage() {
   const currentSpent = selectedPlayers.reduce((sum, p) => sum + calculateAutomaticPrice(p), 0);
   const remainingBudget = Number((MAX_BUDGET - currentSpent).toFixed(1));
 
+  // Топ игроков тура: фильтруем строго по командам АПЛ (есть в TEAM_COLORS) и сортируем по очкам
   const topPerformers = useMemo(() => {
-    return [...players].sort((a, b) => (b.total_points || 0) - (a.total_points || 0)).slice(0, 5);
+    const aplPlayers = players.filter(p => p.teams?.name && TEAM_COLORS[p.teams.name]);
+    return [...aplPlayers].sort((a, b) => (b.total_points || 0) - (a.total_points || 0)).slice(0, 5);
   }, [players]);
 
   const starterIds = useMemo(() => {
@@ -416,14 +426,6 @@ export default function SquadPage() {
 
   const totalPages = Math.ceil(filteredAndSortedPlayers.length / ITEMS_PER_PAGE);
   const paginatedPlayers = filteredAndSortedPlayers.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
-  
-  const TEAM_COLORS: Record<string, string> = {
-    'Arsenal': '#ef0107', 'Aston Villa': '#670e36', 'Bournemouth': '#b91c1c', 'Brentford': '#e31b23',
-    'Brighton & Hove Albion': '#0057b8', 'Chelsea': '#034694', 'Coventry City': '#002b49', 'Crystal Palace': '#1b458f',
-    'Everton': '#003399', 'Fulham': '#ffffff', 'Hull City': '#ff6600', 'Ipswich Town': '#0000ff',
-    'Leeds United': '#ffffff', 'Liverpool FC': '#c8102e', 'Manchester City': '#6cabdd', 'Manchester United': '#da291c',
-    'Newcastle United': '#241f20', 'Nottingham Forest': '#dd1021', 'Sunderland': '#eb172b', 'Tottenham Hotspur': '#132257'
-  };
 
   const getJerseyColor = (player: Player, isBench: boolean) => {
     if (isBench) return '#3f3f46';
@@ -445,7 +447,6 @@ export default function SquadPage() {
         return;
       }
       
-      // Автоматически переключаем вкладку рынка на нужную позицию при клике на слот на поле
       setActiveTab(expectedRole);
       setIsTransferMode(true);
     };
@@ -773,7 +774,7 @@ export default function SquadPage() {
               <div className="bg-[#12141a]/80 backdrop-blur-xl p-5 rounded-2xl border border-white/[0.06] shadow-2xl space-y-4">
                 <div className="flex justify-between items-center border-b border-white/[0.06] pb-3">
                   <div>
-                    <h3 className="text-sm font-black uppercase tracking-wider text-white">Топ игроков тура</h3>
+                    <h3 className="text-sm font-black uppercase tracking-wider text-white">Топ игроков АПЛ</h3>
                     <p className="text-[10px] text-zinc-400 mt-0.5">Лидеры по набранным очкам</p>
                   </div>
                   <span className="text-xl">🔥</span>
