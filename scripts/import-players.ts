@@ -1,0 +1,78 @@
+import { config } from 'dotenv';
+config({ path: '.env.local' });
+import { createClient } from '@supabase/supabase-js';
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL as string;
+const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY as string;
+const supabase = createClient(supabaseUrl, supabaseKey);
+
+const headers = {
+  'x-rapidapi-key': process.env.RAPIDAPI_KEY as string,
+  'x-rapidapi-host': 'sportapi7.p.rapidapi.com',
+};
+
+async function importPlayers() {
+  console.log('📥 Получаем список команд из базы данных...');
+  const { data: teams, error: teamsError } = await supabase.from('teams').select('id, name');
+
+  if (teamsError || !teams) {
+    console.error('❌ Ошибка при получении команд:', teamsError);
+    return;
+  }
+
+  console.log(`✅ Найдено команд в базе: ${teams.length}\n`);
+
+  for (const team of teams) {
+    console.log(`🔄 Загружаем игроков для команды: ${team.name} (ID: ${team.id})...`);
+    const url = `https://sportapi7.p.rapidapi.com/api/v1/team/${team.id}/players`;
+
+    try {
+      const res = await fetch(url, { headers });
+      if (!res.ok) {
+        console.error(`  ❌ Ошибка HTTP для команды ${team.name}: ${res.status}`);
+        continue;
+      }
+
+      const data = await res.json();
+      const list = data.players || [];
+
+      if (list.length === 0) {
+        console.log(`  ⚠️ Игроки не найдены для ${team.name}`);
+        continue;
+      }
+
+      const playersToUpsert = list.map((item: any) => {
+        const p = item.player;
+        return {
+          id: p.id,
+          team_id: team.id,
+          name: p.name,
+          slug: p.slug || null,
+          short_name: p.shortName || null,
+          position: p.position || 'M', // G, D, M, F
+          jersey_number: p.jerseyNumber ? parseInt(p.jerseyNumber, 10) : (p.shirtNumber || null),
+        };
+      });
+
+      const { error: upsertError } = await supabase
+        .from('players')
+        .upsert(playersToUpsert, { onConflict: 'id' });
+
+      if (upsertError) {
+        console.error(`  ❌ Ошибка сохранения игроков команды ${team.name}:`, upsertError.message);
+      } else {
+        console.log(`  ✅ Успешно сохранено игроков: ${playersToUpsert.length}`);
+      }
+
+      // Небольшая задержка, чтобы не превысить лимиты API
+      await new Promise((resolve) => setTimeout(resolve, 500));
+
+    } catch (err) {
+      console.error(`  ❌ Ошибка при обработке ${team.name}:`, err);
+    }
+  }
+
+  console.log('\n🎉 Импорт всех игроков завершен!');
+}
+
+importPlayers();
