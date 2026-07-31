@@ -117,13 +117,14 @@ export default function SquadPage() {
   const [savedViceCaptainId, setSavedViceCaptainId] = useState<number | null>(null);
 
   const [savedPlayerIds, setSavedPlayerIds] = useState<number[]>([]);
-  const [savedStartersCount, setSavedStartersCount] = useState<number>(11);
   const [selectedPlayerIds, setSelectedPlayerIds] = useState<number[]>([]);
+  const [starterIds, setStarterIds] = useState<number[]>([]);
+  const [savedStarterIds, setSavedStarterIds] = useState<number[]>([]);
   const [isTransferMode, setIsTransferMode] = useState<boolean>(false);
+  const [swapSourceId, setSwapSourceId] = useState<number | null>(null);
   
   const [draggedPlayerId, setDraggedPlayerId] = useState<number | null>(null);
   const [dragOverPlayerId, setDragOverPlayerId] = useState<number | null>(null);
-
 
   const [squadView, setSquadView] = useState<'pitch' | 'list'>('pitch');
   const [infoPlayer, setInfoPlayer] = useState<Player | null>(null);
@@ -145,25 +146,25 @@ export default function SquadPage() {
     .map(id => players.find(p => p.id === id))
     .filter((p): p is Player => p !== undefined);
 
-  // Auto-detect formation from selected players composition
-  // Bench is always fixed: 1G + 1D + 1M + 1F
-  // Starters = total per position - 1 (bench)
+  // Auto-detect formation from explicit starterIds
+  const starterPlayers = useMemo(() =>
+    starterIds.map(id => players.find(p => p.id === id)).filter((p): p is Player => !!p),
+    [starterIds, players]
+  );
+
   const currentFormation = useMemo(() => {
     const counts = { G: 0, D: 0, M: 0, F: 0 };
-    selectedPlayers.forEach(p => {
+    starterPlayers.forEach(p => {
       if (counts[p.position as keyof typeof counts] !== undefined) {
         counts[p.position as keyof typeof counts]++;
       }
     });
-    return {
-      G: 1, // always 1 starting GK
-      D: Math.max(counts.D - 1, 0),
-      M: Math.max(counts.M - 1, 0),
-      F: Math.max(counts.F - 1, 0),
-    };
-  }, [selectedPlayers]);
+    return counts;
+  }, [starterPlayers]);
 
-  const formationStr = `${currentFormation.D}-${currentFormation.M}-${currentFormation.F}`;
+  const formationStr = currentFormation.D + currentFormation.M + currentFormation.F > 0
+    ? `${currentFormation.D}-${currentFormation.M}-${currentFormation.F}`
+    : '—';
 
   const currentSpent = selectedPlayers.reduce((sum, p) => sum + calculateAutomaticPrice(p), 0);
   const remainingBudget = Number((MAX_BUDGET - currentSpent).toFixed(1));
@@ -181,19 +182,14 @@ export default function SquadPage() {
     }).slice(0, 5);
   }, [players]);
 
-  const starterIds = useMemo(() => {
-    const ids: number[] = [];
-    ['G', 'D', 'M', 'F'].forEach(role => {
-      const count = currentFormation[role as keyof typeof currentFormation] || 0;
-      const rolePlayers = selectedPlayers.filter(p => p.position === role);
-      ids.push(...rolePlayers.slice(0, count).map(p => p.id));
-    });
-    return ids;
-  }, [selectedPlayers, currentFormation]);
-
   const currentBenchIds = useMemo(() => {
     return selectedPlayerIds.filter(id => !starterIds.includes(id));
   }, [selectedPlayerIds, starterIds]);
+
+  const benchPlayers = useMemo(() =>
+    currentBenchIds.map(id => players.find(p => p.id === id)).filter((p): p is Player => !!p),
+    [currentBenchIds, players]
+  );
   
   useEffect(() => {
     async function initData() {
@@ -245,8 +241,9 @@ export default function SquadPage() {
         const loadedBench = teamData.bench || [];
         const allLoaded = [...loadedStarters, ...loadedBench];
         setSavedPlayerIds(allLoaded);
-        setSavedStartersCount(loadedStarters.length);
         setSelectedPlayerIds(allLoaded);
+        setStarterIds(loadedStarters);
+        setSavedStarterIds([...loadedStarters]);
 
         setCaptainId(teamData.captain_id || null);
         setSavedCaptainId(teamData.captain_id || null);
@@ -274,6 +271,14 @@ export default function SquadPage() {
     e.dataTransfer.effectAllowed = 'move';
   };
 
+  // GK only swaps with GK; D/M/F can swap with any D/M/F
+  const canSwapPlayers = (p1: Player, p2: Player) => {
+    if (p1.position === 'G' || p2.position === 'G') {
+      return p1.position === 'G' && p2.position === 'G';
+    }
+    return true;
+  };
+
   const handleDrop = (e: React.DragEvent, targetPlayerId?: number) => {
     e.preventDefault();
     if (!draggedPlayerId || !targetPlayerId || draggedPlayerId === targetPlayerId) {
@@ -283,20 +288,28 @@ export default function SquadPage() {
 
     const draggedPlayer = players.find(p => p.id === draggedPlayerId);
     const targetPlayer = players.find(p => p.id === targetPlayerId);
-
     if (!draggedPlayer || !targetPlayer) return;
 
-    if (draggedPlayer.position !== targetPlayer.position) {
-      alert('Можно менять местами только игроков одной позиции!');
+    if (!canSwapPlayers(draggedPlayer, targetPlayer)) {
+      alert('ВР можно менять только с ВР!');
       setDraggedPlayerId(null);
       return;
+    }
+
+    // Swap in starterIds if one is starter and other is bench
+    const draggedIsStarter = starterIds.includes(draggedPlayerId);
+    const targetIsStarter = starterIds.includes(targetPlayerId);
+    if (draggedIsStarter !== targetIsStarter) {
+      setStarterIds(prev => prev.map(id =>
+        id === draggedPlayerId ? targetPlayerId :
+        id === targetPlayerId ? draggedPlayerId : id
+      ));
     }
 
     setSelectedPlayerIds(prevIds => {
       const newIds = [...prevIds];
       const draggedIdx = newIds.indexOf(draggedPlayerId);
       const targetIdx = newIds.indexOf(targetPlayerId);
-      
       if (draggedIdx > -1 && targetIdx > -1) {
         newIds[draggedIdx] = targetPlayerId;
         newIds[targetIdx] = draggedPlayerId;
@@ -306,17 +319,36 @@ export default function SquadPage() {
     setDraggedPlayerId(null);
   };
 
-  const hasUnsavedChanges = useMemo(() => {
-    const savedStarters = savedPlayerIds.slice(0, savedStartersCount);
-    const savedBench = savedPlayerIds.slice(savedStartersCount);
+  // Substitution: select bench player, then pick starter to swap with
+  const handleSwapSelect = (benchPlayerId: number) => {
+    setSwapSourceId(prev => prev === benchPlayerId ? null : benchPlayerId);
+  };
 
-    const startersChanged = JSON.stringify(starterIds) !== JSON.stringify(savedStarters);
-    const benchChanged = JSON.stringify(currentBenchIds) !== JSON.stringify(savedBench);
+  const handleSwapTarget = (starterPlayerId: number) => {
+    if (!swapSourceId) return;
+    const benchPlayer = players.find(p => p.id === swapSourceId);
+    const starterPlayer = players.find(p => p.id === starterPlayerId);
+    if (!benchPlayer || !starterPlayer || !canSwapPlayers(benchPlayer, starterPlayer)) return;
+    setStarterIds(prev => prev.map(id => id === starterPlayerId ? swapSourceId : id));
+    setSwapSourceId(null);
+  };
+
+  const isValidSwapTarget = (playerId: number) => {
+    if (!swapSourceId || !starterIds.includes(playerId)) return false;
+    const benchPlayer = players.find(p => p.id === swapSourceId);
+    const starterPlayer = players.find(p => p.id === playerId);
+    if (!benchPlayer || !starterPlayer) return false;
+    return canSwapPlayers(benchPlayer, starterPlayer);
+  };
+
+  const hasUnsavedChanges = useMemo(() => {
+    const startersChanged = JSON.stringify([...starterIds].sort()) !== JSON.stringify([...savedStarterIds].sort());
+    const playersChanged = JSON.stringify([...selectedPlayerIds].sort()) !== JSON.stringify([...savedPlayerIds].sort());
     const captainChanged = captainId !== savedCaptainId;
     const viceCaptainChanged = viceCaptainId !== savedViceCaptainId;
 
-    return startersChanged || benchChanged || captainChanged || viceCaptainChanged;
-  }, [starterIds, currentBenchIds, savedPlayerIds, savedStartersCount, captainId, savedCaptainId, viceCaptainId, savedViceCaptainId]);
+    return startersChanged || playersChanged || captainChanged || viceCaptainChanged;
+  }, [starterIds, savedStarterIds, selectedPlayerIds, savedPlayerIds, captainId, savedCaptainId, viceCaptainId, savedViceCaptainId]);
 
   const canSave = selectedPlayerIds.length === MAX_PLAYERS && hasUnsavedChanges;
 
@@ -364,11 +396,12 @@ export default function SquadPage() {
       alert('Ошибка при сохранении команды: ' + error.message);
     } else {
       setSavedPlayerIds(combined);
-      setSavedStartersCount(starters.length);
+      setSavedStarterIds([...starters]);
       setSavedCaptainId(cap);
       setSavedViceCaptainId(vice);
       setUserTeamName(teamName);
       setIsTransferMode(false);
+      setSwapSourceId(null);
       setShowTeamNameModal(false);
     }
   };
@@ -401,6 +434,7 @@ export default function SquadPage() {
     if (!isTransferMode || isDeadlinePassed) return;
     if (selectedPlayerIds.includes(player.id)) {
       setSelectedPlayerIds(selectedPlayerIds.filter(id => id !== player.id));
+      setStarterIds(prev => prev.filter(id => id !== player.id));
     } else {
       if (currentSpent + calculateAutomaticPrice(player) > MAX_BUDGET) return alert('Недостаточно бюджета!');
       if (selectedPlayerIds.length >= MAX_PLAYERS) return alert('Команда полностью укомплектована!');
@@ -436,6 +470,10 @@ export default function SquadPage() {
       }
 
       setSelectedPlayerIds([...selectedPlayerIds, player.id]);
+      // Auto-assign to starters if room (< 11)
+      if (starterIds.length < 11) {
+        setStarterIds(prev => [...prev, player.id]);
+      }
     }
   };
 
@@ -475,13 +513,24 @@ export default function SquadPage() {
   const PitchSlot = ({ player, expectedRole, isBench = false }: { player?: Player, expectedRole: string, isBench?: boolean }) => {
     const isCaptain = player?.id === captainId;
     const isViceCaptain = player?.id === viceCaptainId;
+    const isSwapTarget = player && !isBench ? isValidSwapTarget(player.id) : false;
+    const isSwapSource = player?.id === swapSourceId;
 
     const handleSlotClick = () => {
+      // Handle swap target selection
+      if (swapSourceId && player && !isBench) {
+        if (isSwapTarget) {
+          handleSwapTarget(player.id);
+        } else {
+          setSwapSourceId(null);
+        }
+        return;
+      }
+      if (swapSourceId) { setSwapSourceId(null); return; }
       if (!isTransferMode) {
         if (player) setInfoPlayer(player);
         return;
       }
-      
       setActiveTab(expectedRole);
       setIsTransferMode(true);
     };
@@ -492,7 +541,7 @@ export default function SquadPage() {
           <div className="w-12 h-12 mb-1 rounded-xl border border-dashed border-white/30 bg-black/30 flex items-center justify-center group-hover:border-[#00e676] group-hover:bg-[#00e676]/10 transition-all">
             <span className="text-xs font-black text-white/60 group-hover:text-[#00e676]">{expectedRole}</span>
           </div>
-          <div className="text-[10px] text-zinc-400 uppercase tracking-widest">{expectedRole}</div>
+          <div className="text-[10px] text-zinc-400 uppercase tracking-widest">{getRuPosition(expectedRole)}</div>
         </div>
       );
     }
@@ -506,8 +555,11 @@ export default function SquadPage() {
         onDragStart={(e) => player && handleDragStart(e, player.id)}
         onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }}
         onDragEnter={() => {
-          if (player && draggedPlayerId && player.position === players.find(p => p.id === draggedPlayerId)?.position) {
-            setDragOverPlayerId(player.id);
+          if (player && draggedPlayerId) {
+            const draggedP = players.find(p => p.id === draggedPlayerId);
+            if (draggedP && canSwapPlayers(draggedP, player)) {
+              setDragOverPlayerId(player.id);
+            }
           }
         }}
         onDragLeave={() => setDragOverPlayerId(null)}
@@ -525,6 +577,8 @@ export default function SquadPage() {
           ${isBench ? 'opacity-90' : ''} 
           ${draggedPlayerId === player?.id ? 'opacity-40 scale-90' : ''}
           ${dragOverPlayerId === player?.id ? 'scale-110 drop-shadow-[0_0_20px_rgba(0,230,118,0.8)] z-50 brightness-125' : ''}
+          ${isSwapTarget ? 'scale-110 z-50' : ''}
+          ${isSwapSource ? 'ring-2 ring-[#00e676] rounded-xl' : ''}
         `}
       >
         {isTransferMode && !isDeadlinePassed && (
@@ -539,6 +593,10 @@ export default function SquadPage() {
           i
         </button>
 
+        {isSwapTarget && (
+          <div className="absolute inset-0 -inset-x-1 -inset-y-1 rounded-xl border-2 border-[#00e676] bg-[#00e676]/10 z-0 animate-pulse pointer-events-none" />
+        )}
+
         <JerseyIcon fill={getJerseyColor(player, isBench)} className="w-14 h-14 z-10 group-hover:scale-110 transition-transform" />
         
         {isCaptain && !isBench && <div className="absolute -top-2.5 right-0 bg-[#00e676] text-black text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center shadow-lg z-30 ring-2 ring-black">C</div>}
@@ -550,9 +608,15 @@ export default function SquadPage() {
     );
   };
 
-  const renderRow = (role: string, count: number) => {
-    const starters = selectedPlayers.filter(p => p.position === role).slice(0, count);
-    return <div className="flex justify-center gap-3 sm:gap-6 w-full z-10">{Array.from({length: count}).map((_, i) => <PitchSlot key={`${role}-${i}`} player={starters[i]} expectedRole={role} />)}</div>;
+  const renderRow = (role: string) => {
+    const roleStarters = starterPlayers.filter(p => p.position === role);
+    if (roleStarters.length === 0) {
+      if (selectedPlayerIds.length < MAX_PLAYERS) {
+        return <div className="flex justify-center gap-3 sm:gap-6 w-full z-10"><PitchSlot expectedRole={role} /></div>;
+      }
+      return <div className="flex justify-center gap-3 sm:gap-6 w-full z-10" />;
+    }
+    return <div className="flex justify-center gap-3 sm:gap-6 w-full z-10">{roleStarters.map((p, i) => <PitchSlot key={`${role}-${i}`} player={p} expectedRole={role} />)}</div>;
   };
 
   if (loading) return <div className="min-h-screen bg-[#060709] flex items-center justify-center text-[#00e676] font-bold tracking-wider uppercase text-sm">Загрузка дашборда...</div>;
@@ -635,7 +699,7 @@ export default function SquadPage() {
 
           <div className="flex items-center gap-3 flex-wrap">
             {isTransferMode && !isDeadlinePassed && (
-              <button onClick={() => setSelectedPlayerIds([])} className="text-zinc-400 hover:text-white transition text-xs font-bold border border-white/[0.08] bg-white/[0.03] px-4 py-2.5 rounded-xl">
+              <button onClick={() => { setSelectedPlayerIds([]); setStarterIds([]); setSwapSourceId(null); }} className="text-zinc-400 hover:text-white transition text-xs font-bold border border-white/[0.08] bg-white/[0.03] px-4 py-2.5 rounded-xl">
                 Очистить поле
               </button>
             )}
@@ -643,7 +707,7 @@ export default function SquadPage() {
             {isTransferMode || hasUnsavedChanges ? (
               <div className="flex gap-2">
                 <button onClick={handleSaveTeam} disabled={!canSave || isDeadlinePassed} className={`py-2.5 px-5 rounded-xl text-xs font-black uppercase tracking-wider transition shadow-lg ${(canSave && !isDeadlinePassed) ? 'bg-[#00e676] text-black hover:bg-[#00c853] shadow-[0_0_20px_rgba(0,230,118,0.25)]' : 'bg-white/[0.05] text-zinc-500 cursor-not-allowed border border-white/[0.04]'}`}>Сохранить</button>
-                <button onClick={() => { setSelectedPlayerIds([...savedPlayerIds]); setCaptainId(savedCaptainId); setViceCaptainId(savedViceCaptainId); setIsTransferMode(false); }} className="py-2.5 px-4 rounded-xl text-xs font-black uppercase tracking-wider border border-white/[0.08] text-zinc-300 hover:bg-white/[0.05] transition">
+                <button onClick={() => { setSelectedPlayerIds([...savedPlayerIds]); setStarterIds([...savedStarterIds]); setCaptainId(savedCaptainId); setViceCaptainId(savedViceCaptainId); setIsTransferMode(false); setSwapSourceId(null); }} className="py-2.5 px-4 rounded-xl text-xs font-black uppercase tracking-wider border border-white/[0.08] text-zinc-300 hover:bg-white/[0.05] transition">
                   {hasUnsavedChanges ? 'Отменить' : 'Выйти'}
                 </button>
               </div>
@@ -674,10 +738,10 @@ export default function SquadPage() {
                 </div>
 
                 <div className="relative z-10 flex flex-col justify-between h-[400px] py-2">
-                  {renderRow('F', currentFormation.F)}
-                  {renderRow('M', currentFormation.M)}
-                  {renderRow('D', currentFormation.D)}
-                  {renderRow('G', currentFormation.G)}
+                  {renderRow('F')}
+                  {renderRow('M')}
+                  {renderRow('D')}
+                  {renderRow('G')}
                 </div>
 
                 <div className="absolute bottom-2 left-3 z-20">
@@ -693,8 +757,7 @@ export default function SquadPage() {
                 <div className="text-xs text-zinc-500 mb-3 font-extrabold uppercase tracking-widest">Основа</div>
                 <div className="flex flex-col gap-2 mb-4">
                   {['G', 'D', 'M', 'F'].flatMap(role => {
-                    const count = currentFormation[role as keyof typeof currentFormation] || 0;
-                    return selectedPlayers.filter(p => p.position === role).slice(0, count).map(p => (
+                    return starterPlayers.filter(p => p.position === role).map(p => (
                       <div key={p.id} className="flex justify-between items-center bg-[#060709] p-3 rounded-xl border border-white/[0.04] text-sm">
                         <div className="flex items-center gap-3">
                           <span className="text-zinc-500 font-black text-xs w-7 bg-white/[0.03] py-1 text-center rounded-lg">{getRuPosition(p.position)}</span> 
@@ -720,20 +783,36 @@ export default function SquadPage() {
             <div className="bg-[#12141a]/80 backdrop-blur-xl w-full p-5 flex flex-col sm:flex-row justify-between items-center gap-6 border border-white/[0.06] rounded-2xl shadow-2xl relative">
               <div className="flex-1 w-full">
                 <div className="flex items-center gap-3 mb-3">
-                  <div className="text-[10px] font-black text-zinc-400 uppercase tracking-widest">Очередность замен</div>
-                  <div className="bg-[#00e676]/10 border border-[#00e676]/25 text-[#00e676] text-[10px] font-black px-2.5 py-0.5 rounded-lg shadow-sm">Скамейка: x0.5 очков</div>
+                  <div className="text-[10px] font-black text-zinc-400 uppercase tracking-widest">Скамейка запасных</div>
+                  <div className="bg-[#00e676]/10 border border-[#00e676]/25 text-[#00e676] text-[10px] font-black px-2.5 py-0.5 rounded-lg shadow-sm">x0.5 очков</div>
+                  {swapSourceId && <div className="bg-blue-500/10 border border-blue-500/25 text-blue-400 text-[10px] font-black px-2.5 py-0.5 rounded-lg shadow-sm animate-pulse">Выберите игрока на поле для замены</div>}
                 </div>
-                <div className="flex gap-4">
-                  {['G', 'D', 'M', 'F'].map((role, idx) => {
-                    const maxStarters = currentFormation[role as keyof typeof currentFormation] || 0;
-                    const benchPlayer = selectedPlayers.filter(p => p.position === role)[maxStarters];
-                    return (
-                      <div key={`bench-${idx}`} className="relative">
-                        <div className="absolute -top-4 left-1/2 -translate-x-1/2 w-4 h-4 bg-zinc-900 border border-white/20 rounded-full flex items-center justify-center text-[9px] font-black text-white z-10 shadow pointer-events-none">{idx + 1}</div>
-                        <PitchSlot player={benchPlayer} expectedRole={role} isBench={true} />
-                      </div>
-                    );
-                  })}
+                <div className="flex gap-3">
+                  {benchPlayers.map((bp, idx) => (
+                    <div key={`bench-${bp.id}`} className="relative flex flex-col items-center">
+                      <div className="absolute -top-4 left-1/2 -translate-x-1/2 w-4 h-4 bg-zinc-900 border border-white/20 rounded-full flex items-center justify-center text-[9px] font-black text-white z-10 shadow pointer-events-none">{idx + 1}</div>
+                      <PitchSlot player={bp} expectedRole={bp.position} isBench={true} />
+                      {!isDeadlinePassed && (
+                        <button
+                          onClick={(e) => { e.stopPropagation(); handleSwapSelect(bp.id); }}
+                          className={`mt-1.5 w-7 h-7 flex items-center justify-center rounded-full text-sm font-black transition-all ${
+                            swapSourceId === bp.id
+                              ? 'bg-[#00e676] text-black shadow-[0_0_12px_rgba(0,230,118,0.5)] scale-110'
+                              : 'bg-white/[0.08] text-zinc-400 hover:bg-[#00e676]/20 hover:text-[#00e676] border border-white/10'
+                          }`}
+                          title="Заменить"
+                        >
+                          ↑
+                        </button>
+                      )}
+                      <div className="text-[9px] font-bold text-zinc-500 mt-0.5">{getRuPosition(bp.position)}</div>
+                    </div>
+                  ))}
+                  {Array.from({ length: Math.max(0, 4 - benchPlayers.length) }).map((_, i) => (
+                    <div key={`bench-empty-${i}`} className="relative">
+                      <PitchSlot expectedRole="?" isBench={true} />
+                    </div>
+                  ))}
                 </div>
               </div>
 
