@@ -34,15 +34,7 @@ interface Fixture {
   kickoff: string;
 }
 
-const FORMATIONS = {
-  '4-3-3': { G: 1, D: 4, M: 3, F: 3 },
-  '4-4-2': { G: 1, D: 4, M: 4, F: 2 },
-  '3-5-2': { G: 1, D: 3, M: 5, F: 2 },
-  '3-4-3': { G: 1, D: 3, M: 4, F: 3 },
-  '4-5-1': { G: 1, D: 4, M: 5, F: 1 },
-  '5-3-2': { G: 1, D: 5, M: 3, F: 2 },
-  '5-4-1': { G: 1, D: 5, M: 4, F: 1 }
-};
+
 
 const POSITION_TABS = [
   { id: 'ALL', label: 'ВСЕ' },
@@ -132,7 +124,7 @@ export default function SquadPage() {
   const [draggedPlayerId, setDraggedPlayerId] = useState<number | null>(null);
   const [dragOverPlayerId, setDragOverPlayerId] = useState<number | null>(null);
 
-  const [formationStr, setFormationStr] = useState<keyof typeof FORMATIONS>('4-3-3');
+
   const [squadView, setSquadView] = useState<'pitch' | 'list'>('pitch');
   const [infoPlayer, setInfoPlayer] = useState<Player | null>(null);
   
@@ -148,11 +140,30 @@ export default function SquadPage() {
 
   const MAX_BUDGET = 100.0;
   const MAX_PLAYERS = 15; 
-  const currentFormation = FORMATIONS[formationStr];
 
   const selectedPlayers = selectedPlayerIds
     .map(id => players.find(p => p.id === id))
     .filter((p): p is Player => p !== undefined);
+
+  // Auto-detect formation from selected players composition
+  // Bench is always fixed: 1G + 1D + 1M + 1F
+  // Starters = total per position - 1 (bench)
+  const currentFormation = useMemo(() => {
+    const counts = { G: 0, D: 0, M: 0, F: 0 };
+    selectedPlayers.forEach(p => {
+      if (counts[p.position as keyof typeof counts] !== undefined) {
+        counts[p.position as keyof typeof counts]++;
+      }
+    });
+    return {
+      G: 1, // always 1 starting GK
+      D: Math.max(counts.D - 1, 0),
+      M: Math.max(counts.M - 1, 0),
+      F: Math.max(counts.F - 1, 0),
+    };
+  }, [selectedPlayers]);
+
+  const formationStr = `${currentFormation.D}-${currentFormation.M}-${currentFormation.F}`;
 
   const currentSpent = selectedPlayers.reduce((sum, p) => sum + calculateAutomaticPrice(p), 0);
   const remainingBudget = Number((MAX_BUDGET - currentSpent).toFixed(1));
@@ -256,18 +267,7 @@ export default function SquadPage() {
 
   useEffect(() => { setCurrentPage(1); }, [searchQuery, selectedTeamId, sortConfig, minPrice, maxPrice, activeTab]);
 
-  const handleFormationChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const newFormStr = e.target.value as keyof typeof FORMATIONS;
-    const newFormObj = FORMATIONS[newFormStr];
-    let validIds: number[] = [];
-    ['G', 'D', 'M', 'F'].forEach(role => {
-      const maxAllowed = (newFormObj[role as keyof typeof newFormObj] || 0) + 1;
-      const currentRolePlayers = players.filter(p => selectedPlayerIds.includes(p.id) && p.position === role);
-      validIds = [...validIds, ...currentRolePlayers.slice(0, maxAllowed).map(p => p.id)];
-    });
-    setSelectedPlayerIds(validIds);
-    setFormationStr(newFormStr);
-  };
+
 
   const handleDragStart = (e: React.DragEvent, playerId: number) => {
     setDraggedPlayerId(playerId);
@@ -388,6 +388,15 @@ export default function SquadPage() {
     }
   };
 
+  // Position limits: G=2, D=4-6, M=4-6, F=2-4 (total 15)
+  // Bench is always 1 per position, so max per position = starters_max + 1
+  const POSITION_LIMITS: Record<string, { min: number; max: number }> = {
+    G: { min: 2, max: 2 },
+    D: { min: 4, max: 6 },
+    M: { min: 4, max: 6 },
+    F: { min: 2, max: 4 },
+  };
+
   const togglePlayerSelection = (player: Player) => {
     if (!isTransferMode || isDeadlinePassed) return;
     if (selectedPlayerIds.includes(player.id)) {
@@ -396,9 +405,28 @@ export default function SquadPage() {
       if (currentSpent + calculateAutomaticPrice(player) > MAX_BUDGET) return alert('Недостаточно бюджета!');
       if (selectedPlayerIds.length >= MAX_PLAYERS) return alert('Команда полностью укомплектована!');
       
-      const maxForRole = (currentFormation[player.position as keyof typeof currentFormation] || 0) + 1;
-      if (selectedPlayers.filter(p => p.position === player.position).length >= maxForRole) {
-        return alert(`Максимум игроков на позиции ${player.position} для схемы ${formationStr} — ${maxForRole}.`);
+      const limits = POSITION_LIMITS[player.position];
+      const currentCount = selectedPlayers.filter(p => p.position === player.position).length;
+      if (limits && currentCount >= limits.max) {
+        const posName = getRuPosition(player.position);
+        return alert(`Максимум игроков на позиции ${posName} — ${limits.max}.`);
+      }
+
+      // Check that adding this player won't make a valid formation impossible
+      // D+M+F starters must equal 10, so (D-1)+(M-1)+(F-1) = 10, meaning D+M+F = 13
+      // We need to ensure remaining slots can be filled
+      const counts = { G: 0, D: 0, M: 0, F: 0 };
+      selectedPlayers.forEach(p => { counts[p.position as keyof typeof counts]++; });
+      counts[player.position as keyof typeof counts]++;
+      
+      const remaining = MAX_PLAYERS - selectedPlayerIds.length - 1;
+      let minNeeded = 0;
+      (['G', 'D', 'M', 'F'] as const).forEach(pos => {
+        const need = POSITION_LIMITS[pos].min - counts[pos];
+        if (need > 0) minNeeded += need;
+      });
+      if (minNeeded > remaining) {
+        return alert('Невозможно составить валидную схему! Попробуйте другую позицию.');
       }
 
       const MAX_PER_TEAM = 3;
@@ -474,7 +502,7 @@ export default function SquadPage() {
     return (
       <div 
         onClick={handleSlotClick} 
-        draggable={isTransferMode && !!player && !isDeadlinePassed}
+        draggable={!!player && !isDeadlinePassed}
         onDragStart={(e) => player && handleDragStart(e, player.id)}
         onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }}
         onDragEnter={() => {
@@ -493,7 +521,7 @@ export default function SquadPage() {
           setDragOverPlayerId(null);
         }}
         className={`flex flex-col items-center relative w-20 group select-none transition-all duration-200
-          ${isTransferMode && !isDeadlinePassed ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}
+          ${!isDeadlinePassed ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}
           ${isBench ? 'opacity-90' : ''} 
           ${draggedPlayerId === player?.id ? 'opacity-40 scale-90' : ''}
           ${dragOverPlayerId === player?.id ? 'scale-110 drop-shadow-[0_0_20px_rgba(0,230,118,0.8)] z-50 brightness-125' : ''}
@@ -653,9 +681,9 @@ export default function SquadPage() {
                 </div>
 
                 <div className="absolute bottom-2 left-3 z-20">
-                  <select disabled={isDeadlinePassed || !isTransferMode} value={formationStr} onChange={handleFormationChange} className="bg-black/90 backdrop-blur-md text-white px-2.5 py-1 rounded-lg text-xs font-black border border-white/10 outline-none cursor-pointer disabled:opacity-50 shadow-xl">
-                    {Object.keys(FORMATIONS).map(form => <option key={form} value={form}>{form}</option>)}
-                  </select>
+                  <div className="bg-black/90 backdrop-blur-md text-white px-3 py-1.5 rounded-lg text-xs font-black border border-white/10 shadow-xl">
+                    {formationStr || '—'}
+                  </div>
                 </div>
               </div>
             )}
