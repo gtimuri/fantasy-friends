@@ -701,7 +701,7 @@ export default function SquadPage() {
                     const benchPlayer = selectedPlayers.filter(p => p.position === role)[maxStarters];
                     return (
                       <div key={`bench-${idx}`} className="relative">
-                        <div className="absolute -top-2 -left-2 w-4 h-4 bg-zinc-900 border border-white/20 rounded-full flex items-center justify-center text-[9px] font-black text-white z-20 shadow">{idx + 1}</div>
+                        <div className="absolute -top-4 left-1/2 -translate-x-1/2 w-4 h-4 bg-zinc-900 border border-white/20 rounded-full flex items-center justify-center text-[9px] font-black text-white z-10 shadow pointer-events-none">{idx + 1}</div>
                         <PitchSlot player={benchPlayer} expectedRole={role} isBench={true} />
                       </div>
                     );
