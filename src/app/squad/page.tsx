@@ -578,9 +578,9 @@ export default function SquadPage() {
       return (
         <div onClick={handleSlotClick} className="flex flex-col items-center justify-center w-20 h-24 opacity-60 hover:opacity-100 transition-opacity cursor-pointer group select-none">
           <div className="w-12 h-12 mb-1 rounded-xl border border-dashed border-white/30 bg-black/30 flex items-center justify-center group-hover:border-[#00e676] group-hover:bg-[#00e676]/10 transition-all">
-            <span className="text-xs font-black text-white/60 group-hover:text-[#00e676]">{expectedRole}</span>
+            <svg className="w-5 h-5 text-white/40 group-hover:text-[#00e676]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" /></svg>
           </div>
-          <div className="text-[10px] text-zinc-400 uppercase tracking-widest">{getRuPosition(expectedRole)}</div>
+          <div className="text-[10px] text-zinc-400 uppercase tracking-widest">{expectedRole !== '+' ? getRuPosition(expectedRole) : ''}</div>
         </div>
       );
     }
@@ -590,32 +590,9 @@ export default function SquadPage() {
     return (
       <div 
         onClick={handleSlotClick} 
-        draggable={!!player && !isDeadlinePassed}
-        onDragStart={(e) => player && handleDragStart(e, player.id)}
-        onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }}
-        onDragEnter={() => {
-          if (player && draggedPlayerId) {
-            const draggedP = players.find(p => p.id === draggedPlayerId);
-            if (draggedP && canSwapPlayers(draggedP, player)) {
-              setDragOverPlayerId(player.id);
-            }
-          }
-        }}
-        onDragLeave={() => setDragOverPlayerId(null)}
-        onDrop={(e) => { 
-          e.preventDefault(); 
-          if (player) handleDrop(e, player.id); 
-          setDragOverPlayerId(null);
-        }}
-        onDragEnd={() => {
-          setDraggedPlayerId(null);
-          setDragOverPlayerId(null);
-        }}
         className={`flex flex-col items-center relative w-20 group select-none transition-all duration-200
-          ${!isDeadlinePassed ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}
+          cursor-pointer
           ${isBench ? 'opacity-90' : ''} 
-          ${draggedPlayerId === player?.id ? 'opacity-40 scale-90' : ''}
-          ${dragOverPlayerId === player?.id ? 'scale-110 drop-shadow-[0_0_20px_rgba(0,230,118,0.8)] z-50 brightness-125' : ''}
           ${isSwapTarget ? 'scale-110 z-50' : ''}
           ${isSwapSource ? 'ring-2 ring-[#00e676] rounded-xl' : ''}
         `}
@@ -638,8 +615,8 @@ export default function SquadPage() {
 
         <JerseyIcon fill={getJerseyColor(player, isBench)} className="w-14 h-14 z-10 group-hover:scale-110 transition-transform" />
         
-        {isCaptain && !isBench && <div className="absolute -top-2.5 right-0 bg-[#00e676] text-black text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center shadow-lg z-30 ring-2 ring-black">C</div>}
-        {isViceCaptain && !isBench && <div className="absolute -top-2.5 right-0 bg-white text-black text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center shadow-lg z-30 ring-2 ring-black">V</div>}
+        {isCaptain && !isBench && <div className="absolute -top-2.5 left-6 bg-[#00e676] text-black text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center shadow-lg z-20 ring-2 ring-black">C</div>}
+        {isViceCaptain && !isBench && <div className="absolute -top-2.5 left-6 bg-white text-black text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center shadow-lg z-20 ring-2 ring-black">V</div>}
         
         <div className="absolute top-7 bg-black/90 backdrop-blur-md text-white text-[10px] font-extrabold px-2 py-0.5 rounded-md border border-white/15 shadow-lg z-20">{priceStr}</div>
         <div className="mt-1 bg-[#12141a]/95 backdrop-blur-md text-white text-xs font-bold w-full text-center py-0.5 rounded-lg truncate px-1 shadow-lg z-10 border border-white/10 group-hover:border-[#00e676]/50">{shortName}</div>
@@ -849,7 +826,7 @@ export default function SquadPage() {
                   ))}
                   {Array.from({ length: Math.max(0, 4 - benchPlayers.length) }).map((_, i) => (
                     <div key={`bench-empty-${i}`} className="relative">
-                      <PitchSlot expectedRole="?" isBench={true} />
+                      <PitchSlot expectedRole="+" isBench={true} />
                     </div>
                   ))}
                 </div>
