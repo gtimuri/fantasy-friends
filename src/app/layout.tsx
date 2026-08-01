@@ -34,8 +34,8 @@ export default function RootLayout({
         {/* Добавляем навигацию сюда */}
         <Navbar />
         
-        {/* Обертка для основного контента */}
-        <main className="flex-1">
+        {/* Обертка для основного контента с добавленным отступом (pt-28) */}
+        <main className="flex-1 pt-28">
           {children}
         </main>
 
