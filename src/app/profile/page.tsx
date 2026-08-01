@@ -133,11 +133,11 @@ export default function ProfilePage() {
   };
 
   if (loading) {
-    return <div className="min-h-screen bg-[#060709] text-[#00e676] flex items-center justify-center font-bold text-xs uppercase tracking-wider">Загрузка профиля...</div>;
+    return <div className="min-h-screen bg-transparent text-[#00e676] flex items-center justify-center font-bold text-xs uppercase tracking-wider">Загрузка профиля...</div>;
   }
 
   return (
-    <div className="min-h-screen bg-[#060709] font-sans text-gray-200 flex flex-col items-center pt-6 pb-20 px-4">
+    <div className="min-h-screen bg-transparent font-sans text-gray-200 flex flex-col items-center pt-6 pb-20 px-4">
       <div className="w-full max-w-4xl space-y-6 animate-fade-in">
         
         {/* Шапка */}

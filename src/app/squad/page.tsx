@@ -635,11 +635,9 @@ export default function SquadPage() {
     return <div className="flex justify-center gap-3 sm:gap-6 w-full z-10">{roleStarters.map((p, i) => <PitchSlot key={`${role}-${i}`} player={p} expectedRole={role} />)}</div>;
   };
 
-  if (loading) return <div className="min-h-screen bg-[#060709] flex items-center justify-center text-[#00e676] font-bold tracking-wider uppercase text-sm">Загрузка дашборда...</div>;
-
+if (loading) return <div className="min-h-screen bg-transparent flex items-center justify-center text-[#00e676] font-bold tracking-wider uppercase text-sm">Загрузка дашборда...</div>;
   return (
-    <div className="min-h-screen bg-[#060709] font-sans text-gray-200 flex flex-col items-center pt-6 pb-20 overflow-x-hidden">
-
+<div className="min-h-screen bg-transparent font-sans text-gray-200 flex flex-col items-center pt-6 pb-20 overflow-x-hidden">
       <div className="w-full max-w-7xl px-4 space-y-6">
 
         {/* --- ПЛАШКА ДЕДЛАЙНА --- */}
@@ -739,8 +737,7 @@ export default function SquadPage() {
           <div className="lg:col-span-7 space-y-6 w-full">
             
             {squadView === 'pitch' && (
-              <div className="relative w-full bg-gradient-to-b from-[#0a2614] via-[#0d331b] to-[#0a2614] rounded-2xl border border-[#00e676]/25 shadow-[0_0_35px_rgba(0,230,118,0.1)] py-4 px-6 overflow-hidden">
-                <div className="absolute inset-0 pointer-events-none opacity-20">
+<div className="relative w-full bg-gradient-to-b from-[#0a2614]/60 via-[#0d331b]/60 to-[#0a2614]/60 backdrop-blur-md rounded-2xl border border-[#00e676]/25 shadow-[0_0_35px_rgba(0,230,118,0.1)] py-4 px-6 overflow-hidden">                <div className="absolute inset-0 pointer-events-none opacity-20">
                   <svg className="w-full h-full" viewBox="0 0 800 550" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <rect x="300" y="10" width="200" height="25" stroke="#00e676" strokeWidth="3" strokeOpacity="0.5" fill="rgba(0,230,118,0.05)" />
                     <rect x="200" y="35" width="400" height="110" stroke="#00e676" strokeWidth="3" strokeOpacity="0.4" />
