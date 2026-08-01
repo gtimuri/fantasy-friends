@@ -33,16 +33,32 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col text-white relative">
         
-        {/* Анимированный WebGL фон */}
+        {/* Анимированный WebGL фон на весь экран */}
         <div className="fixed inset-0 z-[-1] pointer-events-none">
           <AnimatedGradient 
-            config={{ preset: "Ghost" }} 
+            config={{
+              preset: "custom",
+              color1: "#030805", // Почти черный, базовый фон
+              color2: "#08170d", // Темно-зеленый
+              color3: "#143a20", // Изумрудный акцент для переливов
+              rotation: 45,
+              proportion: 50,
+              scale: 0.4, // Масштаб пятен (чем меньше, тем крупнее пятна)
+              speed: 10,
+              distortion: 15,
+              swirl: 40,
+              swirlIterations: 8,
+              softness: 100,
+              offset: 0,
+              shape: "Checks", // <--- ИМЕННО ЭТО делает фон на весь экран
+              shapeSize: 60,
+            }} 
             noise={{ opacity: 0.15, scale: 1 }} 
           />
         </div>
 
-        {/* Затемнение с блюром для идеальной читаемости текста и карточек */}
-        <div className="fixed inset-0 z-[-1] bg-black/60 pointer-events-none backdrop-blur-[2px]" />
+        {/* Затемнение чуть слабее (40%), чтобы фон было лучше видно */}
+        <div className="fixed inset-0 z-[-1] bg-black/40 pointer-events-none backdrop-blur-[2px]" />
 
         {/* Добавляем навигацию сюда */}
         <Navbar />
