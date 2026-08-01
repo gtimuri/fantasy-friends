@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { useRouter } from 'next/navigation';
+import Loader from '@/components/ui/loader'; 
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -205,7 +206,11 @@ export default function LeaguesPage() {
     </div>
   );
 
-  if (loading) return <div className="min-h-screen bg-transparent flex items-center justify-center text-[#00e676] font-bold text-xs uppercase tracking-wider">Загрузка лиг...</div>;
+if (loading) return (
+    <div className="min-h-screen bg-transparent flex items-center justify-center">
+      <Loader title="Турнирные таблицы" subtitle="Подсчитываем очки участников..." size="lg" />
+    </div>
+  );
 
   return (
     <div className="min-h-screen bg-transparent font-sans text-gray-200 flex flex-col items-center pt-6 pb-20 px-4">

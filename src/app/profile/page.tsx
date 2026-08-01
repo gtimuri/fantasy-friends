@@ -4,8 +4,10 @@ import { useEffect, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Loader from '@/components/ui/loader'; 
 
 const supabase = createClient(
+// ...
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 );
@@ -132,9 +134,11 @@ export default function ProfilePage() {
     router.push('/auth');
   };
 
-  if (loading) {
-    return <div className="min-h-screen bg-transparent text-[#00e676] flex items-center justify-center font-bold text-xs uppercase tracking-wider">Загрузка профиля...</div>;
-  }
+  if (loading) return (
+    <div className="min-h-screen bg-transparent flex items-center justify-center">
+      <Loader title="Личный кабинет" subtitle="Синхронизация профиля менеджера..." size="lg" />
+    </div>
+  );
 
   return (
     <div className="min-h-screen bg-transparent font-sans text-gray-200 flex flex-col items-center pt-6 pb-20 px-4">

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo } from 'react';
 import { createClient } from '@supabase/supabase-js';
+import Loader from '@/components/ui/loader'; 
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -96,7 +97,11 @@ export default function MatchesPage() {
     return allFixtures.filter(f => f.round === selectedRound);
   }, [allFixtures, selectedRound]);
 
-  if (loading) return <div className="min-h-screen bg-transparent flex items-center justify-center text-[#00e676] font-bold text-xs uppercase tracking-wider">Загрузка матчей...</div>;
+  if (loading) return (
+    <div className="min-h-screen bg-transparent flex items-center justify-center">
+      <Loader title="Матчи тура" subtitle="Обновляем результаты и расписание..." size="lg" />
+    </div>
+  );
 
   return (
     <div className="min-h-screen bg-transparent font-sans text-gray-200 flex flex-col items-center pt-6 pb-20 px-4">

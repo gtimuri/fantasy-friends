@@ -4,6 +4,7 @@ import PlayerAvatar from '@/components/PlayerAvatar';
 import { useEffect, useState, useMemo } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { useRouter } from 'next/navigation';
+import Loader from '@/components/ui/loader'; 
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -635,7 +636,11 @@ export default function SquadPage() {
     return <div className="flex justify-center gap-3 sm:gap-6 w-full z-10">{roleStarters.map((p, i) => <PitchSlot key={`${role}-${i}`} player={p} expectedRole={role} />)}</div>;
   };
 
-if (loading) return <div className="min-h-screen bg-transparent flex items-center justify-center text-[#00e676] font-bold tracking-wider uppercase text-sm">Загрузка дашборда...</div>;
+if (loading) return (
+    <div className="min-h-screen bg-transparent flex items-center justify-center">
+      <Loader title="Загрузка дашборда" subtitle="Готовим ваше футбольное поле..." size="lg" />
+    </div>
+  );
   return (
 <div className="min-h-screen bg-transparent font-sans text-gray-200 flex flex-col items-center pt-6 pb-20 overflow-x-hidden">
       <div className="w-full max-w-7xl px-4 space-y-6">
