@@ -35,6 +35,19 @@ interface Fixture {
 }
 
 
+// 8 valid formations for classic fantasy football (1 GK always on field)
+const VALID_FORMATIONS = ['3-5-2','3-4-3','4-5-1','4-4-2','4-3-3','5-4-1','5-3-2','5-2-3'];
+
+// Validates that a set of 11 starters forms a valid lineup
+const isValidLineup = (starterPlayersList: Player[]): boolean => {
+  if (starterPlayersList.length !== 11) return false;
+  const counts = { G: 0, D: 0, M: 0, F: 0 };
+  starterPlayersList.forEach(p => {
+    if (counts[p.position as keyof typeof counts] !== undefined) counts[p.position as keyof typeof counts]++;
+  });
+  return counts.G === 1 && counts.D >= 3 && counts.D <= 5 && counts.M >= 2 && counts.M <= 5 && counts.F >= 1 && counts.F <= 3 && (counts.D + counts.M + counts.F === 10);
+};
+
 
 const POSITION_TABS = [
   { id: 'ALL', label: 'ВСЕ' },
@@ -271,12 +284,21 @@ export default function SquadPage() {
     e.dataTransfer.effectAllowed = 'move';
   };
 
-  // GK only swaps with GK; D/M/F can swap with any D/M/F
+  // Check if swapping benchId into starters (replacing starterId) produces a valid lineup
+  const wouldSwapProduceValidLineup = (benchId: number, starterId: number): boolean => {
+    const newStarterIds = starterIds.map(id => id === starterId ? benchId : id);
+    const newStarterPlayers = newStarterIds
+      .map(id => players.find(p => p.id === id))
+      .filter((p): p is Player => !!p);
+    return isValidLineup(newStarterPlayers);
+  };
+
+  // Basic position compatibility (used for drag highlight)
   const canSwapPlayers = (p1: Player, p2: Player) => {
     if (p1.position === 'G' || p2.position === 'G') {
       return p1.position === 'G' && p2.position === 'G';
     }
-    return true;
+    return true; // D/M/F can potentially swap, but will be validated by wouldSwapProduceValidLineup
   };
 
   const handleDrop = (e: React.DragEvent, targetPlayerId?: number) => {
@@ -296,10 +318,17 @@ export default function SquadPage() {
       return;
     }
 
-    // Swap in starterIds if one is starter and other is bench
+    // If swapping between starter and bench, validate the resulting lineup
     const draggedIsStarter = starterIds.includes(draggedPlayerId);
     const targetIsStarter = starterIds.includes(targetPlayerId);
     if (draggedIsStarter !== targetIsStarter) {
+      const benchId = draggedIsStarter ? targetPlayerId : draggedPlayerId;
+      const starterId = draggedIsStarter ? draggedPlayerId : targetPlayerId;
+      if (!wouldSwapProduceValidLineup(benchId, starterId)) {
+        alert('Эта замена нарушает допустимую схему (мин. 3 ЗЩ, 2 ПЗ, 1 НП)!');
+        setDraggedPlayerId(null);
+        return;
+      }
       setStarterIds(prev => prev.map(id =>
         id === draggedPlayerId ? targetPlayerId :
         id === targetPlayerId ? draggedPlayerId : id
@@ -326,9 +355,11 @@ export default function SquadPage() {
 
   const handleSwapTarget = (starterPlayerId: number) => {
     if (!swapSourceId) return;
-    const benchPlayer = players.find(p => p.id === swapSourceId);
-    const starterPlayer = players.find(p => p.id === starterPlayerId);
-    if (!benchPlayer || !starterPlayer || !canSwapPlayers(benchPlayer, starterPlayer)) return;
+    if (!wouldSwapProduceValidLineup(swapSourceId, starterPlayerId)) {
+      alert('Эта замена нарушает допустимую схему (мин. 3 ЗЩ, 2 ПЗ, 1 НП)!');
+      setSwapSourceId(null);
+      return;
+    }
     setStarterIds(prev => prev.map(id => id === starterPlayerId ? swapSourceId : id));
     setSwapSourceId(null);
   };
@@ -338,7 +369,8 @@ export default function SquadPage() {
     const benchPlayer = players.find(p => p.id === swapSourceId);
     const starterPlayer = players.find(p => p.id === playerId);
     if (!benchPlayer || !starterPlayer) return false;
-    return canSwapPlayers(benchPlayer, starterPlayer);
+    if (!canSwapPlayers(benchPlayer, starterPlayer)) return false;
+    return wouldSwapProduceValidLineup(swapSourceId, playerId);
   };
 
   const hasUnsavedChanges = useMemo(() => {
@@ -421,13 +453,12 @@ export default function SquadPage() {
     }
   };
 
-  // Position limits: G=2, D=4-6, M=4-6, F=2-4 (total 15)
-  // Bench is always 1 per position, so max per position = starters_max + 1
+  // Strict classic fantasy squad: 2 GK, 5 DEF, 5 MID, 3 FWD = 15
   const POSITION_LIMITS: Record<string, { min: number; max: number }> = {
     G: { min: 2, max: 2 },
-    D: { min: 4, max: 6 },
-    M: { min: 4, max: 6 },
-    F: { min: 2, max: 4 },
+    D: { min: 5, max: 5 },
+    M: { min: 5, max: 5 },
+    F: { min: 3, max: 3 },
   };
 
   const togglePlayerSelection = (player: Player) => {
@@ -446,23 +477,6 @@ export default function SquadPage() {
         return alert(`Максимум игроков на позиции ${posName} — ${limits.max}.`);
       }
 
-      // Check that adding this player won't make a valid formation impossible
-      // D+M+F starters must equal 10, so (D-1)+(M-1)+(F-1) = 10, meaning D+M+F = 13
-      // We need to ensure remaining slots can be filled
-      const counts = { G: 0, D: 0, M: 0, F: 0 };
-      selectedPlayers.forEach(p => { counts[p.position as keyof typeof counts]++; });
-      counts[player.position as keyof typeof counts]++;
-      
-      const remaining = MAX_PLAYERS - selectedPlayerIds.length - 1;
-      let minNeeded = 0;
-      (['G', 'D', 'M', 'F'] as const).forEach(pos => {
-        const need = POSITION_LIMITS[pos].min - counts[pos];
-        if (need > 0) minNeeded += need;
-      });
-      if (minNeeded > remaining) {
-        return alert('Невозможно составить валидную схему! Попробуйте другую позицию.');
-      }
-
       const MAX_PER_TEAM = 3;
       const playersFromSameTeam = selectedPlayers.filter(p => p.team_id === player.team_id).length;
       if (playersFromSameTeam >= MAX_PER_TEAM) {
@@ -470,9 +484,34 @@ export default function SquadPage() {
       }
 
       setSelectedPlayerIds([...selectedPlayerIds, player.id]);
-      // Auto-assign to starters if room (< 11)
+      
+      // Smart starter auto-assignment
       if (starterIds.length < 11) {
-        setStarterIds(prev => [...prev, player.id]);
+        // Count current starters by position
+        const starterCounts = { G: 0, D: 0, M: 0, F: 0 };
+        starterIds.forEach(id => {
+          const p = players.find(pp => pp.id === id);
+          if (p) starterCounts[p.position as keyof typeof starterCounts]++;
+        });
+
+        // Determine max starters per position (1 GK, rest flexible but within formation rules)
+        const pos = player.position as keyof typeof starterCounts;
+        let shouldAddToStarters = false;
+
+        if (pos === 'G') {
+          // Only 1 GK in starting lineup
+          shouldAddToStarters = starterCounts.G < 1;
+        } else {
+          // For outfield: add to starters if we still have room and won't exceed position max
+          // Max in starting 11: D=5, M=5, F=3 (same as total squad minus 1 bench)
+          const maxStartersForPos = { D: 5, M: 5, F: 3 };
+          shouldAddToStarters = starterCounts[pos] < maxStartersForPos[pos as 'D'|'M'|'F'] 
+            && (starterCounts.D + starterCounts.M + starterCounts.F) < 10;
+        }
+
+        if (shouldAddToStarters) {
+          setStarterIds(prev => [...prev, player.id]);
+        }
       }
     }
   };
