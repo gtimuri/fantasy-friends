@@ -976,7 +976,11 @@ export default function SquadPage() {
                   </div>
                 ) : (
                   <div className="text-center text-zinc-500 text-[10px] uppercase font-black tracking-widest pt-1">
-                    {isDeadlinePassed ? 'Дедлайн прошел, изменения запрещены' : 'Игрок на скамейке запасных'}
+                    {isDeadlinePassed
+                      ? 'Дедлайн прошёл, изменения запрещены'
+                      : selectedPlayerIds.includes(infoPlayer.id)
+                        ? 'Игрок на скамейке запасных'
+                        : 'Игрок не в составе'}
                   </div>
                 )
               )}

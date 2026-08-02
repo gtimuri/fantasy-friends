@@ -66,9 +66,9 @@ export default function PlayerCard({ player, onClose }: PlayerCardProps) {
           <span
             className="font-black leading-none tracking-tighter"
             style={{
-              fontSize: 'clamp(180px, 55vw, 260px)',
-              color: 'rgba(0,0,0,0.08)',
-              lineHeight: 0.85,
+              fontSize: 'clamp(220px, 70vw, 360px)',
+              color: 'rgba(0,0,0,0.10)',
+              lineHeight: 0.82,
             }}
           >
             {player.jerseyNumber}
