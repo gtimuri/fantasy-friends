@@ -940,9 +940,7 @@ export default function SquadPage() {
                 team: infoPlayer.teams?.name || 'Клуб не указан',
                 jerseyNumber: String(infoPlayer.jersey_number || '10'),
                 
-                // Путь к фото формируется из имени. Например, Lionel Messi -> lionel_messi.png
-                // Убедись, что фотки лежат в public/players/ с такими именами
-                imageUrl: `/players/${infoPlayer.name.toLowerCase().replace(/\s+/g, '_')}.png`,
+                imageUrl: `/players/${infoPlayer.id}.png`,
                 
                 points: infoPlayer.total_points || 0,
                 games: 0, // Заглушка, позже прикрутим из API

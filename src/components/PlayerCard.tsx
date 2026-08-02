@@ -77,8 +77,7 @@ export default function PlayerCard({ player, onClose }: PlayerCardProps) {
             alt={`${player.firstName} ${player.lastName}`} 
             className="w-[85%] object-contain relative z-10 drop-shadow-xl"
             onError={(e) => {
-              // Если фото не найдено, ставим заглушку
-              e.currentTarget.src = 'https://ui-avatars.com/api/?name=' + player.firstName + '+' + player.lastName + '&background=f3f4f6&color=9ca3af&size=256';
+              e.currentTarget.src = '/players/default.png';
             }}
           />
         </div>
