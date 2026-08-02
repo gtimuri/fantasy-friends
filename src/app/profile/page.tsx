@@ -18,12 +18,14 @@ const UserIcon = () => (
 );
 
 const AVAILABLE_AVATARS = [
-  '/avatars/catty.jpg',
-  '/avatars/cheetah.jpg',
-  '/avatars/foxy.jpg',
+  '/avatars/bobby.png',
+  '/avatars/cheetah.png',
+  '/avatars/foxy.png',
   '/avatars/hippy.png',
-  '/avatars/reddy.jpg'
+  '/avatars/puddly.png',
+  '/avatars/reddy.png',
 ];
+
 
 export default function ProfilePage() {
   const router = useRouter();
