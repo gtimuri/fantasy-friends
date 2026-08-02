@@ -66,6 +66,7 @@ const collapsedIconVariants: Variants = {
 export default function Navbar() {
   const pathname = usePathname();
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [isExpanded, setExpanded] = useState(true);
 
   const { scrollY } = useScroll();
@@ -76,11 +77,29 @@ export default function Navbar() {
     async function getSession() {
       const { data: { session } } = await supabase.auth.getSession();
       setUserEmail(session?.user?.email || null);
+      if (session?.user?.id) {
+        const { data: profile } = await supabase
+          .from('user_profiles')
+          .select('avatar_url')
+          .eq('user_id', session.user.id)
+          .single();
+        setAvatarUrl(profile?.avatar_url || null);
+      }
     }
     getSession();
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
       setUserEmail(session?.user?.email || null);
+      if (session?.user?.id) {
+        const { data: profile } = await supabase
+          .from('user_profiles')
+          .select('avatar_url')
+          .eq('user_id', session.user.id)
+          .single();
+        setAvatarUrl(profile?.avatar_url || null);
+      } else {
+        setAvatarUrl(null);
+      }
     });
 
     return () => { subscription.unsubscribe(); };
@@ -181,8 +200,19 @@ export default function Navbar() {
                   : 'text-zinc-400 hover:text-white hover:bg-white/[0.06]'
               }`}
             >
-              <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-zinc-800 to-zinc-700 border border-white/10 flex items-center justify-center text-[10px] font-bold text-[#00e676]">
-                {userEmail ? userEmail[0].toUpperCase() : <User className="w-3.5 h-3.5" />}
+              <div className="w-8 h-8 rounded-full overflow-hidden flex items-center justify-center flex-shrink-0">
+                {avatarUrl ? (
+                  <img
+                    src={avatarUrl}
+                    alt="avatar"
+                    className="w-full h-full object-contain drop-shadow-[0_4px_8px_rgba(0,0,0,0.6)]"
+                    style={{ background: 'transparent' }}
+                  />
+                ) : (
+                  <div className="w-full h-full bg-gradient-to-tr from-zinc-800 to-zinc-700 border border-white/10 flex items-center justify-center text-[10px] font-bold text-[#00e676]">
+                    {userEmail ? userEmail[0].toUpperCase() : <User className="w-3.5 h-3.5" />}
+                  </div>
+                )}
               </div>
               <span className="text-xs font-bold hidden sm:inline max-w-[90px] truncate">
                 {userEmail ? userEmail.split('@')[0] : 'Профиль'}

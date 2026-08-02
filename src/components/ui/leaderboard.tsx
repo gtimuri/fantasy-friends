@@ -169,7 +169,8 @@ const LeaderboardRankings = React.forwardRef<HTMLDivElement, LeaderboardRankings
                   <img
                     src={ranking.avatarUrl}
                     alt={`${displayName} avatar`}
-                    className="h-10 w-10 rounded-xl object-cover shrink-0 border border-white/10"
+                    className="h-10 w-10 object-contain shrink-0 drop-shadow-[0_4px_12px_rgba(0,0,0,0.7)]"
+                    style={{ background: 'transparent' }}
                   />
                 ) : (
                   <div className="bg-[#060709] border border-white/[0.08] text-zinc-400 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-black uppercase shadow-inner">

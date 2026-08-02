@@ -59,8 +59,21 @@ export default function LeaguesPage() {
         .select('user_id, team_name, total_points')
         .order('total_points', { ascending: false })
         .limit(100);
+
+      // Подгружаем аватары
+      let avatarMap: Record<string, string> = {};
+      if (globalData && globalData.length > 0) {
+        const uids = globalData.map((t: any) => t.user_id);
+        const { data: profiles } = await supabase
+          .from('user_profiles')
+          .select('user_id, avatar_url')
+          .in('user_id', uids);
+        if (profiles) {
+          profiles.forEach((p: any) => { if (p.avatar_url) avatarMap[p.user_id] = p.avatar_url; });
+        }
+      }
       
-      setGlobalLeaderboard(globalData || []);
+      setGlobalLeaderboard((globalData || []).map((t: any) => ({ ...t, avatar_url: avatarMap[t.user_id] || null })));
 
       // Загрузка приватных лиг пользователя
       await loadMyLeagues(session.user.id);
@@ -99,11 +112,23 @@ export default function LeaguesPage() {
       .in('user_id', userIds);
 
     if (teamsData) {
+      // Подгружаем аватары для участников лиги
+      const uids = teamsData.map((t: any) => t.user_id);
+      let avatarMap: Record<string, string> = {};
+      const { data: profiles } = await supabase
+        .from('user_profiles')
+        .select('user_id, avatar_url')
+        .in('user_id', uids);
+      if (profiles) {
+        profiles.forEach((p: any) => { if (p.avatar_url) avatarMap[p.user_id] = p.avatar_url; });
+      }
+
       const formatted = teamsData.map((t: any) => ({
         user_id: t.user_id,
         team_name: t.team_name || 'Без названия',
-        total_points: t.total_points || 0
-      })).sort((a, b) => b.total_points - a.total_points);
+        total_points: t.total_points || 0,
+        avatar_url: avatarMap[t.user_id] || null,
+      })).sort((a: any, b: any) => b.total_points - a.total_points);
       
       setLeagueLeaderboard(formatted);
     }
@@ -200,18 +225,19 @@ export default function LeaguesPage() {
     }
 
     // Трансформируем данные под новый компонент
-    const formattedRankings: LeaderboardRankingItem[] = data.map((team, idx) => ({
+    const formattedRankings: LeaderboardRankingItem[] = data.map((team: any, idx) => ({
       userId: team.user_id,
       userName: team.team_name,
       rank: idx + 1,
       value: team.total_points,
+      avatarUrl: team.avatar_url || null,
     }));
 
     return (
       <LeaderboardRankings 
         rankings={formattedRankings} 
         currentUserId={user?.id}
-        showPagination={data.length > 10} // Включаем пагинацию, если больше 10 команд
+        showPagination={data.length > 10}
         defaultPageSize={10}
       />
     );

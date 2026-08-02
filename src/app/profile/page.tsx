@@ -169,15 +169,18 @@ export default function ProfilePage() {
           
           {/* Аватарка (Отображение) */}
           {!isEditing && (
-             <div className="bg-[#060709] w-24 h-24 sm:w-28 sm:h-28 rounded-3xl border border-white/[0.06] flex items-center justify-center overflow-hidden relative shadow-inner shrink-0">
+             <div className="w-24 h-24 sm:w-28 sm:h-28 flex items-center justify-center shrink-0">
                {profile?.avatar_url ? (
                  <img 
                    src={profile.avatar_url} 
                    alt="Avatar" 
-                   className="w-full h-full object-cover"
+                   className="w-full h-full object-contain drop-shadow-[0_8px_24px_rgba(0,0,0,0.7)] hover:drop-shadow-[0_12px_32px_rgba(0,230,118,0.25)] transition-all duration-300"
+                   style={{ background: 'transparent' }}
                  />
                ) : (
-                 <UserIcon />
+                 <div className="w-full h-full bg-[#060709] rounded-3xl border border-white/[0.06] flex items-center justify-center shadow-inner">
+                   <UserIcon />
+                 </div>
                )}
              </div>
           )}
@@ -215,22 +218,27 @@ export default function ProfilePage() {
                 <div className="space-y-2">
                     <label className="block text-[10px] font-black uppercase text-zinc-500 tracking-wider">Выберите аватар</label>
                     <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
-                        {AVAILABLE_AVATARS.map((avatar) => (
-                            <button
-                                key={avatar}
-                                onClick={() => setNewAvatarUrl(avatar)}
-                                className={`relative w-16 h-16 rounded-2xl shrink-0 overflow-hidden border-2 transition-all ${
-                                    newAvatarUrl === avatar 
-                                    ? 'border-[#00e676] shadow-[0_0_15px_rgba(0,230,118,0.3)]' 
-                                    : 'border-transparent hover:border-white/20'
-                                }`}
-                            >
-                                <img src={avatar} alt="Avatar option" className="w-full h-full object-cover" />
-                                {newAvatarUrl === avatar && (
-                                    <div className="absolute inset-0 bg-[#00e676]/10" />
-                                )}
-                            </button>
-                        ))}
+                    {AVAILABLE_AVATARS.map((avatar) => (
+                        <button
+                            key={avatar}
+                            onClick={() => setNewAvatarUrl(avatar)}
+                            className={`relative w-16 h-16 rounded-2xl shrink-0 flex items-center justify-center transition-all ${
+                                newAvatarUrl === avatar 
+                                ? 'drop-shadow-[0_0_16px_rgba(0,230,118,0.5)] scale-110' 
+                                : 'opacity-75 hover:opacity-100 hover:scale-105'
+                            }`}
+                        >
+                            <img 
+                              src={avatar} 
+                              alt="Avatar option" 
+                              className="w-full h-full object-contain drop-shadow-[0_6px_16px_rgba(0,0,0,0.6)]"
+                              style={{ background: 'transparent' }}
+                            />
+                            {newAvatarUrl === avatar && (
+                                <div className="absolute -inset-1 rounded-2xl border-2 border-[#00e676] pointer-events-none" />
+                            )}
+                        </button>
+                    ))}
                     </div>
                 </div>
 
