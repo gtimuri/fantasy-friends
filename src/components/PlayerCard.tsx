@@ -48,17 +48,10 @@ export default function PlayerCard({ player, onClose }: PlayerCardProps) {
       )}
 
       {/* ВЕРХНЯЯ ЧАСТЬ: ФОН, ИМЯ И ФОТО */}
-      <div className="relative pt-8 px-8 flex flex-col items-center bg-gradient-to-b from-gray-50 to-white">
-        
-        {/* Огромный номер на фоне */}
-        <div className="absolute top-10 left-0 right-0 flex justify-center pointer-events-none select-none z-0">
-          <span className="text-[200px] font-black leading-none tracking-tighter" style={{ color: 'rgba(0,0,0,0.12)' }}>
-            {player.jerseyNumber}
-          </span>
-        </div>
+      <div className="relative bg-gradient-to-b from-gray-50 to-white overflow-hidden" style={{ minHeight: '320px' }}>
 
-        {/* Текстовая информация */}
-        <div className="relative z-10 w-full text-left mb-2">
+        {/* Имя и команда — чётко сверху, поверх всего */}
+        <div className="relative z-30 pt-8 px-8 pb-2">
           <h4 className="text-gray-400 font-bold uppercase tracking-widest text-[10px] mb-1">
             {player.team}
           </h4>
@@ -68,20 +61,37 @@ export default function PlayerCard({ player, onClose }: PlayerCardProps) {
           </h2>
         </div>
 
-        {/* Фотография игрока */}
-        <div className="relative z-10 w-full flex justify-center -mb-8 mt-2">
+        {/* Номер — позади фото, по центру зоны фото */}
+        <div className="absolute bottom-0 left-0 right-0 flex justify-center items-end pointer-events-none select-none z-0">
+          <span
+            className="font-black leading-none tracking-tighter"
+            style={{
+              fontSize: 'clamp(180px, 55vw, 260px)',
+              color: 'rgba(0,0,0,0.08)',
+              lineHeight: 0.85,
+            }}
+          >
+            {player.jerseyNumber}
+          </span>
+        </div>
+
+        {/* Фотография — поверх номера */}
+        <div className="absolute bottom-0 left-0 right-0 flex justify-center z-10">
           {/* Градиент снизу — лёгкое растворение */}
           <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-white via-white/50 to-transparent z-20" />
-          <img 
-            src={player.imageUrl} 
-            alt={`${player.firstName} ${player.lastName}`} 
-            className="w-[85%] object-contain relative z-10 drop-shadow-xl"
+          <img
+            src={player.imageUrl}
+            alt={`${player.firstName} ${player.lastName}`}
+            className="w-[80%] object-contain relative z-10 drop-shadow-xl"
+            style={{ maxHeight: '240px' }}
             onError={(e) => {
               e.currentTarget.src = '/players/default.png';
             }}
           />
         </div>
+
       </div>
+
 
       {/* НИЖНЯЯ ЧАСТЬ: СТАТИСТИКА И МАТЧИ */}
       <div className="relative z-30 bg-white px-8 pb-8 pt-4">
