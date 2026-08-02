@@ -20,7 +20,6 @@ const navItems = [
 
 const EXPAND_SCROLL_THRESHOLD = 80;
 
-// Анимации для главного контейнера (изменение ширины)
 const containerVariants: Variants = {
   expanded: {
     y: 0,
@@ -37,7 +36,7 @@ const containerVariants: Variants = {
   collapsed: {
     y: 0,
     opacity: 1,
-    width: '3.5rem', // Ширина свернутой таблетки
+    width: '3.5rem',
     transition: {
       width: { type: 'spring', damping: 20, stiffness: 300 },
       when: 'afterChildren',
@@ -47,13 +46,11 @@ const containerVariants: Variants = {
   },
 };
 
-// Анимации для внутренних элементов (логотип, ссылки, профиль)
 const itemVariants: Variants = {
   expanded: { opacity: 1, x: 0, scale: 1, transition: { type: 'spring', damping: 15 } },
   collapsed: { opacity: 0, x: -15, scale: 0.9, transition: { duration: 0.2 } },
 };
 
-// Анимация для иконки гамбургера (появляется при сворачивании)
 const collapsedIconVariants: Variants = {
   expanded: { opacity: 0, scale: 0.5, transition: { duration: 0.2 } },
   collapsed: {
@@ -65,7 +62,7 @@ const collapsedIconVariants: Variants = {
 
 export default function Navbar() {
   const pathname = usePathname();
-  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [nickname, setNickname] = useState<string | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [isExpanded, setExpanded] = useState(true);
 
@@ -76,28 +73,31 @@ export default function Navbar() {
   useEffect(() => {
     async function getSession() {
       const { data: { session } } = await supabase.auth.getSession();
-      setUserEmail(session?.user?.email || null);
       if (session?.user?.id) {
         const { data: profile } = await supabase
-          .from('user_profiles')
-          .select('avatar_url')
-          .eq('user_id', session.user.id)
+          .from('profiles')
+          .select('nickname, avatar_url')
+          .eq('id', session.user.id)
           .single();
+        
+        setNickname(profile?.nickname || null);
         setAvatarUrl(profile?.avatar_url || null);
       }
     }
     getSession();
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
-      setUserEmail(session?.user?.email || null);
       if (session?.user?.id) {
         const { data: profile } = await supabase
-          .from('user_profiles')
-          .select('avatar_url')
-          .eq('user_id', session.user.id)
+          .from('profiles')
+          .select('nickname, avatar_url')
+          .eq('id', session.user.id)
           .single();
+        
+        setNickname(profile?.nickname || null);
         setAvatarUrl(profile?.avatar_url || null);
       } else {
+        setNickname(null);
         setAvatarUrl(null);
       }
     });
@@ -108,13 +108,10 @@ export default function Navbar() {
   useMotionValueEvent(scrollY, 'change', (latest) => {
     const previous = lastScrollY.current;
 
-    // Сворачиваем, если скроллим вниз и прошли отметку 120px
     if (isExpanded && latest > previous && latest > 120) {
       setExpanded(false);
       scrollPositionOnCollapse.current = latest;
-    } 
-    // Разворачиваем, если скроллим вверх достаточно сильно
-    else if (!isExpanded && latest < previous && (scrollPositionOnCollapse.current - latest > EXPAND_SCROLL_THRESHOLD)) {
+    } else if (!isExpanded && latest < previous && (scrollPositionOnCollapse.current - latest > EXPAND_SCROLL_THRESHOLD)) {
       setExpanded(true);
     }
 
@@ -129,7 +126,6 @@ export default function Navbar() {
     }
   };
 
-  // Не показываем навигацию на странице авторизации
   if (pathname === '/auth') return null;
 
   return (
@@ -145,7 +141,6 @@ export default function Navbar() {
           !isExpanded ? 'cursor-pointer' : ''
         }`}
       >
-        {/* Обертка для контента навигации. Отключаем клики (pointer-events-none), когда меню свернуто */}
         <motion.div
           className={`flex items-center h-full ${!isExpanded ? 'pointer-events-none' : ''}`}
         >
@@ -200,28 +195,27 @@ export default function Navbar() {
                   : 'text-zinc-400 hover:text-white hover:bg-white/[0.06]'
               }`}
             >
-              <div className="w-8 h-8 rounded-full overflow-hidden flex items-center justify-center flex-shrink-0">
+              <div className="w-8 h-8 rounded-full bg-[#060709] border border-white/[0.06] overflow-hidden flex items-center justify-center flex-shrink-0 shadow-inner">
                 {avatarUrl ? (
                   <img
                     src={avatarUrl}
                     alt="avatar"
-                    className="w-full h-full object-contain drop-shadow-[0_4px_8px_rgba(0,0,0,0.6)]"
-                    style={{ background: 'transparent' }}
+                    className="w-full h-full object-cover"
                   />
                 ) : (
-                  <div className="w-full h-full bg-gradient-to-tr from-zinc-800 to-zinc-700 border border-white/10 flex items-center justify-center text-[10px] font-bold text-[#00e676]">
-                    {userEmail ? userEmail[0].toUpperCase() : <User className="w-3.5 h-3.5" />}
+                  <div className="w-full h-full bg-gradient-to-tr from-zinc-800 to-zinc-700 flex items-center justify-center text-[10px] font-bold text-[#00e676]">
+                    {nickname ? nickname[0].toUpperCase() : <User className="w-3.5 h-3.5" />}
                   </div>
                 )}
               </div>
-              <span className="text-xs font-bold hidden sm:inline max-w-[90px] truncate">
-                {userEmail ? userEmail.split('@')[0] : 'Профиль'}
+              <span className="text-xs font-bold text-white hidden sm:inline max-w-[100px] truncate">
+                {nickname || 'Профиль'}
               </span>
             </Link>
           </motion.div>
         </motion.div>
 
-        {/* Иконка-гамбургер, которая появляется, когда меню сворачивается в круг */}
+        {/* Гамбургер для свернутого состояния */}
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
           <motion.div variants={collapsedIconVariants} animate={isExpanded ? 'expanded' : 'collapsed'}>
             <div className="w-9 h-9 rounded-full bg-[#00e676]/10 border border-[#00e676]/25 flex items-center justify-center shadow-[0_0_15px_rgba(0,230,118,0.15)]">

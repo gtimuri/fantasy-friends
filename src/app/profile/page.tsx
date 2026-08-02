@@ -26,7 +26,6 @@ const AVAILABLE_AVATARS = [
   '/avatars/reddy.png',
 ];
 
-
 export default function ProfilePage() {
   const router = useRouter();
   const [profile, setProfile] = useState<any>(null);
@@ -58,7 +57,6 @@ export default function ProfilePage() {
         .eq('id', session.user.id)
         .single();
 
-      // Используем maybeSingle, чтобы избежать ошибок, если пользователь еще не создал команду
       const { data: teamData } = await supabase
         .from('user_teams')
         .select('*')
@@ -169,18 +167,15 @@ export default function ProfilePage() {
           
           {/* Аватарка (Отображение) */}
           {!isEditing && (
-             <div className="w-24 h-24 sm:w-28 sm:h-28 flex items-center justify-center shrink-0">
+             <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-[#060709] border border-white/[0.06] overflow-hidden flex items-center justify-center shrink-0 shadow-inner">
                {profile?.avatar_url ? (
                  <img 
                    src={profile.avatar_url} 
                    alt="Avatar" 
-                   className="w-full h-full object-contain drop-shadow-[0_8px_24px_rgba(0,0,0,0.7)] hover:drop-shadow-[0_12px_32px_rgba(0,230,118,0.25)] transition-all duration-300"
-                   style={{ background: 'transparent' }}
+                   className="w-full h-full object-cover"
                  />
                ) : (
-                 <div className="w-full h-full bg-[#060709] rounded-3xl border border-white/[0.06] flex items-center justify-center shadow-inner">
-                   <UserIcon />
-                 </div>
+                 <UserIcon />
                )}
              </div>
           )}
@@ -222,20 +217,19 @@ export default function ProfilePage() {
                         <button
                             key={avatar}
                             onClick={() => setNewAvatarUrl(avatar)}
-                            className={`relative w-16 h-16 rounded-2xl shrink-0 flex items-center justify-center transition-all ${
+                            className={`relative w-16 h-16 rounded-2xl overflow-hidden bg-[#060709] shrink-0 flex items-center justify-center transition-all border-2 ${
                                 newAvatarUrl === avatar 
-                                ? 'drop-shadow-[0_0_16px_rgba(0,230,118,0.5)] scale-110' 
-                                : 'opacity-75 hover:opacity-100 hover:scale-105'
+                                ? 'border-[#00e676] shadow-[0_0_15px_rgba(0,230,118,0.4)] scale-105' 
+                                : 'border-white/[0.06] hover:border-white/20 opacity-75 hover:opacity-100'
                             }`}
                         >
                             <img 
                               src={avatar} 
                               alt="Avatar option" 
-                              className="w-full h-full object-contain drop-shadow-[0_6px_16px_rgba(0,0,0,0.6)]"
-                              style={{ background: 'transparent' }}
+                              className="w-full h-full object-cover"
                             />
                             {newAvatarUrl === avatar && (
-                                <div className="absolute -inset-1 rounded-2xl border-2 border-[#00e676] pointer-events-none" />
+                                <div className="absolute inset-0 bg-[#00e676]/15 pointer-events-none" />
                             )}
                         </button>
                     ))}

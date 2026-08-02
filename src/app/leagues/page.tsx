@@ -16,6 +16,7 @@ interface TeamRank {
   user_id: string;
   team_name: string;
   total_points: number;
+  avatar_url?: string | null;
 }
 
 interface League {
@@ -60,16 +61,16 @@ export default function LeaguesPage() {
         .order('total_points', { ascending: false })
         .limit(100);
 
-      // Подгружаем аватары
+      // Подгружаем аватары из правильной таблицы profiles
       let avatarMap: Record<string, string> = {};
       if (globalData && globalData.length > 0) {
         const uids = globalData.map((t: any) => t.user_id);
         const { data: profiles } = await supabase
-          .from('user_profiles')
-          .select('user_id, avatar_url')
-          .in('user_id', uids);
+          .from('profiles')
+          .select('id, avatar_url')
+          .in('id', uids);
         if (profiles) {
-          profiles.forEach((p: any) => { if (p.avatar_url) avatarMap[p.user_id] = p.avatar_url; });
+          profiles.forEach((p: any) => { if (p.avatar_url) avatarMap[p.id] = p.avatar_url; });
         }
       }
       
@@ -112,15 +113,15 @@ export default function LeaguesPage() {
       .in('user_id', userIds);
 
     if (teamsData) {
-      // Подгружаем аватары для участников лиги
+      // Подгружаем аватары для участников лиги из таблицы profiles
       const uids = teamsData.map((t: any) => t.user_id);
       let avatarMap: Record<string, string> = {};
       const { data: profiles } = await supabase
-        .from('user_profiles')
-        .select('user_id, avatar_url')
-        .in('user_id', uids);
+        .from('profiles')
+        .select('id, avatar_url')
+        .in('id', uids);
       if (profiles) {
-        profiles.forEach((p: any) => { if (p.avatar_url) avatarMap[p.user_id] = p.avatar_url; });
+        profiles.forEach((p: any) => { if (p.avatar_url) avatarMap[p.id] = p.avatar_url; });
       }
 
       const formatted = teamsData.map((t: any) => ({
@@ -214,7 +215,6 @@ export default function LeaguesPage() {
     await loadMyLeagues(user.id);
   };
 
-  // НОВАЯ функция рендера через компонент LeaderboardRankings
   const renderLeaderboard = (data: TeamRank[]) => {
     if (data.length === 0) {
       return (
@@ -224,7 +224,6 @@ export default function LeaguesPage() {
       );
     }
 
-    // Трансформируем данные под новый компонент
     const formattedRankings: LeaderboardRankingItem[] = data.map((team: any, idx) => ({
       userId: team.user_id,
       userName: team.team_name,
