@@ -7,7 +7,6 @@ import Link from 'next/link';
 import Loader from '@/components/ui/loader'; 
 
 const supabase = createClient(
-// ...
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 );
@@ -17,6 +16,14 @@ const UserIcon = () => (
     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0zm6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
   </svg>
 );
+
+const AVAILABLE_AVATARS = [
+  '/avatars/catty.jpg',
+  '/avatars/cheetah.jpg',
+  '/avatars/foxy.jpg',
+  '/avatars/hippy.png',
+  '/avatars/reddy.jpg'
+];
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -30,6 +37,7 @@ export default function ProfilePage() {
   const [newFullName, setNewFullName] = useState('');
   const [newAge, setNewAge] = useState('');
   const [newFavoriteTeamId, setNewFavoriteTeamId] = useState('');
+  const [newAvatarUrl, setNewAvatarUrl] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -65,6 +73,7 @@ export default function ProfilePage() {
       setNewFullName(profileData?.full_name || '');
       setNewAge(profileData?.age ? profileData.age.toString() : '');
       setNewFavoriteTeamId(profileData?.favorite_team_id || '');
+      setNewAvatarUrl(profileData?.avatar_url || '');
       
       setTeam(teamData);
       if (teamsData) setAllTeams(teamsData);
@@ -106,7 +115,8 @@ export default function ProfilePage() {
       nickname: newNickname,
       full_name: newFullName.trim() || null,
       age: newAge ? parseInt(newAge, 10) : null,
-      favorite_team_id: newFavoriteTeamId || null
+      favorite_team_id: newFavoriteTeamId || null,
+      avatar_url: newAvatarUrl || null
     };
 
     const { error: updateError } = await supabase
@@ -155,29 +165,31 @@ export default function ProfilePage() {
         {/* Основной блок профиля */}
         <div className="bg-[#12141a]/85 backdrop-blur-2xl border border-white/[0.06] rounded-2xl p-6 flex flex-col sm:flex-row items-center sm:items-start gap-6 shadow-2xl">
           
-          {/* Аватарка */}
-          <div className="bg-[#060709] w-20 h-20 rounded-2xl border border-white/[0.06] flex items-center justify-center overflow-hidden p-2.5 relative shadow-inner shrink-0">
-            {profile?.favorite_team?.logo_url ? (
-              <img 
-                src={profile.favorite_team.logo_url} 
-                alt={profile.favorite_team.name} 
-                className="w-full h-full object-contain"
-              />
-            ) : (
-              <UserIcon />
-            )}
-          </div>
+          {/* Аватарка (Отображение) */}
+          {!isEditing && (
+             <div className="bg-[#060709] w-24 h-24 sm:w-28 sm:h-28 rounded-3xl border border-white/[0.06] flex items-center justify-center overflow-hidden relative shadow-inner shrink-0">
+               {profile?.avatar_url ? (
+                 <img 
+                   src={profile.avatar_url} 
+                   alt="Avatar" 
+                   className="w-full h-full object-cover"
+                 />
+               ) : (
+                 <UserIcon />
+               )}
+             </div>
+          )}
 
           <div className="flex-1 text-center sm:text-left w-full">
             {!isEditing ? (
               <div>
                 <div className="flex flex-col sm:flex-row items-center sm:items-center justify-between gap-3 mb-2">
-                  <h2 className="text-xl font-black text-white tracking-wide">{profile?.nickname || 'Менеджер'}</h2>
+                  <h2 className="text-2xl font-black text-white tracking-wide">{profile?.nickname || 'Менеджер'}</h2>
                   <button onClick={() => setIsEditing(true)} className="text-xs font-black uppercase tracking-wider text-[#00e676] bg-[#00e676]/10 border border-[#00e676]/30 px-3 py-1.5 rounded-xl hover:bg-[#00e676]/20 transition shadow-sm">
                     Редактировать
                   </button>
                 </div>
-                <p className="text-zinc-400 text-xs font-medium mb-5">{profile?.email}</p>
+                <p className="text-zinc-400 text-sm font-medium mb-5">{profile?.email}</p>
                 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="bg-[#060709] px-4 py-3 rounded-xl border border-white/[0.06] shadow-inner">
@@ -195,56 +207,82 @@ export default function ProfilePage() {
                 </div>
               </div>
             ) : (
-              <div className="space-y-4 max-w-md">
-                <div>
-                  <label className="block text-[10px] font-black uppercase text-zinc-500 tracking-wider mb-1.5">Никнейм</label>
-                  <input 
-                    type="text"
-                    value={newNickname}
-                    onChange={(e) => setNewNickname(e.target.value)}
-                    className="bg-[#060709] border border-white/[0.06] text-white px-3.5 py-2.5 rounded-xl text-xs font-bold w-full focus:outline-none focus:border-[#00e676] transition shadow-inner"
-                  />
+              <div className="space-y-6 w-full">
+                
+                {/* Выбор аватара */}
+                <div className="space-y-2">
+                    <label className="block text-[10px] font-black uppercase text-zinc-500 tracking-wider">Выберите аватар</label>
+                    <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
+                        {AVAILABLE_AVATARS.map((avatar) => (
+                            <button
+                                key={avatar}
+                                onClick={() => setNewAvatarUrl(avatar)}
+                                className={`relative w-16 h-16 rounded-2xl shrink-0 overflow-hidden border-2 transition-all ${
+                                    newAvatarUrl === avatar 
+                                    ? 'border-[#00e676] shadow-[0_0_15px_rgba(0,230,118,0.3)]' 
+                                    : 'border-transparent hover:border-white/20'
+                                }`}
+                            >
+                                <img src={avatar} alt="Avatar option" className="w-full h-full object-cover" />
+                                {newAvatarUrl === avatar && (
+                                    <div className="absolute inset-0 bg-[#00e676]/10" />
+                                )}
+                            </button>
+                        ))}
+                    </div>
                 </div>
-                <div>
-                  <label className="block text-[10px] font-black uppercase text-zinc-500 tracking-wider mb-1.5">Имя и Фамилия</label>
-                  <input 
-                    type="text"
-                    value={newFullName}
-                    onChange={(e) => setNewFullName(e.target.value)}
-                    className="bg-[#060709] border border-white/[0.06] text-white px-3.5 py-2.5 rounded-xl text-xs font-bold w-full focus:outline-none focus:border-[#00e676] transition shadow-inner"
-                    placeholder="Иван Иванов"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-black uppercase text-zinc-500 tracking-wider mb-1.5">Возраст</label>
-                  <input 
-                    type="number"
-                    value={newAge}
-                    onChange={(e) => setNewAge(e.target.value)}
-                    className="bg-[#060709] border border-white/[0.06] text-white px-3.5 py-2.5 rounded-xl text-xs font-bold w-full focus:outline-none focus:border-[#00e676] transition shadow-inner"
-                    placeholder="25"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-black uppercase text-zinc-500 tracking-wider mb-1.5">Любимая команда</label>
-                  <select
-                    value={newFavoriteTeamId}
-                    onChange={(e) => setNewFavoriteTeamId(e.target.value)}
-                    className="bg-[#060709] border border-white/[0.06] text-white px-3.5 py-2.5 rounded-xl text-xs font-bold w-full focus:outline-none focus:border-[#00e676] transition shadow-inner"
-                  >
-                    <option value="">Не выбрана</option>
-                    {allTeams.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
-                      </option>
-                    ))}
-                  </select>
+
+                <div className="space-y-4 max-w-md">
+                  <div>
+                    <label className="block text-[10px] font-black uppercase text-zinc-500 tracking-wider mb-1.5">Никнейм</label>
+                    <input 
+                      type="text"
+                      value={newNickname}
+                      onChange={(e) => setNewNickname(e.target.value)}
+                      className="bg-[#060709] border border-white/[0.06] text-white px-3.5 py-2.5 rounded-xl text-xs font-bold w-full focus:outline-none focus:border-[#00e676] transition shadow-inner"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-black uppercase text-zinc-500 tracking-wider mb-1.5">Имя и Фамилия</label>
+                    <input 
+                      type="text"
+                      value={newFullName}
+                      onChange={(e) => setNewFullName(e.target.value)}
+                      className="bg-[#060709] border border-white/[0.06] text-white px-3.5 py-2.5 rounded-xl text-xs font-bold w-full focus:outline-none focus:border-[#00e676] transition shadow-inner"
+                      placeholder="Иван Иванов"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-black uppercase text-zinc-500 tracking-wider mb-1.5">Возраст</label>
+                    <input 
+                      type="number"
+                      value={newAge}
+                      onChange={(e) => setNewAge(e.target.value)}
+                      className="bg-[#060709] border border-white/[0.06] text-white px-3.5 py-2.5 rounded-xl text-xs font-bold w-full focus:outline-none focus:border-[#00e676] transition shadow-inner"
+                      placeholder="25"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-black uppercase text-zinc-500 tracking-wider mb-1.5">Любимая команда</label>
+                    <select
+                      value={newFavoriteTeamId}
+                      onChange={(e) => setNewFavoriteTeamId(e.target.value)}
+                      className="bg-[#060709] border border-white/[0.06] text-white px-3.5 py-2.5 rounded-xl text-xs font-bold w-full focus:outline-none focus:border-[#00e676] transition shadow-inner"
+                    >
+                      <option value="">Не выбрана</option>
+                      {allTeams.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
 
                 {error && <p className="text-red-400 text-xs font-bold">{error}</p>}
 
-                <div className="flex gap-3 pt-2">
-                  <button onClick={handleSave} disabled={saving} className="bg-[#00e676] text-black text-xs font-black uppercase tracking-wider px-5 py-3 rounded-xl hover:bg-[#00c853] transition shadow-[0_0_20px_rgba(0,230,118,0.25)]">
+                <div className="flex gap-3 pt-2 max-w-md">
+                  <button onClick={handleSave} disabled={saving} className="flex-1 bg-[#00e676] text-black text-xs font-black uppercase tracking-wider px-5 py-3 rounded-xl hover:bg-[#00c853] transition shadow-[0_0_20px_rgba(0,230,118,0.25)]">
                     {saving ? 'Сохранение...' : 'Сохранить'}
                   </button>
                   <button onClick={() => { 
@@ -253,8 +291,9 @@ export default function ProfilePage() {
                     setNewFullName(profile?.full_name || '');
                     setNewAge(profile?.age ? profile.age.toString() : '');
                     setNewFavoriteTeamId(profile?.favorite_team_id || '');
+                    setNewAvatarUrl(profile?.avatar_url || '');
                     setError(''); 
-                  }} className="bg-white/[0.05] border border-white/[0.08] text-zinc-300 text-xs font-black uppercase tracking-wider px-5 py-3 rounded-xl hover:bg-white/[0.1] transition">
+                  }} className="flex-1 bg-white/[0.05] border border-white/[0.08] text-zinc-300 text-xs font-black uppercase tracking-wider px-5 py-3 rounded-xl hover:bg-white/[0.1] transition">
                     Отмена
                   </button>
                 </div>
@@ -263,8 +302,7 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        {/* Турниры / Команда */}
-       {/* Турниры / Команда и Обновления */}
+        {/* Турниры / Команда и Обновления */}
         <div className="space-y-4">
           <h2 className="text-xs font-black text-zinc-500 uppercase tracking-widest">Разделы и турниры</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -301,6 +339,8 @@ export default function ProfilePage() {
       <style dangerouslySetInnerHTML={{__html: `
         @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
         .animate-fade-in { animation: fadeIn 0.3s ease-out forwards; }
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
       `}} />
     </div>
   );
