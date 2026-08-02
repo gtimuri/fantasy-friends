@@ -52,7 +52,7 @@ export default function PlayerCard({ player, onClose }: PlayerCardProps) {
         
         {/* Огромный номер на фоне */}
         <div className="absolute top-10 left-0 right-0 flex justify-center pointer-events-none select-none z-0">
-          <span className="text-[200px] font-black text-gray-100 leading-none tracking-tighter">
+          <span className="text-[200px] font-black leading-none tracking-tighter" style={{ color: 'rgba(0,0,0,0.12)' }}>
             {player.jerseyNumber}
           </span>
         </div>
@@ -70,8 +70,8 @@ export default function PlayerCard({ player, onClose }: PlayerCardProps) {
 
         {/* Фотография игрока */}
         <div className="relative z-10 w-full flex justify-center -mb-8 mt-2">
-          {/* Градиент снизу для плавного растворения фото */}
-          <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-white via-white/80 to-transparent z-20" />
+          {/* Градиент снизу — лёгкое растворение */}
+          <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-white via-white/50 to-transparent z-20" />
           <img 
             src={player.imageUrl} 
             alt={`${player.firstName} ${player.lastName}`} 
@@ -90,17 +90,17 @@ export default function PlayerCard({ player, onClose }: PlayerCardProps) {
         <div className="flex justify-between items-end border-b border-gray-100 pb-6 mb-6">
           <div className="flex items-baseline gap-1.5">
             <span className="text-4xl font-black text-black leading-none">{player.points}</span>
-            <span className="text-[9px] font-black text-gray-400 uppercase tracking-widest">Points</span>
+            <span className="text-[9px] font-black text-gray-400 uppercase tracking-widest">Очков</span>
           </div>
           
           <div className="flex items-baseline gap-1.5">
             <span className="text-4xl font-black text-black leading-none">{player.games}</span>
-            <span className="text-[9px] font-black text-gray-400 uppercase tracking-widest">Games</span>
+            <span className="text-[9px] font-black text-gray-400 uppercase tracking-widest">Игр</span>
           </div>
           
           <div className="flex items-baseline gap-1.5">
             <span className="text-4xl font-black text-black leading-none">{player.wins}</span>
-            <span className="text-[9px] font-black text-gray-400 uppercase tracking-widest">Win</span>
+            <span className="text-[9px] font-black text-gray-400 uppercase tracking-widest">Побед</span>
           </div>
         </div>
 
