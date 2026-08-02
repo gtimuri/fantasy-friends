@@ -1,6 +1,7 @@
 'use client';
 
 import PlayerAvatar from '@/components/PlayerAvatar';
+import PlayerCard from '@/components/PlayerCard'; // Импортируем нашу новую карточку
 import { useEffect, useState, useMemo } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { useRouter } from 'next/navigation';
@@ -35,7 +36,6 @@ interface Fixture {
   kickoff: string;
 }
 
-
 // 8 valid formations for classic fantasy football (1 GK always on field)
 const VALID_FORMATIONS = ['3-5-2','3-4-3','4-5-1','4-4-2','4-3-3','5-4-1','5-3-2','5-2-3'];
 
@@ -48,7 +48,6 @@ const isValidLineup = (starterPlayersList: Player[]): boolean => {
   });
   return counts.G === 1 && counts.D >= 3 && counts.D <= 5 && counts.M >= 2 && counts.M <= 5 && counts.F >= 1 && counts.F <= 3 && (counts.D + counts.M + counts.F === 10);
 };
-
 
 const POSITION_TABS = [
   { id: 'ALL', label: 'ВСЕ' },
@@ -183,7 +182,6 @@ export default function SquadPage() {
   const currentSpent = selectedPlayers.reduce((sum, p) => sum + calculateAutomaticPrice(p), 0);
   const remainingBudget = Number((MAX_BUDGET - currentSpent).toFixed(1));
 
-  // Топ игроков тура: фильтруем по АПЛ, сначала по очкам, а при равных очках — по стоимости (самые дорогие топы сверху)
   const topPerformers = useMemo(() => {
     const aplPlayers = players.filter(p => p.teams?.name && TEAM_COLORS[p.teams.name]);
     return [...aplPlayers].sort((a, b) => {
@@ -278,14 +276,11 @@ export default function SquadPage() {
 
   useEffect(() => { setCurrentPage(1); }, [searchQuery, selectedTeamId, sortConfig, minPrice, maxPrice, activeTab]);
 
-
-
   const handleDragStart = (e: React.DragEvent, playerId: number) => {
     setDraggedPlayerId(playerId);
     e.dataTransfer.effectAllowed = 'move';
   };
 
-  // Check if swapping benchId into starters (replacing starterId) produces a valid lineup
   const wouldSwapProduceValidLineup = (benchId: number, starterId: number): boolean => {
     const newStarterIds = starterIds.map(id => id === starterId ? benchId : id);
     const newStarterPlayers = newStarterIds
@@ -294,12 +289,11 @@ export default function SquadPage() {
     return isValidLineup(newStarterPlayers);
   };
 
-  // Basic position compatibility (used for drag highlight)
   const canSwapPlayers = (p1: Player, p2: Player) => {
     if (p1.position === 'G' || p2.position === 'G') {
       return p1.position === 'G' && p2.position === 'G';
     }
-    return true; // D/M/F can potentially swap, but will be validated by wouldSwapProduceValidLineup
+    return true; 
   };
 
   const handleDrop = (e: React.DragEvent, targetPlayerId?: number) => {
@@ -319,7 +313,6 @@ export default function SquadPage() {
       return;
     }
 
-    // If swapping between starter and bench, validate the resulting lineup
     const draggedIsStarter = starterIds.includes(draggedPlayerId);
     const targetIsStarter = starterIds.includes(targetPlayerId);
     if (draggedIsStarter !== targetIsStarter) {
@@ -349,7 +342,6 @@ export default function SquadPage() {
     setDraggedPlayerId(null);
   };
 
-  // Substitution: select bench player, then pick starter to swap with
   const handleSwapSelect = (benchPlayerId: number) => {
     setSwapSourceId(prev => prev === benchPlayerId ? null : benchPlayerId);
   };
@@ -454,7 +446,6 @@ export default function SquadPage() {
     }
   };
 
-  // Strict classic fantasy squad: 2 GK, 5 DEF, 5 MID, 3 FWD = 15
   const POSITION_LIMITS: Record<string, { min: number; max: number }> = {
     G: { min: 2, max: 2 },
     D: { min: 5, max: 5 },
@@ -486,25 +477,19 @@ export default function SquadPage() {
 
       setSelectedPlayerIds([...selectedPlayerIds, player.id]);
       
-      // Smart starter auto-assignment
       if (starterIds.length < 11) {
-        // Count current starters by position
         const starterCounts = { G: 0, D: 0, M: 0, F: 0 };
         starterIds.forEach(id => {
           const p = players.find(pp => pp.id === id);
           if (p) starterCounts[p.position as keyof typeof starterCounts]++;
         });
 
-        // Determine max starters per position (1 GK, rest flexible but within formation rules)
         const pos = player.position as keyof typeof starterCounts;
         let shouldAddToStarters = false;
 
         if (pos === 'G') {
-          // Only 1 GK in starting lineup
           shouldAddToStarters = starterCounts.G < 1;
         } else {
-          // For outfield: add to starters if we still have room and won't exceed position max
-          // Max in starting 11: D=5, M=5, F=3 (same as total squad minus 1 bench)
           const maxStartersForPos = { D: 5, M: 5, F: 3 };
           shouldAddToStarters = starterCounts[pos] < maxStartersForPos[pos as 'D'|'M'|'F'] 
             && (starterCounts.D + starterCounts.M + starterCounts.F) < 10;
@@ -515,10 +500,6 @@ export default function SquadPage() {
         }
       }
     }
-  };
-
-  const handleSort = (key: 'points' | 'price') => {
-    setSortConfig(prev => ({ key, direction: prev.key === key && prev.direction === 'desc' ? 'asc' : 'desc' }));
   };
 
   const filteredAndSortedPlayers = useMemo(() => {
@@ -557,7 +538,6 @@ export default function SquadPage() {
     const isSwapSource = player?.id === swapSourceId;
 
     const handleSlotClick = () => {
-      // Handle swap target selection
       if (swapSourceId && player && !isBench) {
         if (isSwapTarget) {
           handleSwapTarget(player.id);
@@ -636,13 +616,14 @@ export default function SquadPage() {
     return <div className="flex justify-center gap-3 sm:gap-6 w-full z-10">{roleStarters.map((p, i) => <PitchSlot key={`${role}-${i}`} player={p} expectedRole={role} />)}</div>;
   };
 
-if (loading) return (
+  if (loading) return (
     <div className="min-h-screen bg-transparent flex items-center justify-center">
       <Loader title="Загрузка дашборда" subtitle="Готовим ваше футбольное поле..." size="lg" />
     </div>
   );
+
   return (
-<div className="min-h-screen bg-transparent font-sans text-gray-200 flex flex-col items-center pt-6 pb-20 overflow-x-hidden">
+    <div className="min-h-screen bg-transparent font-sans text-gray-200 flex flex-col items-center pt-6 pb-20 overflow-x-hidden">
       <div className="w-full max-w-7xl px-4 space-y-6">
 
         {/* --- ПЛАШКА ДЕДЛАЙНА --- */}
@@ -742,7 +723,8 @@ if (loading) return (
           <div className="lg:col-span-7 space-y-6 w-full">
             
             {squadView === 'pitch' && (
-<div className="relative w-full bg-gradient-to-b from-[#0a2614]/60 via-[#0d331b]/60 to-[#0a2614]/60 backdrop-blur-md rounded-2xl border border-[#00e676]/25 shadow-[0_0_35px_rgba(0,230,118,0.1)] py-4 px-6 overflow-hidden">                <div className="absolute inset-0 pointer-events-none opacity-20">
+              <div className="relative w-full bg-gradient-to-b from-[#0a2614]/60 via-[#0d331b]/60 to-[#0a2614]/60 backdrop-blur-md rounded-2xl border border-[#00e676]/25 shadow-[0_0_35px_rgba(0,230,118,0.1)] py-4 px-6 overflow-hidden">
+                <div className="absolute inset-0 pointer-events-none opacity-20">
                   <svg className="w-full h-full" viewBox="0 0 800 550" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <rect x="300" y="10" width="200" height="25" stroke="#00e676" strokeWidth="3" strokeOpacity="0.5" fill="rgba(0,230,118,0.05)" />
                     <rect x="200" y="35" width="400" height="110" stroke="#00e676" strokeWidth="3" strokeOpacity="0.4" />
@@ -945,63 +927,63 @@ if (loading) return (
         </div>
       </div>
 
-      {/* --- ШТОРКА ИНФОРМАЦИИ ОБ ИГРОКЕ --- */}
+      {/* --- НОВАЯ КАРТОЧКА ИГРОКА ПО ЦЕНТРУ (ЗАМЕНЯЕТ ШТОРКУ) --- */}
       {infoPlayer && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex justify-end animate-fade-in">
-          <div className="w-full sm:w-[420px] bg-[#12141a] h-full shadow-2xl p-6 flex flex-col border-l border-white/[0.08] animate-slide-left overflow-y-auto">
-            <div className="flex justify-between items-start mb-6 gap-4">
-              <div className="flex items-center gap-4 min-w-0 flex-1">
-                <PlayerAvatar id={infoPlayer.id} name={infoPlayer.name} className="w-16 h-16 rounded-2xl shadow-xl shrink-0" />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 mb-1 flex-wrap">
-                    {infoPlayer.teams?.logo_url && <img src={infoPlayer.teams.logo_url} alt={infoPlayer.teams?.name} className="w-4 h-4 object-contain shrink-0" />}
-                    <div className="text-[#00e676] font-black text-xs uppercase tracking-wider truncate">
-                      {getRuPosition(infoPlayer.position)} • {infoPlayer.teams?.name}
-                    </div>
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in overflow-y-auto">
+          <div className="relative w-full max-w-md flex flex-col gap-4 my-auto">
+            
+            {/* Наша новая карточка */}
+            <PlayerCard 
+              player={{
+                firstName: infoPlayer.name.split(' ')[0] || '',
+                lastName: infoPlayer.name.split(' ').slice(1).join(' ') || '',
+                team: infoPlayer.teams?.name || 'Клуб не указан',
+                jerseyNumber: String(infoPlayer.jersey_number || '10'),
+                
+                // Путь к фото формируется из имени. Например, Lionel Messi -> lionel_messi.png
+                // Убедись, что фотки лежат в public/players/ с такими именами
+                imageUrl: `/players/${infoPlayer.name.toLowerCase().replace(/\s+/g, '_')}.png`,
+                
+                points: infoPlayer.total_points || 0,
+                games: 0, // Заглушка, позже прикрутим из API
+                wins: 0,  // Заглушка, позже прикрутим из API
+                recentMatches: [
+                  { id: '1', opponent: 'Матч 1', result: 'D', score: '-:-', goals: 0, assists: 0 },
+                  { id: '2', opponent: 'Матч 2', result: 'D', score: '-:-', goals: 0, assists: 0 },
+                  { id: '3', opponent: 'Матч 3', result: 'D', score: '-:-', goals: 0, assists: 0 }
+                ]
+              }}
+              onClose={() => setInfoPlayer(null)}
+            />
+
+            {/* Блок с кнопками (Трансферы / Капитанство), которые раньше были внизу шторки */}
+            <div className="bg-[#12141a] p-4 rounded-3xl border border-white/[0.08] shadow-2xl shrink-0">
+              {isTransferMode ? (
+                <button 
+                  disabled={isDeadlinePassed}
+                  onClick={() => { togglePlayerSelection(infoPlayer); setInfoPlayer(null); }}
+                  className={`w-full py-3.5 rounded-xl font-black text-xs uppercase tracking-wider transition shadow-lg ${isDeadlinePassed ? 'opacity-50 cursor-not-allowed bg-zinc-800 text-zinc-500' : selectedPlayerIds.includes(infoPlayer.id) ? 'bg-red-500/10 text-red-400 border border-red-500/30 hover:bg-red-500 hover:text-white' : 'bg-[#00e676] text-black hover:bg-[#00c853] shadow-[0_0_20px_rgba(0,230,118,0.25)]'}`}
+                >
+                  {selectedPlayerIds.includes(infoPlayer.id) ? 'Убрать из состава' : 'Добавить в состав'}
+                </button>
+              ) : (
+                starterIds.includes(infoPlayer.id) && !isDeadlinePassed ? (
+                  <div className="flex gap-2">
+                    <button onClick={() => { if (viceCaptainId === infoPlayer.id) setViceCaptainId(null); setCaptainId(infoPlayer.id); setInfoPlayer(null); }} className={`flex-1 py-3.5 rounded-xl font-black text-xs uppercase tracking-wider transition border ${captainId === infoPlayer.id ? 'bg-[#00e676] text-black border-[#00e676] shadow-[0_0_15px_rgba(0,230,118,0.25)]' : 'bg-transparent text-[#00e676] border-[#00e676]/40 hover:bg-[#00e676]/10'}`}>
+                      {captainId === infoPlayer.id ? 'Капитан (C)' : 'Сделать (C)'}
+                    </button>
+                    <button onClick={() => { if (captainId === infoPlayer.id) setCaptainId(null); setViceCaptainId(infoPlayer.id); setInfoPlayer(null); }} className={`flex-1 py-3.5 rounded-xl font-black text-xs uppercase tracking-wider transition border ${viceCaptainId === infoPlayer.id ? 'bg-white text-black border-white shadow-[0_0_15px_rgba(255,255,255,0.25)]' : 'bg-transparent text-white border-white/40 hover:bg-white/10'}`}>
+                      {viceCaptainId === infoPlayer.id ? 'Вице-кап (V)' : 'Сделать (V)'}
+                    </button>
                   </div>
-                  <h2 className="text-lg font-black text-white truncate">{infoPlayer.name}</h2>
-                </div>
-              </div>
-              <button onClick={() => setInfoPlayer(null)} className="text-zinc-400 hover:text-white bg-white/[0.05] border border-white/[0.08] rounded-full p-2 transition shrink-0"><CloseIcon/></button>
+                ) : (
+                  <div className="text-center text-zinc-500 text-[10px] uppercase font-black tracking-widest pt-1">
+                    {isDeadlinePassed ? 'Дедлайн прошел, изменения запрещены' : 'Игрок на скамейке запасных'}
+                  </div>
+                )
+              )}
             </div>
-            
-            <div className="bg-[#060709] p-4 rounded-2xl flex justify-between items-center mb-6 border border-white/[0.06]">
-              <div className="text-center">
-                <div className="text-[10px] font-black text-zinc-500 uppercase tracking-widest mb-1">Цена</div>
-                <div className="text-xl font-black text-white">{calculateAutomaticPrice(infoPlayer).toFixed(1)}</div>
-              </div>
-              <div className="w-px h-10 bg-white/[0.06]"></div>
-              <div className="text-center">
-                <div className="text-[10px] font-black text-zinc-500 uppercase tracking-widest mb-1">Очки</div>
-                <div className="text-xl font-black text-white">{infoPlayer.total_points || 0}</div>
-              </div>
-              <div className="w-px h-10 bg-white/[0.06]"></div>
-              <div className="text-center">
-                <div className="text-[10px] font-black text-zinc-500 uppercase tracking-widest mb-1">Форма</div>
-                <div className="text-xl">🔥</div>
-              </div>
-            </div>
-            
-            {isTransferMode ? (
-              <button 
-                disabled={isDeadlinePassed}
-                onClick={() => { togglePlayerSelection(infoPlayer); setInfoPlayer(null); }}
-                className={`w-full py-3.5 mt-auto rounded-xl font-black text-xs uppercase tracking-wider transition shadow-lg ${isDeadlinePassed ? 'opacity-50 cursor-not-allowed bg-zinc-800 text-zinc-500' : selectedPlayerIds.includes(infoPlayer.id) ? 'bg-red-500/10 text-red-400 border border-red-500/30' : 'bg-[#00e676] text-black hover:bg-[#00c853] shadow-[0_0_20px_rgba(0,230,118,0.25)]'}`}
-              >
-                {selectedPlayerIds.includes(infoPlayer.id) ? 'Убрать из состава' : 'Добавить в состав'}
-              </button>
-            ) : (
-              starterIds.includes(infoPlayer.id) && !isDeadlinePassed && (
-                <div className="flex gap-2 mt-auto">
-                  <button onClick={() => { if (viceCaptainId === infoPlayer.id) setViceCaptainId(null); setCaptainId(infoPlayer.id); setInfoPlayer(null); }} className={`flex-1 py-3.5 rounded-xl font-black text-xs uppercase tracking-wider transition border ${captainId === infoPlayer.id ? 'bg-[#00e676] text-black border-[#00e676] shadow-[0_0_15px_rgba(0,230,118,0.25)]' : 'bg-transparent text-[#00e676] border-[#00e676]/40 hover:bg-[#00e676]/10'}`}>
-                    {captainId === infoPlayer.id ? 'Капитан (C)' : 'Сделать (C)'}
-                  </button>
-                  <button onClick={() => { if (captainId === infoPlayer.id) setCaptainId(null); setViceCaptainId(infoPlayer.id); setInfoPlayer(null); }} className={`flex-1 py-3.5 rounded-xl font-black text-xs uppercase tracking-wider transition border ${viceCaptainId === infoPlayer.id ? 'bg-white text-black border-white shadow-[0_0_15px_rgba(255,255,255,0.25)]' : 'bg-transparent text-white border-white/40 hover:bg-white/10'}`}>
-                    {viceCaptainId === infoPlayer.id ? 'Вице-кап (V)' : 'Сделать (V)'}
-                  </button>
-                </div>
-              )
-            )}
+
           </div>
         </div>
       )}
