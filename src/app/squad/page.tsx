@@ -2,7 +2,7 @@
 
 import PlayerAvatar from '@/components/PlayerAvatar';
 import PlayerCard from '@/components/PlayerCard'; // Импортируем нашу новую карточку
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useId } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { useRouter } from 'next/navigation';
 import Loader from '@/components/ui/loader'; 
@@ -57,21 +57,86 @@ const POSITION_TABS = [
   { id: 'F', label: 'НП' }
 ];
 
-const JerseyIcon = ({ fill = "#3b82f6", className = "w-14 h-14" }) => (
-  <svg 
-    viewBox="0 0 100 100" 
-    className={`${className} drop-shadow-[0_0_12px_rgba(59,130,246,0.6)] transition-transform hover:scale-110`}
-  >
-    <path 
-      d="M 28,20 L 50,15 L 72,20 L 82,38 L 68,48 L 68,82 C 68,86 64,90 60,90 L 40,90 C 36,90 32,86 32,82 L 32,48 L 18,38 Z" 
-      fill={fill} 
-      stroke="rgba(255,255,255,0.5)"
-      strokeWidth="2.5"
-    />
-    <line x1="50" y1="26" x2="50" y2="74" stroke="#ffffff" strokeWidth="3.5" strokeLinecap="round" opacity="0.8" />
-    <path d="M 42,20 L 50,27 L 58,20 Z" fill="rgba(0,0,0,0.4)" />
-  </svg>
-);
+// НОВЫЙ КОМПОНЕНТ ДЖЕРСИ
+const JerseyIcon = ({ 
+  primary = "#3b82f6", 
+  secondary = "#ffffff", 
+  pattern = "plain", 
+  isBench = false,
+  className = "w-14 h-14" 
+}) => {
+  const clipId = useId();
+  // На скамейке форма становится серой
+  const fill1 = isBench ? "#52525b" : primary; 
+  const fill2 = isBench ? "#3f3f46" : secondary; 
+  const actualPattern = isBench ? "plain" : pattern;
+
+  // Главный контур джерси (соответствует референсу)
+  const jerseyPath = "M 25,95 L 25,45 L 10,40 L 15,25 L 35,32 L 42,20 L 58,20 L 65,32 L 85,25 L 90,40 L 75,45 L 75,95 Z";
+  
+  // Контур рукавов для паттерна 'sleeves'
+  const leftSleevePath = "M 10,40 L 15,25 L 35,32 L 25,45 Z";
+  const rightSleevePath = "M 90,40 L 85,25 L 65,32 L 75,45 Z";
+
+  return (
+    <svg 
+      viewBox="0 0 100 100" 
+      className={`${className} drop-shadow-[0_4px_6px_rgba(0,0,0,0.5)] transition-transform hover:scale-110`}
+    >
+      <defs>
+        <clipPath id={clipId}>
+          <path d={jerseyPath} />
+        </clipPath>
+      </defs>
+
+      {/* Базовый цвет футболки */}
+      <rect x="0" y="0" width="100" height="100" fill={fill1} clipPath={`url(#${clipId})`} />
+
+      {/* Паттерны */}
+      <g clipPath={`url(#${clipId})`}>
+        {actualPattern === 'stripes' && (
+          <>
+            {[18, 38, 58, 78].map(x => (
+              <rect key={x} x={x} y="0" width="8" height="100" fill={fill2} />
+            ))}
+          </>
+        )}
+        {actualPattern === 'halves' && (
+          <rect x="50" y="0" width="50" height="100" fill={fill2} />
+        )}
+        {actualPattern === 'sleeves' && (
+          <>
+            <path d={leftSleevePath} fill={fill2} />
+            <path d={rightSleevePath} fill={fill2} />
+          </>
+        )}
+      </g>
+
+      {/* Обводка футболки (черная или темно-серая, как на референсе) */}
+      <path 
+        d={jerseyPath} 
+        fill="none" 
+        stroke="#1a1a1a"
+        strokeWidth="2.5"
+        strokeLinejoin="round"
+      />
+
+      {/* Линии отделяющие рукава от торса (реглан/классика) */}
+      <path d="M 25,45 L 35,32" fill="none" stroke="#1a1a1a" strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M 75,45 L 65,32" fill="none" stroke="#1a1a1a" strokeWidth="1.5" strokeLinecap="round" />
+
+      {/* Воротник (задняя часть шеи) */}
+      <path d="M 42,20 C 50,26 58,20 58,20" fill="none" stroke="#1a1a1a" strokeWidth="2.5" />
+      
+      {/* Цветная окантовка воротника */}
+      <path d="M 42,20 C 50,25 58,20 58,20 Z" fill={fill2 === '#ffffff' ? fill1 : fill2} />
+      
+      {/* Детализация рукавов (манжеты) */}
+      <path d="M 10,40 L 25,45" fill="none" stroke="#1a1a1a" strokeWidth="3" opacity="0.8" />
+      <path d="M 90,40 L 75,45" fill="none" stroke="#1a1a1a" strokeWidth="3" opacity="0.8" />
+    </svg>
+  );
+};
 
 const AddIcon = () => <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" /></svg>;
 const RemoveIcon = () => <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M20 12H4" /></svg>;
@@ -98,12 +163,44 @@ const getRuPosition = (pos: string) => {
   }
 };
 
-const TEAM_COLORS: Record<string, string> = {
-  'Arsenal': '#ef0107', 'Aston Villa': '#670e36', 'Bournemouth': '#b91c1c', 'Brentford': '#e31b23',
-  'Brighton & Hove Albion': '#0057b8', 'Chelsea': '#034694', 'Coventry City': '#002b49', 'Crystal Palace': '#1b458f',
-  'Everton': '#003399', 'Fulham': '#ffffff', 'Hull City': '#ff6600', 'Ipswich Town': '#0000ff',
-  'Leeds United': '#ffffff', 'Liverpool FC': '#c8102e', 'Manchester City': '#6cabdd', 'Manchester United': '#da291c',
-  'Newcastle United': '#241f20', 'Nottingham Forest': '#dd1021', 'Sunderland': '#eb172b', 'Tottenham Hotspur': '#132257'
+// НОВЫЕ СТИЛИ КОМАНД
+const TEAM_STYLES: Record<string, { primary: string; secondary: string; pattern: string }> = {
+  'Arsenal': { primary: '#ef0107', secondary: '#ffffff', pattern: 'sleeves' },
+  'Aston Villa': { primary: '#670e36', secondary: '#94bee5', pattern: 'sleeves' },
+  'Bournemouth': { primary: '#b91c1c', secondary: '#1a1a1a', pattern: 'stripes' },
+  'Brentford': { primary: '#e31b23', secondary: '#ffffff', pattern: 'stripes' },
+  'Brighton & Hove Albion': { primary: '#0057b8', secondary: '#ffffff', pattern: 'stripes' },
+  'Chelsea': { primary: '#034694', secondary: '#034694', pattern: 'plain' },
+  'Coventry City': { primary: '#002b49', secondary: '#002b49', pattern: 'plain' },
+  'Crystal Palace': { primary: '#1b458f', secondary: '#eb172b', pattern: 'halves' },
+  'Everton': { primary: '#003399', secondary: '#003399', pattern: 'plain' },
+  'Fulham': { primary: '#ffffff', secondary: '#1a1a1a', pattern: 'sleeves' },
+  'Hull City': { primary: '#de8f38', secondary: '#1a1a1a', pattern: 'stripes' },
+  'Ipswich Town': { primary: '#0000ff', secondary: '#ffffff', pattern: 'sleeves' },
+  'Leeds United': { primary: '#ffffff', secondary: '#1d4189', pattern: 'plain' },
+  'Liverpool FC': { primary: '#c8102e', secondary: '#c8102e', pattern: 'plain' },
+  'Manchester City': { primary: '#6cabdd', secondary: '#6cabdd', pattern: 'plain' },
+  'Manchester United': { primary: '#da291c', secondary: '#da291c', pattern: 'plain' },
+  'Newcastle United': { primary: '#ffffff', secondary: '#1a1a1a', pattern: 'stripes' },
+  'Nottingham Forest': { primary: '#dd1021', secondary: '#dd1021', pattern: 'plain' },
+  'Sunderland': { primary: '#eb172b', secondary: '#ffffff', pattern: 'stripes' },
+  'Tottenham Hotspur': { primary: '#ffffff', secondary: '#132257', pattern: 'plain' }
+};
+
+const getJerseyStyle = (player: Player) => {
+  if (player.position === 'G') return { primary: '#eab308', secondary: '#ca8a04', pattern: 'plain' };
+  
+  const teamName = player.teams?.name;
+  if (teamName && TEAM_STYLES[teamName]) {
+    return TEAM_STYLES[teamName];
+  }
+  
+  switch (player.position) {
+    case 'D': return { primary: '#3b82f6', secondary: '#2563eb', pattern: 'plain' };
+    case 'M': return { primary: '#059669', secondary: '#047857', pattern: 'plain' };
+    case 'F': return { primary: '#dc2626', secondary: '#b91c1c', pattern: 'plain' };
+    default: return { primary: '#ffffff', secondary: '#e5e5e5', pattern: 'plain' };
+  }
 };
 
 export default function SquadPage() {
@@ -183,7 +280,7 @@ export default function SquadPage() {
   const remainingBudget = Number((MAX_BUDGET - currentSpent).toFixed(1));
 
   const topPerformers = useMemo(() => {
-    const aplPlayers = players.filter(p => p.teams?.name && TEAM_COLORS[p.teams.name]);
+    const aplPlayers = players.filter(p => p.teams?.name && TEAM_STYLES[p.teams.name]);
     return [...aplPlayers].sort((a, b) => {
       const pointsB = b.total_points || 0;
       const pointsA = a.total_points || 0;
@@ -521,16 +618,6 @@ export default function SquadPage() {
   const totalPages = Math.ceil(filteredAndSortedPlayers.length / ITEMS_PER_PAGE);
   const paginatedPlayers = filteredAndSortedPlayers.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
 
-  const getJerseyColor = (player: Player, isBench: boolean) => {
-    if (isBench) return '#3f3f46';
-    if (player.position === 'G') return '#f59e0b';
-    const teamName = player.teams?.name;
-    if (teamName && TEAM_COLORS[teamName]) return TEAM_COLORS[teamName];
-    switch (player.position) {
-      case 'D': return '#3b82f6'; case 'M': return '#059669'; case 'F': return '#dc2626'; default: return '#fff';
-    }
-  };
-
   const PitchSlot = ({ player, expectedRole, isBench = false }: { player?: Player, expectedRole: string, isBench?: boolean }) => {
     const isCaptain = player?.id === captainId;
     const isViceCaptain = player?.id === viceCaptainId;
@@ -565,8 +652,11 @@ export default function SquadPage() {
         </div>
       );
     }
-    const shortName = player.name.split(' ').pop() || '';
-    const priceStr = calculateAutomaticPrice(player).toFixed(1);
+    
+    // Получаем стили для конкретного игрока
+    const jerseyStyle = player ? getJerseyStyle(player) : { primary: '#fff', secondary: '#eee', pattern: 'plain' };
+    const shortName = player ? (player.name.split(' ').pop() || '') : '';
+    const priceStr = player ? calculateAutomaticPrice(player).toFixed(1) : '';
 
     return (
       <div 
@@ -594,7 +684,14 @@ export default function SquadPage() {
           <div className="absolute inset-0 -inset-x-1 -inset-y-1 rounded-xl border-2 border-[#00e676] bg-[#00e676]/10 z-0 animate-pulse pointer-events-none" />
         )}
 
-        <JerseyIcon fill={getJerseyColor(player, isBench)} className="w-14 h-14 z-10 group-hover:scale-110 transition-transform" />
+        {/* НОВЫЙ ВЫЗОВ ДЖЕРСИ */}
+        <JerseyIcon 
+          primary={jerseyStyle.primary}
+          secondary={jerseyStyle.secondary}
+          pattern={jerseyStyle.pattern}
+          isBench={isBench}
+          className="w-14 h-14 z-10 group-hover:scale-110 transition-transform" 
+        />
         
         {isCaptain && !isBench && <div className="absolute -top-2.5 left-6 bg-[#00e676] text-black text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center shadow-lg z-20 ring-2 ring-black">C</div>}
         {isViceCaptain && !isBench && <div className="absolute -top-2.5 left-6 bg-white text-black text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center shadow-lg z-20 ring-2 ring-black">V</div>}
