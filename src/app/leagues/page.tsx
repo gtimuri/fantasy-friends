@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { useRouter } from 'next/navigation';
 import Loader from '@/components/ui/loader'; 
+import { LeaderboardRankings } from '@/components/ui/leaderboard';
+import type { LeaderboardRankingItem } from '@/components/ui/leaderboard';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -187,26 +189,35 @@ export default function LeaguesPage() {
     await loadMyLeagues(user.id);
   };
 
-  const renderLeaderboard = (data: TeamRank[]) => (
-    <div className="w-full text-left border-collapse select-none bg-[#12141a]/85 backdrop-blur-2xl rounded-2xl overflow-hidden border border-white/[0.06] shadow-2xl">
-      <div className="grid grid-cols-[auto_1fr_auto] gap-4 text-[10px] uppercase font-black text-zinc-500 px-5 py-3.5 bg-[#060709]/60 border-b border-white/[0.06] tracking-wider">
-        <div className="w-8 text-center">#</div>
-        <div>Команда</div>
-        <div className="text-right">Очки</div>
-      </div>
-      <div className="flex flex-col">
-        {data.length > 0 ? data.map((team, idx) => (
-          <div key={team.user_id} className={`grid grid-cols-[auto_1fr_auto] gap-4 items-center py-3 px-5 transition border-b border-white/[0.04] last:border-0 ${team.user_id === user?.id ? 'bg-[#00e676]/10' : 'hover:bg-white/[0.02]'}`}>
-            <div className={`w-8 text-center font-black text-xs ${idx === 0 ? 'text-yellow-400' : idx === 1 ? 'text-zinc-300' : idx === 2 ? 'text-amber-600' : 'text-zinc-500'}`}>{idx + 1}</div>
-            <div className="font-extrabold text-white text-xs sm:text-sm truncate">{team.team_name} {team.user_id === user?.id && <span className="text-[#00e676] text-[10px] font-black ml-2 uppercase bg-[#00e676]/10 px-2 py-0.5 rounded-md">(Вы)</span>}</div>
-            <div className="text-right font-black text-[#00e676] text-sm sm:text-base">{team.total_points}</div>
-          </div>
-        )) : <div className="text-center py-12 text-zinc-500 text-xs font-bold uppercase tracking-wider">Пока нет участников</div>}
-      </div>
-    </div>
-  );
+  // НОВАЯ функция рендера через компонент LeaderboardRankings
+  const renderLeaderboard = (data: TeamRank[]) => {
+    if (data.length === 0) {
+      return (
+        <div className="text-center py-12 bg-[#12141a]/85 backdrop-blur-2xl rounded-2xl border border-white/[0.06] text-zinc-500 text-xs font-bold uppercase tracking-wider shadow-2xl">
+          Пока нет участников
+        </div>
+      );
+    }
 
-if (loading) return (
+    // Трансформируем данные под новый компонент
+    const formattedRankings: LeaderboardRankingItem[] = data.map((team, idx) => ({
+      userId: team.user_id,
+      userName: team.team_name,
+      rank: idx + 1,
+      value: team.total_points,
+    }));
+
+    return (
+      <LeaderboardRankings 
+        rankings={formattedRankings} 
+        currentUserId={user?.id}
+        showPagination={data.length > 10} // Включаем пагинацию, если больше 10 команд
+        defaultPageSize={10}
+      />
+    );
+  };
+
+  if (loading) return (
     <div className="min-h-screen bg-transparent flex items-center justify-center">
       <Loader title="Турнирные таблицы" subtitle="Подсчитываем очки участников..." size="lg" />
     </div>
@@ -228,7 +239,7 @@ if (loading) return (
         {activeTab === 'global' && renderLeaderboard(globalLeaderboard)}
 
         {activeTab === 'private' && !selectedLeague && (
-          <div className="space-y-6">
+          <div className="space-y-6 animate-fade-in">
             <div className="flex gap-4">
               <button onClick={() => setShowCreateModal(true)} className="flex-1 bg-[#00e676]/10 text-[#00e676] border border-[#00e676]/30 py-3.5 rounded-xl font-black text-xs uppercase tracking-wider hover:bg-[#00e676] hover:text-black transition shadow-lg">Создать лигу</button>
               <button onClick={() => setShowJoinModal(true)} className="flex-1 bg-white/[0.05] text-white border border-white/[0.08] py-3.5 rounded-xl font-black text-xs uppercase tracking-wider hover:bg-white/[0.1] transition shadow-lg">Вступить по коду</button>
@@ -245,7 +256,7 @@ if (loading) return (
                 ))}
               </div>
             ) : (
-              <div className="text-center py-12 bg-[#12141a]/85 backdrop-blur-2xl rounded-2xl border border-white/[0.06] text-zinc-500 text-xs font-bold uppercase tracking-wider">Вы еще не состоите ни в одной приватной лиге.</div>
+              <div className="text-center py-12 bg-[#12141a]/85 backdrop-blur-2xl rounded-2xl border border-white/[0.06] text-zinc-500 text-xs font-bold uppercase tracking-wider shadow-2xl">Вы еще не состоите ни в одной приватной лиге.</div>
             )}
           </div>
         )}
@@ -254,19 +265,19 @@ if (loading) return (
           <div className="animate-fade-in space-y-4">
             <div className="bg-[#12141a]/85 backdrop-blur-2xl p-5 rounded-2xl border border-white/[0.06] shadow-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div className="flex items-center gap-4">
-                <button onClick={() => setSelectedLeague(null)} className="text-zinc-400 hover:text-white bg-white/[0.05] border border-white/[0.08] p-2.5 rounded-xl transition">
-                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
+                <button onClick={() => setSelectedLeague(null)} className="text-zinc-400 hover:text-white bg-white/[0.05] border border-white/[0.08] p-2.5 rounded-xl transition shrink-0">
+                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
                 </button>
-                <div>
-                  <h2 className="text-lg font-black text-white tracking-wide">{selectedLeague.name}</h2>
-                  <div className="text-xs text-zinc-400 font-medium mt-0.5">Код для приглашения: <span className="font-mono font-black text-[#00e676] bg-black/60 px-2 py-0.5 rounded-lg border border-white/[0.06]">{selectedLeague.code}</span></div>
+                <div className="min-w-0">
+                  <h2 className="text-lg font-black text-white tracking-wide truncate">{selectedLeague.name}</h2>
+                  <div className="text-xs text-zinc-400 font-medium mt-0.5">Код: <span className="font-mono font-black text-[#00e676] bg-black/60 px-2 py-0.5 rounded-lg border border-white/[0.06] select-all">{selectedLeague.code}</span></div>
                 </div>
               </div>
               <button 
                 onClick={handleLeaveOrDeleteLeague} 
-                className="bg-red-500/10 text-red-400 border border-red-500/30 px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider hover:bg-red-500 hover:text-white transition shadow-lg"
+                className="bg-red-500/10 text-red-400 border border-red-500/30 px-4 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-wider hover:bg-red-500 hover:text-white transition shadow-lg shrink-0 w-full sm:w-auto"
               >
-                {selectedLeague.owner_id === user?.id ? 'Удалить лигу' : 'Выйти из лиги'}
+                {selectedLeague.owner_id === user?.id ? 'Удалить лигу' : 'Выйти'}
               </button>
             </div>
             {renderLeaderboard(leagueLeaderboard)}
@@ -276,14 +287,14 @@ if (loading) return (
       </div>
 
       {(showCreateModal || showJoinModal) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md px-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md px-4 animate-fade-in">
           <div className="bg-[#12141a] w-full max-w-sm p-6 rounded-3xl border border-white/[0.08] shadow-2xl space-y-4">
             <h2 className="text-2xl font-black text-white tracking-wide">{showCreateModal ? 'Создать лигу' : 'Вступить в лигу'}</h2>
             
             {showCreateModal ? (
-              <input type="text" placeholder="Название лиги..." value={newLeagueName} onChange={e => setNewLeagueName(e.target.value)} className="w-full bg-[#060709] text-white p-3.5 rounded-xl outline-none border border-white/[0.06] focus:border-[#00e676] transition text-xs font-bold" autoFocus />
+              <input type="text" placeholder="Название лиги..." value={newLeagueName} onChange={e => setNewLeagueName(e.target.value)} className="w-full bg-[#060709] text-white p-3.5 rounded-xl outline-none border border-white/[0.06] focus:border-[#00e676] transition text-xs font-bold shadow-inner" autoFocus />
             ) : (
-              <input type="text" placeholder="Код лиги (например, A1B2C3)" value={joinCode} onChange={e => setJoinCode(e.target.value.toUpperCase())} className="w-full bg-[#060709] text-white p-3.5 rounded-xl outline-none border border-white/[0.06] focus:border-[#00e676] transition text-xs font-mono font-bold uppercase" autoFocus />
+              <input type="text" placeholder="Код (например, A1B2C3)" value={joinCode} onChange={e => setJoinCode(e.target.value.toUpperCase())} className="w-full bg-[#060709] text-white p-3.5 rounded-xl outline-none border border-white/[0.06] focus:border-[#00e676] transition text-xs font-mono font-bold uppercase shadow-inner" autoFocus />
             )}
             
             <div className="flex gap-3 pt-2">
@@ -298,7 +309,7 @@ if (loading) return (
       
       <style dangerouslySetInnerHTML={{__html: `
         @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-        .animate-fade-in { animation: fadeIn 0.3s ease-out forwards; }
+        .animate-fade-in { animation: fadeIn 0.2s ease-out forwards; }
       `}} />
     </div>
   );
