@@ -53,7 +53,7 @@ export default function ChangelogPage() {
                 </p>
               )}
 
-              {/* Разделы изменений в стиле Dota 2 / AAA игр */}
+              {/* Разделы изменений */}
               <div className="space-y-4 mt-4">
                 {item.sections.map((sec, sIdx) => (
                   <div key={sIdx} className="bg-[#060709] rounded-xl p-4 border border-white/[0.04] shadow-inner">
@@ -84,5 +84,4 @@ export default function ChangelogPage() {
       `}} />
     </div>
   );
-  
 }
