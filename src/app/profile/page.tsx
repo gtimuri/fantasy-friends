@@ -167,17 +167,17 @@ export default function ProfilePage() {
           
           {/* Аватарка (Отображение) */}
           {!isEditing && (
-             <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-[#060709] border border-white/[0.06] overflow-hidden flex items-center justify-center shrink-0 shadow-inner">
-               {profile?.avatar_url ? (
-                 <img 
-                   src={profile.avatar_url} 
-                   alt="Avatar" 
-                   className="w-full h-full object-cover"
-                 />
-               ) : (
-                 <UserIcon />
-               )}
-             </div>
+             <div className="w-24 h-24 sm:w-28 sm:h-28 flex items-center justify-center shrink-0">
+  {profile?.avatar_url ? (
+    <img 
+      src={profile.avatar_url} 
+      alt="Avatar" 
+      className="w-full h-full object-contain drop-shadow-2xl hover:scale-105 transition-transform"
+    />
+  ) : (
+    <UserIcon />
+  )}
+</div>
           )}
 
           <div className="flex-1 text-center sm:text-left w-full">
@@ -215,23 +215,20 @@ export default function ProfilePage() {
                     <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
                     {AVAILABLE_AVATARS.map((avatar) => (
                         <button
-                            key={avatar}
-                            onClick={() => setNewAvatarUrl(avatar)}
-                            className={`relative w-16 h-16 rounded-2xl overflow-hidden bg-[#060709] shrink-0 flex items-center justify-center transition-all border-2 ${
-                                newAvatarUrl === avatar 
-                                ? 'border-[#00e676] shadow-[0_0_15px_rgba(0,230,118,0.4)] scale-105' 
-                                : 'border-white/[0.06] hover:border-white/20 opacity-75 hover:opacity-100'
-                            }`}
-                        >
-                            <img 
-                              src={avatar} 
-                              alt="Avatar option" 
-                              className="w-full h-full object-cover"
-                            />
-                            {newAvatarUrl === avatar && (
-                                <div className="absolute inset-0 bg-[#00e676]/15 pointer-events-none" />
-                            )}
-                        </button>
+    key={avatar}
+    onClick={() => setNewAvatarUrl(avatar)}
+    className={`relative w-16 h-16 shrink-0 flex items-center justify-center transition-all ${
+        newAvatarUrl === avatar 
+        ? 'drop-shadow-[0_0_15px_rgba(0,230,118,0.6)] scale-110' 
+        : 'opacity-75 hover:opacity-100 hover:scale-105'
+    }`}
+>
+    <img 
+      src={avatar} 
+      alt="Avatar option" 
+      className="w-full h-full object-contain"
+    />
+</button>
                     ))}
                     </div>
                 </div>

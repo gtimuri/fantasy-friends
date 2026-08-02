@@ -195,15 +195,15 @@ export default function Navbar() {
                   : 'text-zinc-400 hover:text-white hover:bg-white/[0.06]'
               }`}
             >
-              <div className="w-8 h-8 rounded-full bg-[#060709] border border-white/[0.06] overflow-hidden flex items-center justify-center flex-shrink-0 shadow-inner">
+              <div className="w-8 h-8 flex items-center justify-center flex-shrink-0">
                 {avatarUrl ? (
                   <img
                     src={avatarUrl}
                     alt="avatar"
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-contain drop-shadow-md"
                   />
                 ) : (
-                  <div className="w-full h-full bg-gradient-to-tr from-zinc-800 to-zinc-700 flex items-center justify-center text-[10px] font-bold text-[#00e676]">
+                  <div className="w-full h-full rounded-full overflow-hidden border border-white/[0.06] bg-gradient-to-tr from-zinc-800 to-zinc-700 flex items-center justify-center text-[10px] font-bold text-[#00e676]">
                     {nickname ? nickname[0].toUpperCase() : <User className="w-3.5 h-3.5" />}
                   </div>
                 )}
