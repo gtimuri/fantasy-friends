@@ -52,12 +52,18 @@ export default function PlayerCard({ player, onClose }: PlayerCardProps) {
 
         {/* Имя и команда — чётко сверху, поверх всего */}
         <div className="relative z-30 pt-8 px-8 pb-2">
-          <h4 className="text-gray-400 font-bold uppercase tracking-widest text-[10px] mb-1">
+          <h4 className="text-gray-500 font-bold uppercase tracking-widest text-[10px] mb-1"
+              style={{ textShadow: '0 1px 4px rgba(255,255,255,0.9)' }}>
             {player.team}
           </h4>
           <h2 className="text-[2.5rem] font-black uppercase leading-[0.85] tracking-tighter">
-            <span className="text-black block">{player.firstName}</span>
-            <span className="text-gray-300 block">{player.lastName}</span>
+            <span className="text-black block"
+                  style={{ textShadow: '0 2px 8px rgba(255,255,255,0.8), 0 0 20px rgba(255,255,255,0.6)' }}>
+              {player.firstName}
+            </span>
+            <span className="block" style={{ color: '#555', textShadow: '0 2px 12px rgba(255,255,255,1), 0 0 24px rgba(255,255,255,0.9)' }}>
+              {player.lastName}
+            </span>
           </h2>
         </div>
 
