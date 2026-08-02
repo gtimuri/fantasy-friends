@@ -57,7 +57,7 @@ const POSITION_TABS = [
   { id: 'F', label: 'НП' }
 ];
 
-// НОВЫЙ КОМПОНЕНТ ДЖЕРСИ
+// --- ДЖЕРСИ В СТИЛЕ FLAT DESIGN С ДЛИННОЙ ТЕНЬЮ И БЕЗ ЛОГОТИПОВ ---
 const JerseyIcon = ({ 
   primary = "#3b82f6", 
   secondary = "#ffffff", 
@@ -66,22 +66,20 @@ const JerseyIcon = ({
   className = "w-14 h-14" 
 }) => {
   const clipId = useId();
-  // На скамейке форма становится серой
   const fill1 = isBench ? "#52525b" : primary; 
   const fill2 = isBench ? "#3f3f46" : secondary; 
   const actualPattern = isBench ? "plain" : pattern;
 
-  // Главный контур джерси (соответствует референсу)
-  const jerseyPath = "M 25,95 L 25,45 L 10,40 L 15,25 L 35,32 L 42,20 L 58,20 L 65,32 L 85,25 L 90,40 L 75,45 L 75,95 Z";
+  // Красивый анатомичный крой с рукавами-реглан (как на вашем референсе)
+  const jerseyPath = "M 32,18 C 38,22 62,22 68,18 C 77,22 88,28 92,42 C 88,50 82,48 82,48 L 74,38 L 74,90 C 74,94 70,96 66,96 L 34,96 C 30,96 26,94 26,90 L 26,38 L 18,48 C 18,48 12,50 8,42 C 12,28 23,22 32,18 Z";
   
-  // Контур рукавов для паттерна 'sleeves'
-  const leftSleevePath = "M 10,40 L 15,25 L 35,32 L 25,45 Z";
-  const rightSleevePath = "M 90,40 L 85,25 L 65,32 L 75,45 Z";
+  const leftSleevePath = "M 26,38 L 18,48 C 12,50 8,42 12,28 C 21,24 28,30 26,38 Z";
+  const rightSleevePath = "M 74,38 L 82,48 C 88,50 92,42 88,28 C 79,24 72,30 74,38 Z";
 
   return (
     <svg 
       viewBox="0 0 100 100" 
-      className={`${className} drop-shadow-[0_4px_6px_rgba(0,0,0,0.5)] transition-transform hover:scale-110`}
+      className={`${className} drop-shadow-[0_6px_10px_rgba(0,0,0,0.6)] transition-transform hover:scale-110`}
     >
       <defs>
         <clipPath id={clipId}>
@@ -89,15 +87,18 @@ const JerseyIcon = ({
         </clipPath>
       </defs>
 
-      {/* Базовый цвет футболки */}
+      {/* Базовый цвет корпуса */}
       <rect x="0" y="0" width="100" height="100" fill={fill1} clipPath={`url(#${clipId})`} />
 
-      {/* Паттерны */}
+      {/* Вертикальный градиент / полутень для объема (стиль референса) */}
+      <rect x="50" y="0" width="50" height="100" fill="rgba(0,0,0,0.1)" clipPath={`url(#${clipId})`} />
+
+      {/* Паттерны клубов */}
       <g clipPath={`url(#${clipId})`}>
         {actualPattern === 'stripes' && (
           <>
-            {[18, 38, 58, 78].map(x => (
-              <rect key={x} x={x} y="0" width="8" height="100" fill={fill2} />
+            {[20, 36, 52, 68].map(x => (
+              <rect key={x} x={x} y="0" width="10" height="100" fill={fill2} />
             ))}
           </>
         )}
@@ -112,28 +113,18 @@ const JerseyIcon = ({
         )}
       </g>
 
-      {/* Обводка футболки (черная или темно-серая, как на референсе) */}
+      {/* Контур и воротник */}
       <path 
         d={jerseyPath} 
         fill="none" 
-        stroke="#1a1a1a"
-        strokeWidth="2.5"
+        stroke="rgba(0,0,0,0.3)"
+        strokeWidth="2"
         strokeLinejoin="round"
       />
 
-      {/* Линии отделяющие рукава от торса (реглан/классика) */}
-      <path d="M 25,45 L 35,32" fill="none" stroke="#1a1a1a" strokeWidth="1.5" strokeLinecap="round" />
-      <path d="M 75,45 L 65,32" fill="none" stroke="#1a1a1a" strokeWidth="1.5" strokeLinecap="round" />
-
-      {/* Воротник (задняя часть шеи) */}
-      <path d="M 42,20 C 50,26 58,20 58,20" fill="none" stroke="#1a1a1a" strokeWidth="2.5" />
-      
-      {/* Цветная окантовка воротника */}
-      <path d="M 42,20 C 50,25 58,20 58,20 Z" fill={fill2 === '#ffffff' ? fill1 : fill2} />
-      
-      {/* Детализация рукавов (манжеты) */}
-      <path d="M 10,40 L 25,45" fill="none" stroke="#1a1a1a" strokeWidth="3" opacity="0.8" />
-      <path d="M 90,40 L 75,45" fill="none" stroke="#1a1a1a" strokeWidth="3" opacity="0.8" />
+      {/* Круглый воротник */}
+      <path d="M 36,19 C 43,26 57,26 64,19 C 57,23 43,23 36,19 Z" fill="#1a1a1a" opacity="0.85" />
+      <path d="M 36,19 C 43,24 57,24 64,19" fill="none" stroke={fill2} strokeWidth="2" />
     </svg>
   );
 };
@@ -163,7 +154,6 @@ const getRuPosition = (pos: string) => {
   }
 };
 
-// НОВЫЕ СТИЛИ КОМАНД
 const TEAM_STYLES: Record<string, { primary: string; secondary: string; pattern: string }> = {
   'Arsenal': { primary: '#ef0107', secondary: '#ffffff', pattern: 'sleeves' },
   'Aston Villa': { primary: '#670e36', secondary: '#94bee5', pattern: 'sleeves' },
@@ -233,9 +223,6 @@ export default function SquadPage() {
   const [isTransferMode, setIsTransferMode] = useState<boolean>(false);
   const [swapSourceId, setSwapSourceId] = useState<number | null>(null);
   
-  const [draggedPlayerId, setDraggedPlayerId] = useState<number | null>(null);
-  const [dragOverPlayerId, setDragOverPlayerId] = useState<number | null>(null);
-
   const [squadView, setSquadView] = useState<'pitch' | 'list'>('pitch');
   const [infoPlayer, setInfoPlayer] = useState<Player | null>(null);
   
@@ -256,7 +243,6 @@ export default function SquadPage() {
     .map(id => players.find(p => p.id === id))
     .filter((p): p is Player => p !== undefined);
 
-  // Auto-detect formation from explicit starterIds
   const starterPlayers = useMemo(() =>
     starterIds.map(id => players.find(p => p.id === id)).filter((p): p is Player => !!p),
     [starterIds, players]
@@ -373,11 +359,6 @@ export default function SquadPage() {
 
   useEffect(() => { setCurrentPage(1); }, [searchQuery, selectedTeamId, sortConfig, minPrice, maxPrice, activeTab]);
 
-  const handleDragStart = (e: React.DragEvent, playerId: number) => {
-    setDraggedPlayerId(playerId);
-    e.dataTransfer.effectAllowed = 'move';
-  };
-
   const wouldSwapProduceValidLineup = (benchId: number, starterId: number): boolean => {
     const newStarterIds = starterIds.map(id => id === starterId ? benchId : id);
     const newStarterPlayers = newStarterIds
@@ -391,52 +372,6 @@ export default function SquadPage() {
       return p1.position === 'G' && p2.position === 'G';
     }
     return true; 
-  };
-
-  const handleDrop = (e: React.DragEvent, targetPlayerId?: number) => {
-    e.preventDefault();
-    if (!draggedPlayerId || !targetPlayerId || draggedPlayerId === targetPlayerId) {
-      setDraggedPlayerId(null);
-      return;
-    }
-
-    const draggedPlayer = players.find(p => p.id === draggedPlayerId);
-    const targetPlayer = players.find(p => p.id === targetPlayerId);
-    if (!draggedPlayer || !targetPlayer) return;
-
-    if (!canSwapPlayers(draggedPlayer, targetPlayer)) {
-      alert('ВР можно менять только с ВР!');
-      setDraggedPlayerId(null);
-      return;
-    }
-
-    const draggedIsStarter = starterIds.includes(draggedPlayerId);
-    const targetIsStarter = starterIds.includes(targetPlayerId);
-    if (draggedIsStarter !== targetIsStarter) {
-      const benchId = draggedIsStarter ? targetPlayerId : draggedPlayerId;
-      const starterId = draggedIsStarter ? draggedPlayerId : targetPlayerId;
-      if (!wouldSwapProduceValidLineup(benchId, starterId)) {
-        alert('Эта замена нарушает допустимую схему (мин. 3 ЗЩ, 2 ПЗ, 1 НП)!');
-        setDraggedPlayerId(null);
-        return;
-      }
-      setStarterIds(prev => prev.map(id =>
-        id === draggedPlayerId ? targetPlayerId :
-        id === targetPlayerId ? draggedPlayerId : id
-      ));
-    }
-
-    setSelectedPlayerIds(prevIds => {
-      const newIds = [...prevIds];
-      const draggedIdx = newIds.indexOf(draggedPlayerId);
-      const targetIdx = newIds.indexOf(targetPlayerId);
-      if (draggedIdx > -1 && targetIdx > -1) {
-        newIds[draggedIdx] = targetPlayerId;
-        newIds[targetIdx] = draggedPlayerId;
-      }
-      return newIds;
-    });
-    setDraggedPlayerId(null);
   };
 
   const handleSwapSelect = (benchPlayerId: number) => {
@@ -653,7 +588,6 @@ export default function SquadPage() {
       );
     }
     
-    // Получаем стили для конкретного игрока
     const jerseyStyle = player ? getJerseyStyle(player) : { primary: '#fff', secondary: '#eee', pattern: 'plain' };
     const shortName = player ? (player.name.split(' ').pop() || '') : '';
     const priceStr = player ? calculateAutomaticPrice(player).toFixed(1) : '';
@@ -684,7 +618,7 @@ export default function SquadPage() {
           <div className="absolute inset-0 -inset-x-1 -inset-y-1 rounded-xl border-2 border-[#00e676] bg-[#00e676]/10 z-0 animate-pulse pointer-events-none" />
         )}
 
-        {/* НОВЫЙ ВЫЗОВ ДЖЕРСИ */}
+        {/* ДЖЕРСИ В СТИЛЕ FLAT DESIGN */}
         <JerseyIcon 
           primary={jerseyStyle.primary}
           secondary={jerseyStyle.secondary}
@@ -1024,24 +958,21 @@ export default function SquadPage() {
         </div>
       </div>
 
-      {/* --- НОВАЯ КАРТОЧКА ИГРОКА ПО ЦЕНТРУ (ЗАМЕНЯЕТ ШТОРКУ) --- */}
+      {/* --- НОВАЯ КАРТОЧКА ИГРОКА ПО ЦЕНТРУ --- */}
       {infoPlayer && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in overflow-y-auto">
           <div className="relative w-full max-w-md flex flex-col gap-4 my-auto">
             
-            {/* Наша новая карточка */}
             <PlayerCard 
               player={{
                 firstName: infoPlayer.name.split(' ')[0] || '',
                 lastName: infoPlayer.name.split(' ').slice(1).join(' ') || '',
                 team: infoPlayer.teams?.name || 'Клуб не указан',
                 jerseyNumber: String(infoPlayer.jersey_number || '10'),
-                
                 imageUrl: `/players/${infoPlayer.id}.png`,
-                
                 points: infoPlayer.total_points || 0,
-                games: 0, // Заглушка, позже прикрутим из API
-                wins: 0,  // Заглушка, позже прикрутим из API
+                games: 0,
+                wins: 0,
                 recentMatches: [
                   { id: '1', opponent: 'Матч 1', result: 'D', score: '-:-', goals: 0, assists: 0 },
                   { id: '2', opponent: 'Матч 2', result: 'D', score: '-:-', goals: 0, assists: 0 },
@@ -1051,7 +982,6 @@ export default function SquadPage() {
               onClose={() => setInfoPlayer(null)}
             />
 
-            {/* Блок с кнопками (Трансферы / Капитанство), которые раньше были внизу шторки */}
             <div className="bg-[#12141a] p-4 rounded-3xl border border-white/[0.08] shadow-2xl shrink-0">
               {isTransferMode ? (
                 <button 
