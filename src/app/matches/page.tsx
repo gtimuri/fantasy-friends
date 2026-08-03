@@ -28,7 +28,7 @@ interface Fixture {
     corners: [number, number];
     crosses: [number, number];
     saves: [number, number];
-  };
+  } | null;
 }
 
 export default function MatchesPage() {
@@ -42,6 +42,7 @@ export default function MatchesPage() {
 
   useEffect(() => {
     async function loadFixtures() {
+      // Добавили поле stats в запрос
       const { data: fixData } = await supabase
         .from('fixtures')
         .select(`
@@ -51,33 +52,31 @@ export default function MatchesPage() {
           home_score,
           away_score,
           status,
+          stats,
           home_team:teams!home_team_id(id, name, logo_url),
           away_team:teams!away_team_id(id, name, logo_url)
         `)
         .order('start_time', { ascending: true });
 
       if (fixData && fixData.length > 0) {
-        const mapped: Fixture[] = fixData.map((f: any) => ({
-          id: f.id,
-          round: f.round || 1,
-          homeTeam: f.home_team?.name || 'Хозяева',
-          awayTeam: f.away_team?.name || 'Гости',
-          homeTeamLogo: f.home_team?.logo_url,
-          awayTeamLogo: f.away_team?.logo_url,
-          kickoff: f.start_time,
-          homeScore: f.home_score,
-          awayScore: f.away_score,
-          status: f.status || 'NS',
-          stats: {
-            shotsOnGoal: [Math.floor(Math.random() * 6) + 1, Math.floor(Math.random() * 6) + 2],
-            shots: [Math.floor(Math.random() * 10) + 4, Math.floor(Math.random() * 10) + 6],
-            possession: [45, 55],
-            yellowCards: [Math.floor(Math.random() * 3), Math.floor(Math.random() * 3)],
-            corners: [Math.floor(Math.random() * 7), Math.floor(Math.random() * 7)],
-            crosses: [Math.floor(Math.random() * 15) + 5, Math.floor(Math.random() * 15) + 8],
-            saves: [Math.floor(Math.random() * 5), Math.floor(Math.random() * 5)]
-          }
-        }));
+        const mapped: Fixture[] = fixData.map((f: any) => {
+          const isLiveOrFinished = f.status === 'LIVE' || f.status === 'IN_PLAY' || f.status === 'FT';
+
+          return {
+            id: f.id,
+            round: f.round || 1,
+            homeTeam: f.home_team?.name || 'Хозяева',
+            awayTeam: f.away_team?.name || 'Гости',
+            homeTeamLogo: f.home_team?.logo_url,
+            awayTeamLogo: f.away_team?.logo_url,
+            kickoff: f.start_time,
+            homeScore: f.home_score,
+            awayScore: f.away_score,
+            status: f.status || 'NS',
+            // Берем статистику из БД, только если матч начался или завершился
+            stats: (isLiveOrFinished && f.stats) ? f.stats : null
+          };
+        });
         
         setAllFixtures(mapped);
         
@@ -377,46 +376,61 @@ export default function MatchesPage() {
 
               {/* Содержимое вкладок */}
               <div className="p-5 space-y-5 max-h-[350px] overflow-y-auto">
-                {activeTab === 'stats' && selectedMatch.stats && (
-                  <>
-                    {[
-                      { label: 'Shots on goal', values: selectedMatch.stats.shotsOnGoal },
-                      { label: 'Shots', values: selectedMatch.stats.shots },
-                      { label: 'Possession %', values: selectedMatch.stats.possession, isPercent: true },
-                      { label: 'Yellow card', values: selectedMatch.stats.yellowCards },
-                      { label: 'Corner kicks', values: selectedMatch.stats.corners },
-                      { label: 'Crosses', values: selectedMatch.stats.crosses },
-                      { label: 'Goalkeeper saves', values: selectedMatch.stats.saves }
-                    ].map((stat, idx) => {
-                      const total = stat.values[0] + stat.values[1] || 1;
-                      const p1 = stat.isPercent ? stat.values[0] : Math.round((stat.values[0] / total) * 100);
-                      const p2 = stat.isPercent ? stat.values[1] : 100 - p1;
+                {activeTab === 'stats' && (
+                  (!selectedMatch.stats || selectedMatch.status === 'NS' || selectedMatch.status === 'NOT_STARTED') ? (
+                    <div className="text-center py-10 text-zinc-500 text-xs uppercase font-bold flex flex-col items-center gap-3">
+                      <svg className="w-8 h-8 opacity-50" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                      Статистика появится после начала матча
+                    </div>
+                  ) : (
+                    <>
+                      {[
+                        { label: 'Shots on goal', values: selectedMatch.stats.shotsOnGoal },
+                        { label: 'Shots', values: selectedMatch.stats.shots },
+                        { label: 'Possession %', values: selectedMatch.stats.possession, isPercent: true },
+                        { label: 'Yellow card', values: selectedMatch.stats.yellowCards },
+                        { label: 'Corner kicks', values: selectedMatch.stats.corners },
+                        { label: 'Crosses', values: selectedMatch.stats.crosses },
+                        { label: 'Goalkeeper saves', values: selectedMatch.stats.saves }
+                      ].map((stat, idx) => {
+                        const total = stat.values[0] + stat.values[1] || 1;
+                        const p1 = stat.isPercent ? stat.values[0] : Math.round((stat.values[0] / total) * 100);
+                        const p2 = stat.isPercent ? stat.values[1] : 100 - p1;
 
-                      return (
-                        <div key={idx} className="space-y-1.5">
-                          <div className="flex justify-between items-center text-xs font-black">
-                            <span className="text-white">{stat.values[0]}{stat.isPercent ? '%' : ''}</span>
-                            <span className="text-zinc-400 uppercase tracking-wider text-[10px]">{stat.label}</span>
-                            <span className="text-white">{stat.values[1]}{stat.isPercent ? '%' : ''}</span>
+                        return (
+                          <div key={idx} className="space-y-1.5">
+                            <div className="flex justify-between items-center text-xs font-black">
+                              <span className="text-white">{stat.values[0]}{stat.isPercent ? '%' : ''}</span>
+                              <span className="text-zinc-400 uppercase tracking-wider text-[10px]">{stat.label}</span>
+                              <span className="text-white">{stat.values[1]}{stat.isPercent ? '%' : ''}</span>
+                            </div>
+                            <div className="flex h-2 rounded-full overflow-hidden bg-white/[0.06] gap-1">
+                              <div className="bg-[#00e676] rounded-l-full transition-all duration-500" style={{ width: `${p1}%` }} />
+                              <div className="bg-red-500 rounded-r-full transition-all duration-500" style={{ width: `${p2}%` }} />
+                            </div>
                           </div>
-                          <div className="flex h-2 rounded-full overflow-hidden bg-white/[0.06] gap-1">
-                            <div className="bg-[#00e676] rounded-l-full transition-all duration-500" style={{ width: `${p1}%` }} />
-                            <div className="bg-red-500 rounded-r-full transition-all duration-500" style={{ width: `${p2}%` }} />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </>
+                        );
+                      })}
+                    </>
+                  )
                 )}
 
                 {activeTab === 'lineup' && (
-                  <div className="text-center py-10 text-zinc-500 text-xs uppercase font-bold">
+                  <div className="text-center py-10 text-zinc-500 text-xs uppercase font-bold flex flex-col items-center gap-3">
+                    <svg className="w-8 h-8 opacity-50" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                    </svg>
                     Составы команд будут доступны перед началом матча
                   </div>
                 )}
 
                 {activeTab === 'summary' && (
-                  <div className="text-center py-10 text-zinc-500 text-xs uppercase font-bold">
+                  <div className="text-center py-10 text-zinc-500 text-xs uppercase font-bold flex flex-col items-center gap-3">
+                    <svg className="w-8 h-8 opacity-50" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+                    </svg>
                     События матча появятся после стартового свистка
                   </div>
                 )}
