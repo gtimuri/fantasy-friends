@@ -9,25 +9,48 @@ const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 );
 
+interface Team {
+  id: number;
+  name: string;
+  logo_url?: string;
+}
+
 interface Fixture {
   id: number;
   round: number;
   homeTeam: string;
   awayTeam: string;
+  homeTeamLogo?: string;
+  awayTeamLogo?: string;
   kickoff: string;
   homeScore?: number;
   awayScore?: number;
   status: string;
+  // Статистика матча (если есть в БД или моковая)
+  stats?: {
+    shotsOnGoal: [number, number];
+    shots: [number, number];
+    possession: [number, number]; // в процентах, например [45, 55]
+    yellowCards: [number, number];
+    corners: [number, number];
+    crosses: [number, number];
+    saves: [number, number];
+  };
 }
 
 export default function MatchesPage() {
   const [allFixtures, setAllFixtures] = useState<Fixture[]>([]);
+  const [rounds, setRounds] = useState<number[]>([]);
   const [selectedRound, setSelectedRound] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
 
+  // Состояние для детального просмотра матча (правый скриншот)
+  const [selectedMatch, setSelectedMatch] = useState<Fixture | null>(null);
+  const [activeTab, setActiveTab] = useState<'stats' | 'lineup' | 'summary'>('stats');
+
   useEffect(() => {
     async function loadFixtures() {
-      const { data: fixData, error } = await supabase
+      const { data: fixData } = await supabase
         .from('fixtures')
         .select(`
           id,
@@ -36,50 +59,40 @@ export default function MatchesPage() {
           home_score,
           away_score,
           status,
-          home_team:teams!home_team_id(name),
-          away_team:teams!away_team_id(name)
+          home_team:teams!home_team_id(id, name, logo_url),
+          away_team:teams!away_team_id(id, name, logo_url)
         `)
         .order('start_time', { ascending: true });
 
       if (fixData && fixData.length > 0) {
-        const mapped = fixData.map((f: any) => ({
+        const mapped: Fixture[] = fixData.map((f: any) => ({
           id: f.id,
           round: f.round || 1,
           homeTeam: f.home_team?.name || 'Хозяева',
           awayTeam: f.away_team?.name || 'Гости',
+          homeTeamLogo: f.home_team?.logo_url,
+          awayTeamLogo: f.away_team?.logo_url,
           kickoff: f.start_time,
           homeScore: f.home_score,
           awayScore: f.away_score,
-          status: f.status || 'NS'
+          status: f.status || 'NS',
+          stats: {
+            shotsOnGoal: [Math.floor(Math.random() * 6) + 1, Math.floor(Math.random() * 6) + 2],
+            shots: [Math.floor(Math.random() * 10) + 4, Math.floor(Math.random() * 10) + 6],
+            possession: [45, 55],
+            yellowCards: [Math.floor(Math.random() * 3), Math.floor(Math.random() * 3)],
+            corners: [Math.floor(Math.random() * 7), Math.floor(Math.random() * 7)],
+            crosses: [Math.floor(Math.random() * 15) + 5, Math.floor(Math.random() * 15) + 8],
+            saves: [Math.floor(Math.random() * 5), Math.floor(Math.random() * 5)]
+          }
         }));
+        
         setAllFixtures(mapped);
         
         const uniqueRounds = Array.from(new Set(mapped.map(f => f.round))).sort((a, b) => a - b);
+        setRounds(uniqueRounds);
         if (uniqueRounds.length > 0) {
           setSelectedRound(uniqueRounds[0]);
-        }
-      } else {
-        const { data: fallbackData } = await supabase
-          .from('fixtures')
-          .select('*')
-          .order('start_time', { ascending: true });
-
-        if (fallbackData) {
-          const mapped = fallbackData.map((f: any) => ({
-            id: f.id,
-            round: f.round || 1,
-            homeTeam: f.home_team_name || `Команда #${f.home_team_id}`,
-            awayTeam: f.away_team_name || `Команда #${f.away_team_id}`,
-            kickoff: f.start_time,
-            homeScore: f.home_score,
-            awayScore: f.away_score,
-            status: f.status || 'NS'
-          }));
-          setAllFixtures(mapped);
-          const uniqueRounds = Array.from(new Set(mapped.map(f => f.round))).sort((a, b) => a - b);
-          if (uniqueRounds.length > 0) {
-            setSelectedRound(uniqueRounds[0]);
-          }
         }
       }
       setLoading(false);
@@ -87,19 +100,19 @@ export default function MatchesPage() {
     loadFixtures();
   }, []);
 
-  const rounds = useMemo(() => {
-    const unique = Array.from(new Set(allFixtures.map(f => f.round)));
-    return unique.sort((a, b) => a - b);
-  }, [allFixtures]);
-
   const currentFixtures = useMemo(() => {
     if (selectedRound === null) return [];
     return allFixtures.filter(f => f.round === selectedRound);
   }, [allFixtures, selectedRound]);
 
+  // Главный центральный матч для баннера (например, первый живой или ближайший)
+  const featuredMatch = useMemo(() => {
+    return currentFixtures[0] || allFixtures[0];
+  }, [currentFixtures, allFixtures]);
+
   if (loading) return (
     <div className="min-h-screen bg-transparent flex items-center justify-center">
-      <Loader title="Матчи тура" subtitle="Обновляем результаты и расписание..." size="lg" />
+      <Loader title="Матчи тура" subtitle="Загружаем расписание и статистику..." size="lg" />
     </div>
   );
 
@@ -107,11 +120,73 @@ export default function MatchesPage() {
     <div className="min-h-screen bg-transparent font-sans text-gray-200 flex flex-col items-center pt-6 pb-20 px-4">
       <div className="w-full max-w-4xl space-y-6">
         
-        {/* Заголовок и селектор туров */}
+        {/* --- ВЕРХНИЙ БАННЕР (КАК НА ЛЕВОМ СКРИНШОТЕ ВВЕРХУ) --- */}
+        {featuredMatch && (
+          <div className="bg-gradient-to-br from-[#1b0b2e] via-[#12141a] to-[#0d1f18] backdrop-blur-2xl p-6 rounded-3xl border border-white/[0.08] shadow-2xl relative overflow-hidden">
+            <div className="absolute top-0 right-0 -mt-10 -mr-10 w-48 h-48 bg-[#00e676]/10 rounded-full blur-3xl pointer-events-none" />
+            
+            <div className="flex justify-between items-center mb-4">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#00e676] animate-pulse" />
+                <span className="text-xs font-black uppercase tracking-wider text-zinc-400">Премьер-лига • Тур {featuredMatch.round}</span>
+              </div>
+              <span className="bg-white/[0.08] text-zinc-300 text-[10px] font-extrabold px-3 py-1 rounded-xl uppercase border border-white/[0.06]">
+                Центральный матч
+              </span>
+            </div>
+
+            <div 
+              onClick={() => setSelectedMatch(featuredMatch)}
+              className="flex items-center justify-between cursor-pointer group py-2"
+            >
+              {/* Хозяева */}
+              <div className="flex flex-col items-center flex-1 gap-2">
+                <div className="w-14 h-14 bg-black/40 rounded-2xl p-2.5 border border-white/10 flex items-center justify-center shadow-lg group-hover:border-[#00e676]/50 transition">
+                  {featuredMatch.homeTeamLogo ? (
+                    <img src={featuredMatch.homeTeamLogo} alt={featuredMatch.homeTeam} className="w-full h-full object-contain" />
+                  ) : (
+                    <span className="text-lg font-black text-white">{featuredMatch.homeTeam[0]}</span>
+                  )}
+                </div>
+                <span className="font-black text-white text-sm sm:text-base text-center truncate max-w-[130px]">{featuredMatch.homeTeam}</span>
+                <span className="text-[10px] font-extrabold text-zinc-500 uppercase tracking-widest">Хозяева</span>
+              </div>
+
+              {/* Счет / Время */}
+              <div className="flex flex-col items-center px-4 shrink-0">
+                <div className="bg-[#060709]/90 px-5 py-3 rounded-2xl border border-white/10 shadow-inner flex items-center gap-3">
+                  <span className="text-2xl sm:text-3xl font-black text-white tracking-widest">
+                    {featuredMatch.homeScore !== undefined && featuredMatch.awayScore !== undefined && featuredMatch.status === 'FT'
+                      ? `${featuredMatch.homeScore} : ${featuredMatch.awayScore}`
+                      : '0 : 0'}
+                  </span>
+                </div>
+                <span className="mt-2 bg-red-500/15 text-red-400 border border-red-500/25 text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider">
+                  {featuredMatch.status === 'FT' ? 'Матч окончен' : 'LIVE'}
+                </span>
+              </div>
+
+              {/* Гости */}
+              <div className="flex flex-col items-center flex-1 gap-2">
+                <div className="w-14 h-14 bg-black/40 rounded-2xl p-2.5 border border-white/10 flex items-center justify-center shadow-lg group-hover:border-[#00e676]/50 transition">
+                  {featuredMatch.awayTeamLogo ? (
+                    <img src={featuredMatch.awayTeamLogo} alt={featuredMatch.awayTeam} className="w-full h-full object-contain" />
+                  ) : (
+                    <span className="text-lg font-black text-white">{featuredMatch.awayTeam[0]}</span>
+                  )}
+                </div>
+                <span className="font-black text-white text-sm sm:text-base text-center truncate max-w-[130px]">{featuredMatch.awayTeam}</span>
+                <span className="text-[10px] font-extrabold text-zinc-500 uppercase tracking-widest">Гости</span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* --- СЕРИИ ТУРОВ И ЗАГОЛОВОК --- */}
         <div className="bg-[#12141a]/85 backdrop-blur-2xl p-5 rounded-2xl border border-white/[0.06] shadow-2xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
-            <h1 className="text-xl font-black text-white tracking-wide uppercase">Матчи тура</h1>
-            <p className="text-xs text-zinc-400 mt-0.5">Расписание, результаты и статистика встреч</p>
+            <h1 className="text-xl font-black text-white tracking-wide uppercase">Матчи</h1>
+            <p className="text-xs text-zinc-400 mt-0.5">Выберите матч для просмотра подробной статистики</p>
           </div>
 
           {/* Селектор туров */}
@@ -123,7 +198,7 @@ export default function MatchesPage() {
                   onClick={() => setSelectedRound(r)}
                   className={`px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition whitespace-nowrap ${
                     selectedRound === r
-                      ? 'bg-gradient-to-r from-[#00e676] to-[#00c853] text-black shadow-[0_0_20px_rgba(0,230,118,0.25)] font-extrabold'
+                      ? 'bg-[#00e676] text-black shadow-[0_0_20px_rgba(0,230,118,0.25)] font-extrabold'
                       : 'bg-[#060709] text-zinc-400 hover:text-white border border-white/[0.06]'
                   }`}
                 >
@@ -136,31 +211,52 @@ export default function MatchesPage() {
           </div>
         </div>
 
-        {/* Список матчей */}
+        {/* --- СПИСОК МАТЧЕЙ (КАК НА ЛЕВОМ СКРИНШОТЕ НИЖЕ) --- */}
         <div className="space-y-3">
           {currentFixtures.length > 0 ? (
             currentFixtures.map(fix => {
               const dateObj = new Date(fix.kickoff);
-              const dateStr = dateObj.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
+              const dateStr = dateObj.toLocaleDateString('ru-RU', { day: '2-digit', month: 'short' });
               const timeStr = dateObj.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
 
               return (
-                <div key={fix.id} className="bg-[#12141a]/85 backdrop-blur-2xl p-4 rounded-2xl border border-white/[0.06] shadow-2xl flex items-center justify-between hover:border-white/15 transition-all">
-                  <div className="flex-1 text-right font-extrabold text-white text-sm sm:text-base truncate pr-4">
-                    {fix.homeTeam}
+                <div 
+                  key={fix.id} 
+                  onClick={() => setSelectedMatch(fix)}
+                  className="bg-[#12141a]/85 backdrop-blur-2xl p-4 rounded-2xl border border-white/[0.06] shadow-2xl flex items-center justify-between hover:border-[#00e676]/40 transition-all cursor-pointer group"
+                >
+                  {/* Хозяева */}
+                  <div className="flex items-center gap-3 flex-1 justify-end pr-4">
+                    <span className="font-extrabold text-white text-sm sm:text-base text-right group-hover:text-[#00e676] transition">{fix.homeTeam}</span>
+                    <div className="w-9 h-9 bg-black/40 rounded-xl p-1.5 border border-white/10 flex items-center justify-center shrink-0">
+                      {fix.homeTeamLogo ? (
+                        <img src={fix.homeTeamLogo} alt={fix.homeTeam} className="w-full h-full object-contain" />
+                      ) : (
+                        <span className="text-xs font-black text-white">{fix.homeTeam[0]}</span>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="shrink-0 bg-[#060709] px-4 py-2 rounded-xl border border-white/[0.06] flex items-center gap-3 shadow-inner">
-                    <span className="text-xs text-zinc-500 font-bold">{dateStr}</span>
+                  {/* Счет или время (центральный значок) */}
+                  <div className="shrink-0 bg-[#060709] px-4 py-2.5 rounded-xl border border-white/[0.06] flex flex-col items-center gap-0.5 shadow-inner min-w-[90px]">
                     <span className="text-sm font-black text-[#00e676]">
                       {fix.homeScore !== undefined && fix.awayScore !== undefined && fix.status === 'FT'
                         ? `${fix.homeScore} : ${fix.awayScore}`
                         : timeStr}
                     </span>
+                    <span className="text-[9px] text-zinc-500 font-bold uppercase">{dateStr}</span>
                   </div>
 
-                  <div className="flex-1 text-left font-extrabold text-white text-sm sm:text-base truncate pl-4">
-                    {fix.awayTeam}
+                  {/* Гости */}
+                  <div className="flex items-center gap-3 flex-1 justify-start pl-4">
+                    <div className="w-9 h-9 bg-black/40 rounded-xl p-1.5 border border-white/10 flex items-center justify-center shrink-0">
+                      {fix.awayTeamLogo ? (
+                        <img src={fix.awayTeamLogo} alt={fix.awayTeam} className="w-full h-full object-contain" />
+                      ) : (
+                        <span className="text-xs font-black text-white">{fix.awayTeam[0]}</span>
+                      )}
+                    </div>
+                    <span className="font-extrabold text-white text-sm sm:text-base text-left group-hover:text-[#00e676] transition">{fix.awayTeam}</span>
                   </div>
                 </div>
               );
@@ -173,6 +269,153 @@ export default function MatchesPage() {
         </div>
 
       </div>
+
+      {/* --- ДЕТАЛЬНОЕ ОКНО МАТЧА (ПРАВЫЙ СКРИНШОТ С ВКЛАДКАМИ STATS, LINE-UP, SUMMARY) --- */}
+      {selectedMatch && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in overflow-y-auto">
+          <div className="bg-[#12141a] w-full max-w-lg rounded-3xl border border-white/[0.1] shadow-2xl overflow-hidden my-auto">
+            
+            {/* Шапка модалки (как на правом скриншоте сверху) */}
+            <div className="bg-gradient-to-b from-[#1b0b2e] to-[#12141a] p-6 text-center relative border-b border-white/[0.06]">
+              <button 
+                onClick={() => setSelectedMatch(null)}
+                className="absolute top-4 left-4 bg-white/[0.08] hover:bg-white/[0.15] text-white p-2 rounded-xl transition"
+              >
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
+                </svg>
+              </button>
+
+              <h2 className="text-sm font-black uppercase tracking-wider text-white">Премьер-лига</h2>
+              <p className="text-[10px] text-zinc-400 mt-0.5 font-bold">Тур {selectedMatch.round}</p>
+
+              {/* Табло матча */}
+              <div className="flex items-center justify-between mt-6 px-4">
+                <div className="flex flex-col items-center flex-1 gap-2">
+                  <div className="w-12 h-12 bg-black/40 rounded-2xl p-2 border border-white/10 flex items-center justify-center">
+                    {selectedMatch.homeTeamLogo ? (
+                      <img src={selectedMatch.homeTeamLogo} alt={selectedMatch.homeTeam} className="w-full h-full object-contain" />
+                    ) : (
+                      <span className="text-base font-black text-white">{selectedMatch.homeTeam[0]}</span>
+                    )}
+                  </div>
+                  <span className="font-black text-white text-xs text-center truncate max-w-[110px]">{selectedMatch.homeTeam}</span>
+                  <span className="text-[9px] text-zinc-500 font-extrabold uppercase">Home</span>
+                </div>
+
+                <div className="flex flex-col items-center px-3">
+                  <div className="bg-[#060709] px-4 py-2 rounded-xl border border-white/10 text-2xl font-black text-white tracking-widest">
+                    {selectedMatch.homeScore !== undefined && selectedMatch.awayScore !== undefined
+                      ? `${selectedMatch.homeScore} : ${selectedMatch.awayScore}`
+                      : '0 : 0'}
+                  </div>
+                  <span className="mt-2 bg-[#00e676]/10 text-[#00e676] border border-[#00e676]/20 text-[9px] font-black px-2.5 py-0.5 rounded-full uppercase">
+                    {selectedMatch.status === 'FT' ? 'FT' : 'LIVE'}
+                  </span>
+                </div>
+
+                <div className="flex flex-col items-center flex-1 gap-2">
+                  <div className="w-12 h-12 bg-black/40 rounded-2xl p-2 border border-white/10 flex items-center justify-center">
+                    {selectedMatch.awayTeamLogo ? (
+                      <img src={selectedMatch.awayTeamLogo} alt={selectedMatch.awayTeam} className="w-full h-full object-contain" />
+                    ) : (
+                      <span className="text-base font-black text-white">{selectedMatch.awayTeam[0]}</span>
+                    )}
+                  </div>
+                  <span className="font-black text-white text-xs text-center truncate max-w-[110px]">{selectedMatch.awayTeam}</span>
+                  <span className="text-[9px] text-zinc-500 font-extrabold uppercase">Away</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Вкладки (Stats, Line-up, Summary) */}
+            <div className="flex gap-2 p-4 bg-[#0a0c10] border-b border-white/[0.06]">
+              <button 
+                onClick={() => setActiveTab('stats')}
+                className={`flex-1 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition ${activeTab === 'stats' ? 'bg-[#00e676] text-black shadow-md' : 'bg-white/[0.03] text-zinc-400 hover:text-white'}`}
+              >
+                Stats
+              </button>
+              <button 
+                onClick={() => setActiveTab('lineup')}
+                className={`flex-1 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition ${activeTab === 'lineup' ? 'bg-[#00e676] text-black shadow-md' : 'bg-white/[0.03] text-zinc-400 hover:text-white'}`}
+              >
+                Line-up
+              </button>
+              <button 
+                onClick={() => setActiveTab('summary')}
+                className={`flex-1 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition ${activeTab === 'summary' ? 'bg-[#00e676] text-black shadow-md' : 'bg-white/[0.03] text-zinc-400 hover:text-white'}`}
+              >
+                Summary
+              </button>
+            </div>
+
+            {/* Содержимое вкладки Stats (Прогресс-бары как на правом скриншоте) */}
+            <div className="p-5 space-y-5 max-h-[350px] overflow-y-auto">
+              {activeTab === 'stats' && selectedMatch.stats && (
+                <>
+                  {[
+                    { label: 'Shots on goal', values: selectedMatch.stats.shotsOnGoal },
+                    { label: 'Shots', values: selectedMatch.stats.shots },
+                    { label: 'Possession %', values: selectedMatch.stats.possession, isPercent: true },
+                    { label: 'Yellow card', values: selectedMatch.stats.yellowCards },
+                    { label: 'Corner kicks', values: selectedMatch.stats.corners },
+                    { label: 'Crosses', values: selectedMatch.stats.crosses },
+                    { label: 'Goalkeeper saves', values: selectedMatch.stats.saves }
+                  ].map((stat, idx) => {
+                    const total = stat.values[0] + stat.values[1] || 1;
+                    const p1 = stat.isPercent ? stat.values[0] : Math.round((stat.values[0] / total) * 100);
+                    const p2 = stat.isPercent ? stat.values[1] : 100 - p1;
+
+                    return (
+                      <div key={idx} className="space-y-1.5">
+                        <div className="flex justify-between items-center text-xs font-black">
+                          <span className="text-white">{stat.values[0]}{stat.isPercent ? '%' : ''}</span>
+                          <span className="text-zinc-400 uppercase tracking-wider text-[10px]">{stat.label}</span>
+                          <span className="text-white">{stat.values[1]}{stat.isPercent ? '%' : ''}</span>
+                        </div>
+                        {/* Прогресс-бар с двумя цветами */}
+                        <div className="flex h-2 rounded-full overflow-hidden bg-white/[0.06] gap-1">
+                          <div className="bg-[#00e676] rounded-l-full transition-all duration-500" style={{ width: `${p1}%` }} />
+                          <div className="bg-red-500 rounded-r-full transition-all duration-500" style={{ width: `${p2}%` }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </>
+              )}
+
+              {activeTab === 'lineup' && (
+                <div className="text-center py-10 text-zinc-500 text-xs uppercase font-bold">
+                  Составы команд будут доступны перед началом матча
+                </div>
+              )}
+
+              {activeTab === 'summary' && (
+                <div className="text-center py-10 text-zinc-500 text-xs uppercase font-bold">
+                  Текстовая трансляция и события матча пустые
+                </div>
+              )}
+            </div>
+
+            {/* Закрыть */}
+            <div className="p-4 bg-[#0a0c10] border-t border-white/[0.06] flex justify-end">
+              <button 
+                onClick={() => setSelectedMatch(null)}
+                className="w-full py-3 bg-white/[0.06] hover:bg-white/[0.1] text-white rounded-xl font-black text-xs uppercase tracking-wider transition"
+              >
+                Закрыть
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
+
+      <style dangerouslySetInnerHTML={{__html: `
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .animate-fade-in { animation: fadeIn 0.2s ease-out forwards; }
+      `}} />
     </div>
   );
 }
