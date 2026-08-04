@@ -22,11 +22,13 @@ export async function GET() {
         let totalInserted = 0;
 
         for (const team of teams) {
-            const response = await fetch(`https://${RAPIDAPI_HOST}/api/v1/team/${team.id}/players`, {
+            // Запрашиваем данные на русском языке
+            const response = await fetch(`https://${RAPIDAPI_HOST}/api/v1/team/${team.id}/players?locale=ru`, {
                 method: 'GET',
                 headers: {
                     'x-rapidapi-key': RAPIDAPI_KEY,
-                    'x-rapidapi-host': RAPIDAPI_HOST
+                    'x-rapidapi-host': RAPIDAPI_HOST,
+                    'Accept-Language': 'ru-RU'
                 }
             });
 
@@ -53,8 +55,9 @@ export async function GET() {
                             return {
                                 id: pl.id,
                                 team_id: team.id,
-                                name: pl.name || 'Unknown',
-                                short_name: pl.shortName || pl.name,
+                                // Берем русское имя. Если API его не вернул — берем стандартное английское
+                                name: pl.fieldTranslations?.nameTranslation?.ru || pl.name || 'Unknown',
+                                short_name: pl.fieldTranslations?.shortNameTranslation?.ru || pl.shortName || pl.name,
                                 slug: pl.slug || '',
                                 // Берем первую букву позиции (например, G, D, M, F). Если нет — ставим M.
                                 position: pl.position ? pl.position.charAt(0).toUpperCase() : 'M',

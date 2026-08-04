@@ -1,7 +1,7 @@
 'use client';
 
 import PlayerAvatar from '@/components/PlayerAvatar';
-import PlayerCard from '@/components/PlayerCard'; // Импортируем нашу новую карточку
+import PlayerCard from '@/components/PlayerCard';
 import { useEffect, useState, useMemo, useId } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { useRouter } from 'next/navigation';
@@ -70,7 +70,7 @@ const JerseyIcon = ({
   const fill2 = isBench ? "#3f3f46" : secondary; 
   const actualPattern = isBench ? "plain" : pattern;
 
-  // Красивый анатомичный крой с рукавами-реглан (как на вашем референсе)
+  // Красивый анатомичный крой с рукавами-реглан
   const jerseyPath = "M 32,18 C 38,22 62,22 68,18 C 77,22 88,28 92,42 C 88,50 82,48 82,48 L 74,38 L 74,90 C 74,94 70,96 66,96 L 34,96 C 30,96 26,94 26,90 L 26,38 L 18,48 C 18,48 12,50 8,42 C 12,28 23,22 32,18 Z";
   
   const leftSleevePath = "M 26,38 L 18,48 C 12,50 8,42 12,28 C 21,24 28,30 26,38 Z";
@@ -87,13 +87,9 @@ const JerseyIcon = ({
         </clipPath>
       </defs>
 
-      {/* Базовый цвет корпуса */}
       <rect x="0" y="0" width="100" height="100" fill={fill1} clipPath={`url(#${clipId})`} />
-
-      {/* Вертикальный градиент / полутень для объема (стиль референса) */}
       <rect x="50" y="0" width="50" height="100" fill="rgba(0,0,0,0.1)" clipPath={`url(#${clipId})`} />
 
-      {/* Паттерны клубов */}
       <g clipPath={`url(#${clipId})`}>
         {actualPattern === 'stripes' && (
           <>
@@ -113,16 +109,7 @@ const JerseyIcon = ({
         )}
       </g>
 
-      {/* Контур и воротник */}
-      <path 
-        d={jerseyPath} 
-        fill="none" 
-        stroke="rgba(0,0,0,0.3)"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
-
-      {/* Круглый воротник */}
+      <path d={jerseyPath} fill="none" stroke="rgba(0,0,0,0.3)" strokeWidth="2" strokeLinejoin="round" />
       <path d="M 36,19 C 43,26 57,26 64,19 C 57,23 43,23 36,19 Z" fill="#1a1a1a" opacity="0.85" />
       <path d="M 36,19 C 43,24 57,24 64,19" fill="none" stroke={fill2} strokeWidth="2" />
     </svg>
@@ -154,35 +141,36 @@ const getRuPosition = (pos: string) => {
   }
 };
 
-const TEAM_STYLES: Record<string, { primary: string; secondary: string; pattern: string }> = {
-  'Arsenal': { primary: '#ef0107', secondary: '#ffffff', pattern: 'sleeves' },
-  'Aston Villa': { primary: '#670e36', secondary: '#94bee5', pattern: 'sleeves' },
-  'Bournemouth': { primary: '#b91c1c', secondary: '#1a1a1a', pattern: 'stripes' },
-  'Brentford': { primary: '#e31b23', secondary: '#ffffff', pattern: 'stripes' },
-  'Brighton & Hove Albion': { primary: '#0057b8', secondary: '#ffffff', pattern: 'stripes' },
-  'Chelsea': { primary: '#034694', secondary: '#034694', pattern: 'plain' },
-  'Coventry City': { primary: '#002b49', secondary: '#002b49', pattern: 'plain' },
-  'Crystal Palace': { primary: '#1b458f', secondary: '#eb172b', pattern: 'halves' },
-  'Everton': { primary: '#003399', secondary: '#003399', pattern: 'plain' },
-  'Fulham': { primary: '#ffffff', secondary: '#1a1a1a', pattern: 'sleeves' },
-  'Hull City': { primary: '#de8f38', secondary: '#1a1a1a', pattern: 'stripes' },
-  'Ipswich Town': { primary: '#0000ff', secondary: '#ffffff', pattern: 'sleeves' },
-  'Leeds United': { primary: '#ffffff', secondary: '#1d4189', pattern: 'plain' },
-  'Liverpool FC': { primary: '#c8102e', secondary: '#c8102e', pattern: 'plain' },
-  'Manchester City': { primary: '#6cabdd', secondary: '#6cabdd', pattern: 'plain' },
-  'Manchester United': { primary: '#da291c', secondary: '#da291c', pattern: 'plain' },
-  'Newcastle United': { primary: '#ffffff', secondary: '#1a1a1a', pattern: 'stripes' },
-  'Nottingham Forest': { primary: '#dd1021', secondary: '#dd1021', pattern: 'plain' },
-  'Sunderland': { primary: '#eb172b', secondary: '#ffffff', pattern: 'stripes' },
-  'Tottenham Hotspur': { primary: '#ffffff', secondary: '#132257', pattern: 'plain' }
+// ТЕПЕРЬ ПРИВЯЗАНО К TEAM_ID ИЗ БАЗЫ
+const TEAM_STYLES: Record<number, { primary: string; secondary: string; pattern: string }> = {
+  42: { primary: '#ef0107', secondary: '#ffffff', pattern: 'sleeves' }, // Arsenal
+  40: { primary: '#670e36', secondary: '#94bee5', pattern: 'sleeves' }, // Aston Villa
+  60: { primary: '#b91c1c', secondary: '#1a1a1a', pattern: 'stripes' }, // Bournemouth
+  50: { primary: '#e31b23', secondary: '#ffffff', pattern: 'stripes' }, // Brentford
+  30: { primary: '#0057b8', secondary: '#ffffff', pattern: 'stripes' }, // Brighton
+  38: { primary: '#034694', secondary: '#034694', pattern: 'plain' },   // Chelsea
+  11: { primary: '#002b49', secondary: '#002b49', pattern: 'plain' },   // Coventry
+  7:  { primary: '#1b458f', secondary: '#eb172b', pattern: 'halves' },  // Crystal Palace
+  48: { primary: '#003399', secondary: '#003399', pattern: 'plain' },   // Everton
+  43: { primary: '#ffffff', secondary: '#1a1a1a', pattern: 'sleeves' }, // Fulham
+  96: { primary: '#de8f38', secondary: '#1a1a1a', pattern: 'stripes' }, // Hull City
+  32: { primary: '#0000ff', secondary: '#ffffff', pattern: 'sleeves' }, // Ipswich
+  34: { primary: '#ffffff', secondary: '#1d4189', pattern: 'plain' },   // Leeds
+  44: { primary: '#c8102e', secondary: '#c8102e', pattern: 'plain' },   // Liverpool
+  17: { primary: '#6cabdd', secondary: '#6cabdd', pattern: 'plain' },   // Man City
+  35: { primary: '#da291c', secondary: '#da291c', pattern: 'plain' },   // Man Utd
+  39: { primary: '#ffffff', secondary: '#1a1a1a', pattern: 'stripes' }, // Newcastle
+  14: { primary: '#dd1021', secondary: '#dd1021', pattern: 'plain' },   // Nott Forest
+  41: { primary: '#eb172b', secondary: '#ffffff', pattern: 'stripes' }, // Sunderland
+  33: { primary: '#ffffff', secondary: '#132257', pattern: 'plain' }    // Tottenham
 };
 
 const getJerseyStyle = (player: Player) => {
   if (player.position === 'G') return { primary: '#eab308', secondary: '#ca8a04', pattern: 'plain' };
   
-  const teamName = player.teams?.name;
-  if (teamName && TEAM_STYLES[teamName]) {
-    return TEAM_STYLES[teamName];
+  // ПРОВЕРЯЕМ ПО ID КЛУБА
+  if (player.team_id && TEAM_STYLES[player.team_id]) {
+    return TEAM_STYLES[player.team_id];
   }
   
   switch (player.position) {
@@ -265,8 +253,9 @@ export default function SquadPage() {
   const currentSpent = selectedPlayers.reduce((sum, p) => sum + calculateAutomaticPrice(p), 0);
   const remainingBudget = Number((MAX_BUDGET - currentSpent).toFixed(1));
 
+  // ИЗМЕНЕНИЯ В ФИЛЬТРАЦИИ ТОПА ИГРОКОВ (ТЕПЕРЬ ПО ID)
   const topPerformers = useMemo(() => {
-    const aplPlayers = players.filter(p => p.teams?.name && TEAM_STYLES[p.teams.name]);
+    const aplPlayers = players.filter(p => p.team_id && TEAM_STYLES[p.team_id]);
     return [...aplPlayers].sort((a, b) => {
       const pointsB = b.total_points || 0;
       const pointsA = a.total_points || 0;
