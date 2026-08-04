@@ -18,7 +18,8 @@ export async function GET() {
         
         if (teamsError || !teams) throw teamsError;
 
-        let totalPlayersUpdated = 0;
+        let totalUpdated = 0;
+        let totalInserted = 0;
 
         for (const team of teams) {
             const response = await fetch(`https://${RAPIDAPI_HOST}/api/v1/team/${team.id}/players`, {
@@ -33,43 +34,80 @@ export async function GET() {
                 const apiData = await response.json();
                 const playersArray = apiData?.players || []; 
                 
-                // В API массив может состоять из объектов { player: { id: ... } } или напрямую { id: ... }
-                // Используем безопасное извлечение ID
-                const playerIds = playersArray.map((p: any) => p.player?.id || p.id).filter(Boolean);
+                const playerIds = playersArray.map((p: any) => p.player?.id).filter(Boolean);
 
                 if (playerIds.length > 0) {
-                    // Обновляем команду и дату синхронизации одним запросом для всего состава
-                    const { data: updatedData, error: updateError } = await supabase
+                    // 1. Узнаем, кто из игроков состава уже есть в базе
+                    const { data: existingPlayers } = await supabase
                         .from('players')
-                        .update({ 
-                            team_id: team.id, 
-                            last_synced_at: new Date().toISOString() 
-                        })
-                        .in('id', playerIds)
-                        .select('id');
+                        .select('id')
+                        .in('id', playerIds);
                         
-                    if (updateError) {
-                        console.error(`Ошибка обновления БД для команды ${team.name}:`, updateError);
-                    } else if (updatedData) {
-                        totalPlayersUpdated += updatedData.length;
+                    const existingIds = existingPlayers?.map(p => p.id) || [];
+                    
+                    // 2. Находим новых игроков, которых еще нет в базе
+                    const newPlayersData = playersArray
+                        .filter((p: any) => p.player?.id && !existingIds.includes(p.player.id))
+                        .map((p: any) => {
+                            const pl = p.player;
+                            return {
+                                id: pl.id,
+                                team_id: team.id,
+                                name: pl.name || 'Unknown',
+                                short_name: pl.shortName || pl.name,
+                                slug: pl.slug || '',
+                                // Берем первую букву позиции (например, G, D, M, F). Если нет — ставим M.
+                                position: pl.position ? pl.position.charAt(0).toUpperCase() : 'M',
+                                jersey_number: pl.jerseyNumber || pl.shirtNumber || null,
+                                price: 5.0, // Дефолтная цена для новых игроков
+                                last_synced_at: new Date().toISOString()
+                            };
+                        });
+
+                    // 3. Обновляем команду тем, кто уже есть в базе
+                    if (existingIds.length > 0) {
+                        const { data: updatedData } = await supabase
+                            .from('players')
+                            .update({ 
+                                team_id: team.id, 
+                                last_synced_at: new Date().toISOString() 
+                            })
+                            .in('id', existingIds)
+                            .select('id');
+                        
+                        if (updatedData) totalUpdated += updatedData.length;
+                    }
+
+                    // 4. Добавляем новых игроков в базу
+                    if (newPlayersData.length > 0) {
+                        const { data: insertedData, error: insertError } = await supabase
+                            .from('players')
+                            .insert(newPlayersData)
+                            .select('id');
+                            
+                        if (insertError) {
+                            console.error(`Ошибка вставки игроков для команды ${team.name}:`, insertError);
+                        } else if (insertedData) {
+                            totalInserted += insertedData.length;
+                        }
                     }
                 }
             } else {
-                console.error(`Ошибка API при запросе состава ${team.name}. Статус: ${response.status}`);
+                console.error(`Ошибка API для команды ${team.name}. Статус: ${response.status}`);
             }
 
-            // Пауза 300 мс для защиты от блокировки по rate-limit
             await delay(300); 
         }
 
         return NextResponse.json({
             message: 'Синхронизация составов успешно завершена',
             teams_checked: teams.length,
-            players_updated: totalPlayersUpdated
+            players_updated: totalUpdated,
+            players_inserted: totalInserted
         });
 
     } catch (error) {
-        console.error('Критическая ошибка синхронизации:', error);
+        console.error('Критическая ошибка:', error);
         return NextResponse.json({ error: 'Ошибка сервера' }, { status: 500 });
     }
 }
