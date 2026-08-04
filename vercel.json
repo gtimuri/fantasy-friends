@@ -5,6 +5,10 @@
       "schedule": "0 0 * * *"
     },
     {
+      "path": "/api/sync-live?token=live_update_fantasy_2026",
+      "schedule": "30 0 * * *"
+    },
+    {
       "path": "/api/cron/sync-transfers",
       "schedule": "0 1 * * *"
     }

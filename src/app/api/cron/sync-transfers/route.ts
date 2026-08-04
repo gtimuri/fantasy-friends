@@ -2,7 +2,6 @@ export const dynamic = 'force-dynamic';
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 
-// Берем ключи из переменных окружения Vercel! Никаких реальных ключей в тексте кода.
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.SUPABASE_SERVICE_ROLE_KEY! 
@@ -13,51 +12,16 @@ const RAPIDAPI_HOST = 'sportapi7.p.rapidapi.com';
 
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
-const normalizeTeamName = (name: string) => {
-    if (!name) return '';
-    const lower = name.toLowerCase().trim();
-    const aliases: Record<string, string> = {
-        'manchester utd': 'manchester united',
-        'man utd': 'manchester united',
-        'manchester': 'manchester city',
-        'spurs': 'tottenham hotspur',
-        'tottenham': 'tottenham hotspur',
-        'nottingham': 'nottingham forest',
-        'ipswich': 'ipswich town',
-        'brighton': 'brighton & hove albion',
-        'newcastle': 'newcastle united',
-        'leeds': 'leeds united',
-        'hull': 'hull city',
-        'coventry': 'coventry city',
-        'liverpool': 'liverpool fc',
-        'aston villa': 'aston villa'
-    };
-    return aliases[lower] || lower;
-};
-
-// Vercel Cron всегда использует метод GET
 export async function GET() {
     try {
-        // 1. Получаем команды
-        const { data: teams } = await supabase.from('teams').select('id, name');
-        const teamMap = new Map(teams?.map(t => [normalizeTeamName(t.name), t.id]) || []);
+        const { data: teams, error: teamsError } = await supabase.from('teams').select('id, name');
+        
+        if (teamsError || !teams) throw teamsError;
 
-        // 2. Берем только 20 игроков с самой старой датой проверки
-        const { data: players, error: playersError } = await supabase
-            .from('players')
-            .select('id, name, team_id')
-            .order('last_synced_at', { ascending: true })
-            .limit(700);
+        let totalPlayersUpdated = 0;
 
-        if (playersError || !players) throw playersError;
-
-        const updates = [];
-        const checkedIds = []; 
-
-        for (const player of players) {
-            checkedIds.push(player.id);
-
-            const response = await fetch(`https://${RAPIDAPI_HOST}/api/v1/player/${player.id}`, {
+        for (const team of teams) {
+            const response = await fetch(`https://${RAPIDAPI_HOST}/api/v1/team/${team.id}/players`, {
                 method: 'GET',
                 headers: {
                     'x-rapidapi-key': RAPIDAPI_KEY,
@@ -67,41 +31,45 @@ export async function GET() {
 
             if (response.ok) {
                 const apiData = await response.json();
-                const apiTeamName = apiData?.player?.team?.name;
+                const playersArray = apiData?.players || []; 
+                
+                // В API массив может состоять из объектов { player: { id: ... } } или напрямую { id: ... }
+                // Используем безопасное извлечение ID
+                const playerIds = playersArray.map((p: any) => p.player?.id || p.id).filter(Boolean);
 
-                if (apiTeamName) {
-                    const normalizedApiName = normalizeTeamName(apiTeamName);
-                    const apiTeamId = teamMap.get(normalizedApiName);
-
-                    if (apiTeamId && apiTeamId !== player.team_id) {
-                        updates.push({ id: player.id, team_id: apiTeamId });
+                if (playerIds.length > 0) {
+                    // Обновляем команду и дату синхронизации одним запросом для всего состава
+                    const { data: updatedData, error: updateError } = await supabase
+                        .from('players')
+                        .update({ 
+                            team_id: team.id, 
+                            last_synced_at: new Date().toISOString() 
+                        })
+                        .in('id', playerIds)
+                        .select('id');
+                        
+                    if (updateError) {
+                        console.error(`Ошибка обновления БД для команды ${team.name}:`, updateError);
+                    } else if (updatedData) {
+                        totalPlayersUpdated += updatedData.length;
                     }
                 }
+            } else {
+                console.error(`Ошибка API при запросе состава ${team.name}. Статус: ${response.status}`);
             }
-            await delay(300); // Сохраняем паузу для лимитов API
-        }
 
-        // 3. Записываем трансферы, если они нашлись
-        for (const update of updates) {
-            await supabase.from('players').update({ team_id: update.team_id }).eq('id', update.id);
-        }
-
-        // 4. Важный шаг: отправляем эту двадцатку в "конец очереди", обновляя им время
-        if (checkedIds.length > 0) {
-            await supabase
-                .from('players')
-                .update({ last_synced_at: new Date().toISOString() })
-                .in('id', checkedIds);
+            // Пауза 300 мс для защиты от блокировки по rate-limit
+            await delay(300); 
         }
 
         return NextResponse.json({
-            message: 'Партия игроков успешно проверена',
-            checked_count: checkedIds.length,
-            transfers_found: updates.length
+            message: 'Синхронизация составов успешно завершена',
+            teams_checked: teams.length,
+            players_updated: totalPlayersUpdated
         });
 
     } catch (error) {
-        console.error('Ошибка синхронизации:', error);
+        console.error('Критическая ошибка синхронизации:', error);
         return NextResponse.json({ error: 'Ошибка сервера' }, { status: 500 });
     }
 }
