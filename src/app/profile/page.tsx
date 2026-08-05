@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import Loader from '@/components/ui/loader'; 
+import WelcomeScreen from '@/components/WelcomeScreen'; 
+import Loader from '@/components/ui/loader';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -32,6 +33,10 @@ export default function ProfilePage() {
   const [team, setTeam] = useState<any>(null);
   const [allTeams, setAllTeams] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  
+  const [showSplash, setShowSplash] = useState(false);
+  // Используем useRef, чтобы флаг пережил двойной рендер React Strict Mode
+  const isFreshLoginRef = useRef(false);
 
   const [isEditing, setIsEditing] = useState(false);
   const [newNickname, setNewNickname] = useState('');
@@ -43,7 +48,16 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    // Безопасно проверяем флаг. Если он есть — сохраняем в useRef и state, затем удаляем.
+    if (sessionStorage.getItem('showSplash') === 'true') {
+      isFreshLoginRef.current = true;
+      setShowSplash(true);
+      sessionStorage.removeItem('showSplash');
+    }
+
     async function loadData() {
+      const startTime = Date.now();
+
       const { data: { session } } = await supabase.auth.getSession();
       
       if (!session) {
@@ -77,6 +91,16 @@ export default function ProfilePage() {
       
       setTeam(teamData);
       if (teamsData) setAllTeams(teamsData);
+
+      // Проверяем через useRef, был ли это свежий логин
+      if (isFreshLoginRef.current) {
+        const elapsedTime = Date.now() - startTime;
+        const minLoadingTime = 1800; 
+        if (elapsedTime < minLoadingTime) {
+          await new Promise(resolve => setTimeout(resolve, minLoadingTime - elapsedTime));
+        }
+      }
+
       setLoading(false);
     }
 
@@ -144,11 +168,16 @@ export default function ProfilePage() {
     router.push('/auth');
   };
 
-  if (loading) return (
-    <div className="min-h-screen bg-transparent flex items-center justify-center">
-      <Loader title="Личный кабинет" subtitle="Синхронизация профиля менеджера..." size="lg" />
-    </div>
-  );
+  // Если грузимся — решаем, что показать
+  if (loading) {
+    return showSplash ? (
+      <WelcomeScreen />
+    ) : (
+      <div className="min-h-screen bg-transparent flex items-center justify-center">
+        <Loader title="Личный кабинет" subtitle="Синхронизация профиля..." size="lg" />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-transparent font-sans text-gray-200 flex flex-col items-center pt-6 pb-20 px-4">
@@ -158,7 +187,7 @@ export default function ProfilePage() {
         <div className="bg-[#12141a]/85 backdrop-blur-2xl p-5 rounded-2xl border border-white/[0.06] shadow-2xl flex justify-between items-center">
           <h1 className="text-xl font-black text-white uppercase tracking-wide">Личный кабинет</h1>
           <button onClick={handleLogout} className="text-xs font-black uppercase tracking-wider text-red-400 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 px-4 py-2.5 rounded-xl transition shadow-lg">
-            Выйти
+            Сменить аккаунт
           </button>
         </div>
 
@@ -168,16 +197,16 @@ export default function ProfilePage() {
           {/* Аватарка (Отображение) */}
           {!isEditing && (
              <div className="w-24 h-24 sm:w-28 sm:h-28 flex items-center justify-center shrink-0">
-  {profile?.avatar_url ? (
-    <img 
-      src={profile.avatar_url} 
-      alt="Avatar" 
-      className="w-full h-full object-contain drop-shadow-2xl hover:scale-105 transition-transform"
-    />
-  ) : (
-    <UserIcon />
-  )}
-</div>
+              {profile?.avatar_url ? (
+                <img 
+                  src={profile.avatar_url} 
+                  alt="Avatar" 
+                  className="w-full h-full object-contain drop-shadow-2xl hover:scale-105 transition-transform"
+                />
+              ) : (
+                <UserIcon />
+              )}
+            </div>
           )}
 
           <div className="flex-1 text-center sm:text-left w-full">
@@ -215,20 +244,20 @@ export default function ProfilePage() {
                     <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
                     {AVAILABLE_AVATARS.map((avatar) => (
                         <button
-    key={avatar}
-    onClick={() => setNewAvatarUrl(avatar)}
-    className={`relative w-16 h-16 shrink-0 flex items-center justify-center transition-all ${
-        newAvatarUrl === avatar 
-        ? 'drop-shadow-[0_0_15px_rgba(0,230,118,0.6)] scale-110' 
-        : 'opacity-75 hover:opacity-100 hover:scale-105'
-    }`}
->
-    <img 
-      src={avatar} 
-      alt="Avatar option" 
-      className="w-full h-full object-contain"
-    />
-</button>
+                          key={avatar}
+                          onClick={() => setNewAvatarUrl(avatar)}
+                          className={`relative w-16 h-16 shrink-0 flex items-center justify-center transition-all ${
+                              newAvatarUrl === avatar 
+                              ? 'drop-shadow-[0_0_15px_rgba(0,230,118,0.6)] scale-110' 
+                              : 'opacity-75 hover:opacity-100 hover:scale-105'
+                          }`}
+                      >
+                          <img 
+                            src={avatar} 
+                            alt="Avatar option" 
+                            className="w-full h-full object-contain"
+                          />
+                      </button>
                     ))}
                     </div>
                 </div>
@@ -323,7 +352,7 @@ export default function ProfilePage() {
             {/* Карточка патч-ноутов */}
             <div className="bg-[#12141a]/85 backdrop-blur-2xl border border-white/[0.06] rounded-2xl p-6 shadow-2xl flex flex-col justify-between gap-6 hover:border-white/15 transition-all">
               <div>
-                <span className="text-[10px] font-black text-zinc-400 uppercase tracking-wider bg-white/[0.05] px-2.5 py-1 rounded-md border border-white/[0.08]">Версия v1.1.0</span>
+                <span className="text-[10px] font-black text-zinc-400 uppercase tracking-wider bg-white/[0.05] px-2.5 py-1 rounded-md border border-white/[0.08]">Версия v1.2.0</span>
                 <h3 className="text-xl font-black text-white mt-3 mb-1">История патчей</h3>
                 <p className="text-xs text-zinc-400 font-medium leading-relaxed">Узнайте, какие изменения и улучшения были добавлены в игру.</p>
               </div>

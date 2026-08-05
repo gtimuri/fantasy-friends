@@ -29,13 +29,6 @@ interface Player {
   teams?: Team;
 }
 
-interface Fixture {
-  id: number;
-  homeTeam: string;
-  awayTeam: string;
-  kickoff: string;
-}
-
 // 8 valid formations for classic fantasy football (1 GK always on field)
 const VALID_FORMATIONS = ['3-5-2','3-4-3','4-5-1','4-4-2','4-3-3','5-4-1','5-3-2','5-2-3'];
 
@@ -121,16 +114,6 @@ const RemoveIcon = () => <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24
 const InfoIcon = () => <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>;
 const CloseIcon = () => <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" /></svg>;
 
-const FormBars = ({ reverse = false }) => (
-  <div className={`flex gap-0.5 items-end h-4 ${reverse ? 'flex-row-reverse' : ''} hidden sm:flex`}>
-    <div className="w-1.5 bg-[#00e676] h-full rounded-sm"></div>
-    <div className="w-1.5 bg-[#00e676] h-3 rounded-sm"></div>
-    <div className="w-1.5 bg-red-500 h-1.5 rounded-sm"></div>
-    <div className="w-1.5 bg-[#00e676] h-2.5 rounded-sm"></div>
-    <div className="w-1.5 bg-red-500 h-2 rounded-sm"></div>
-  </div>
-);
-
 function calculateAutomaticPrice(player: Player): number {
   return player.price || 0;
 }
@@ -141,7 +124,6 @@ const getRuPosition = (pos: string) => {
   }
 };
 
-// ТЕПЕРЬ ПРИВЯЗАНО К TEAM_ID ИЗ БАЗЫ
 const TEAM_STYLES: Record<number, { primary: string; secondary: string; pattern: string }> = {
   42: { primary: '#ef0107', secondary: '#ffffff', pattern: 'sleeves' }, // Arsenal
   40: { primary: '#670e36', secondary: '#94bee5', pattern: 'sleeves' }, // Aston Villa
@@ -168,7 +150,6 @@ const TEAM_STYLES: Record<number, { primary: string; secondary: string; pattern:
 const getJerseyStyle = (player: Player) => {
   if (player.position === 'G') return { primary: '#eab308', secondary: '#ca8a04', pattern: 'plain' };
   
-  // ПРОВЕРЯЕМ ПО ID КЛУБА
   if (player.team_id && TEAM_STYLES[player.team_id]) {
     return TEAM_STYLES[player.team_id];
   }
@@ -182,10 +163,7 @@ const getJerseyStyle = (player: Player) => {
 };
 
 export default function SquadPage() {
-  const [gameweek, setGameweek] = useState<{id: number, name: string, deadline: string} | null>(null);
-  const [fixtures, setFixtures] = useState<Fixture[]>([]);
   const [isDeadlinePassed, setIsDeadlinePassed] = useState(false);
-  const [showFixturesModal, setShowFixturesModal] = useState(false);
   
   const router = useRouter();
   const [user, setUser] = useState<any>(null);
@@ -253,7 +231,6 @@ export default function SquadPage() {
   const currentSpent = selectedPlayers.reduce((sum, p) => sum + calculateAutomaticPrice(p), 0);
   const remainingBudget = Number((MAX_BUDGET - currentSpent).toFixed(1));
 
-  // ИЗМЕНЕНИЯ В ФИЛЬТРАЦИИ ТОПА ИГРОКОВ (ТЕПЕРЬ ПО ID)
   const topPerformers = useMemo(() => {
     const aplPlayers = players.filter(p => p.team_id && TEAM_STYLES[p.team_id]);
     return [...aplPlayers].sort((a, b) => {
@@ -291,23 +268,7 @@ export default function SquadPage() {
         .single();
 
       if (gwData) {
-        setGameweek({ id: gwData.id, name: gwData.name, deadline: gwData.deadline_time });
         setIsDeadlinePassed(new Date() > new Date(gwData.deadline_time));
-
-        const { data: fixData } = await supabase
-          .from('fixtures')
-          .select(`id, start_time, home_team:teams!home_team_id(name), away_team:teams!away_team_id(name)`)
-          .eq('round', gwData.id)
-          .order('start_time', { ascending: true });
-
-        if (fixData) {
-          setFixtures(fixData.map((f: any) => ({
-            id: f.id,
-            homeTeam: f.home_team?.name || 'Неизвестно',
-            awayTeam: f.away_team?.name || 'Неизвестно',
-            kickoff: f.start_time
-          })));
-        }
       }
 
       const { data: teamData } = await supabase
@@ -607,7 +568,6 @@ export default function SquadPage() {
           <div className="absolute inset-0 -inset-x-1 -inset-y-1 rounded-xl border-2 border-[#00e676] bg-[#00e676]/10 z-0 animate-pulse pointer-events-none" />
         )}
 
-        {/* ДЖЕРСИ В СТИЛЕ FLAT DESIGN */}
         <JerseyIcon 
           primary={jerseyStyle.primary}
           secondary={jerseyStyle.secondary}
@@ -646,29 +606,6 @@ export default function SquadPage() {
     <div className="min-h-screen bg-transparent font-sans text-gray-200 flex flex-col items-center pt-6 pb-20 overflow-x-hidden">
       <div className="w-full max-w-7xl px-4 space-y-6">
 
-        {/* --- ПЛАШКА ДЕДЛАЙНА --- */}
-        {gameweek && (
-          <div className="bg-[#12141a]/80 backdrop-blur-xl p-3.5 rounded-2xl text-center border border-white/[0.06] flex justify-between items-center px-5 w-full shadow-2xl">
-            <div className="flex items-center gap-3">
-              <span className="w-2 h-2 rounded-full bg-[#00e676] animate-pulse"></span>
-              <div className="font-extrabold text-white uppercase text-xs tracking-wider">{gameweek.name}</div>
-              <button 
-                onClick={() => setShowFixturesModal(true)} 
-                className="bg-white/[0.05] hover:bg-white/[0.1] text-zinc-300 hover:text-white text-[10px] uppercase font-extrabold px-3 py-1.5 rounded-xl transition border border-white/[0.08]"
-              >
-                Расписание
-              </button>
-            </div>
-            {isDeadlinePassed ? (
-              <div className="text-red-400 font-extrabold uppercase text-xs bg-red-500/10 border border-red-500/20 px-3 py-1 rounded-xl">Дедлайн прошел</div>
-            ) : (
-              <div className="text-[#00e676] font-extrabold text-xs uppercase tracking-wide bg-[#00e676]/10 border border-[#00e676]/20 px-3.5 py-1 rounded-xl hidden sm:block">
-                Дедлайн: {new Date(gameweek.deadline).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' })} МСК
-              </div>
-            )}
-          </div>
-        )}
-        
         {/* Шапка команды, переключатели и кнопки управления */}
         <div className="bg-[#12141a]/80 backdrop-blur-xl p-5 rounded-2xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shadow-2xl relative z-20 border border-white/[0.06]">
           <div className="w-full sm:w-auto">
@@ -1015,58 +952,6 @@ export default function SquadPage() {
             <div className="flex gap-3 pt-2">
               <button onClick={() => setShowTeamNameModal(false)} className="flex-1 py-3.5 font-black text-xs uppercase tracking-wider rounded-xl border border-white/[0.08] text-zinc-400 hover:bg-white/[0.05] transition">Отмена</button>
               <button onClick={() => { let finalCap = captainId; let finalVice = viceCaptainId; if (!finalCap || !starterIds.includes(finalCap)) finalCap = starterIds[0] || null; if (!finalVice || !starterIds.includes(finalVice) || finalVice === finalCap) finalVice = starterIds[1] || null; saveToDatabase(newTeamName, starterIds, selectedPlayerIds.filter(id => !starterIds.includes(id)), finalCap, finalVice); }} disabled={!newTeamName.trim()} className="flex-1 py-3.5 font-black text-xs uppercase tracking-wider rounded-xl bg-[#00e676] text-black hover:bg-[#00c853] transition disabled:opacity-50 shadow-[0_0_20px_rgba(0,230,118,0.25)]">Сохранить</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* --- МОДАЛКА РАСПИСАНИЯ --- */}
-      {showFixturesModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md animate-fade-in px-4">
-          <div className="bg-[#12141a] w-full max-w-3xl max-h-[85vh] overflow-y-auto rounded-3xl border border-white/[0.08] shadow-2xl p-5 sm:p-6 space-y-4">
-            <div className="flex justify-between items-center sticky top-0 bg-[#12141a] z-10 pb-3 border-b border-white/[0.06]">
-              <div>
-                <h2 className="text-2xl font-black text-white tracking-wide">Матчи – {gameweek?.name}</h2>
-                <div className="text-xs text-zinc-400 mt-1 font-bold flex items-center gap-2">
-                  <div className="w-4 h-4 bg-white rounded-full flex items-center justify-center text-black text-[10px] font-black">Р</div>
-                  Россия
-                </div>
-              </div>
-              <button onClick={() => setShowFixturesModal(false)} className="text-zinc-400 hover:text-white bg-white/[0.05] border border-white/[0.08] rounded-full p-2 transition"><CloseIcon/></button>
-            </div>
-            
-            <div className="flex flex-col gap-3">
-              {fixtures.length > 0 ? fixtures.map(fixture => {
-                const dateObj = new Date(fixture.kickoff);
-                const dateStr = dateObj.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Moscow' });
-                const timeStr = dateObj.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' });
-
-                return (
-                  <div key={fixture.id} className="bg-[#060709] rounded-2xl border border-white/[0.06] p-4 flex flex-col items-center relative hover:border-white/15 transition-colors">
-                    <div className="text-[10px] text-zinc-500 mb-3 uppercase tracking-widest font-black">Россия. {dateStr}</div>
-                    
-                    <div className="flex w-full items-center justify-center">
-                      <div className="flex items-center justify-end gap-3 flex-1">
-                        <span className="font-extrabold text-white text-sm sm:text-base text-right">{fixture.homeTeam}</span>
-                        <FormBars reverse={false} />
-                      </div>
-                      
-                      <div className="mx-4 sm:mx-6 shrink-0 bg-[#12141a] text-white text-xs font-black px-3.5 py-2 rounded-xl border border-white/[0.08] shadow-xl">
-                        {timeStr}
-                      </div>
-                      
-                      <div className="flex items-center justify-start gap-3 flex-1">
-                        <FormBars reverse={true} />
-                        <span className="font-extrabold text-white text-sm sm:text-base text-left">{fixture.awayTeam}</span>
-                      </div>
-                    </div>
-                  </div>
-                );
-              }) : (
-                <div className="text-center py-12 bg-[#060709] rounded-2xl border border-white/[0.06] text-zinc-500 text-xs font-bold uppercase tracking-wider">
-                  Расписание для этого тура еще не сформировано или номер тура не совпадает.
-                </div>
-              )}
             </div>
           </div>
         </div>

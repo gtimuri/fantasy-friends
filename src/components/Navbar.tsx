@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState, useRef } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { motion, useScroll, useMotionValueEvent, Variants } from 'framer-motion';
-import { Trophy, Menu, User, Swords, Shield } from 'lucide-react';
+import { Trophy, Menu, User, Swords, Shield, Zap } from 'lucide-react';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -13,9 +13,10 @@ const supabase = createClient(
 );
 
 const navItems = [
+  { name: 'Турниры', path: '/main', icon: Zap },
   { name: 'Команда', path: '/squad', icon: Shield },
   { name: 'Матчи', path: '/matches', icon: Swords },
-  { name: 'Лиги', path: '/leagues', icon: Trophy },
+  { name: 'Рейтинг', path: '/leagues', icon: Trophy },
 ];
 
 const EXPAND_SCROLL_THRESHOLD = 80;
@@ -142,11 +143,11 @@ export default function Navbar() {
         }`}
       >
         <motion.div
-          className={`flex items-center h-full ${!isExpanded ? 'pointer-events-none' : ''}`}
+          className={`flex items-center justify-between w-full h-full px-2 ${!isExpanded ? 'pointer-events-none' : ''}`}
         >
-          {/* Логотип */}
-          <motion.div variants={itemVariants} className="flex-shrink-0 flex items-center pl-4 pr-2">
-            <Link href="/squad" className="flex items-center gap-2.5 group">
+          {/* 1. ЛЕВИЙ КРАЙ: Fantasy & Friends */}
+          <motion.div variants={itemVariants} className="flex-shrink-0 flex items-center pl-2 pr-1">
+            <Link href="/main" className="flex items-center gap-2.5 group">
               <div className="w-8 h-8 rounded-lg bg-neutral-900 border border-neutral-800 flex items-center justify-center text-[#00e676] font-black text-[11px] group-hover:border-[#00e676]/50 group-hover:shadow-[0_0_16px_rgba(0,230,118,0.2)] transition-all duration-300">
                 FF
               </div>
@@ -156,11 +157,10 @@ export default function Navbar() {
             </Link>
           </motion.div>
 
-          {/* Разделитель */}
           <motion.div variants={itemVariants} className="w-px h-7 bg-white/[0.08] mx-1 flex-shrink-0" />
 
-          {/* Ссылки */}
-          <motion.div className="flex items-center gap-1 px-2">
+          {/* 2. ЦЕНТР: Ссылки на разделы */}
+          <motion.div className="flex items-center gap-1">
             {navItems.map((item) => {
               const isActive = pathname === item.path;
               const Icon = item.icon;
@@ -182,11 +182,10 @@ export default function Navbar() {
             })}
           </motion.div>
 
-          {/* Разделитель */}
           <motion.div variants={itemVariants} className="w-px h-7 bg-white/[0.08] mx-1 flex-shrink-0" />
 
-          {/* Профиль */}
-          <motion.div variants={itemVariants} className="flex-shrink-0 pl-2 pr-4">
+          {/* 3. ПРАВЫЙ КРАЙ: Профиль с ником */}
+          <motion.div variants={itemVariants} className="flex-shrink-0 pl-1 pr-2">
             <Link
               href="/profile"
               className={`flex items-center gap-2.5 px-3 py-1.5 rounded-full transition-all duration-200 ${
