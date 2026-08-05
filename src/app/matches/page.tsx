@@ -20,6 +20,7 @@ interface Fixture {
   homeScore?: number;
   awayScore?: number;
   status: string; // 'NS' (Not Started), 'LIVE', 'FT' (Full Time), etc.
+  isTopMatch?: boolean;
   stats?: {
     shotsOnGoal: [number, number];
     shots: [number, number];
@@ -42,7 +43,6 @@ export default function MatchesPage() {
 
   useEffect(() => {
     async function loadFixtures() {
-      // Добавили поле stats в запрос
       const { data: fixData } = await supabase
         .from('fixtures')
         .select(`
@@ -52,6 +52,7 @@ export default function MatchesPage() {
           home_score,
           away_score,
           status,
+          is_top_match,
           stats,
           home_team:teams!home_team_id(id, name, logo_url),
           away_team:teams!away_team_id(id, name, logo_url)
@@ -73,7 +74,7 @@ export default function MatchesPage() {
             homeScore: f.home_score,
             awayScore: f.away_score,
             status: f.status || 'NS',
-            // Берем статистику из БД, только если матч начался или завершился
+            isTopMatch: f.is_top_match,
             stats: (isLiveOrFinished && f.stats) ? f.stats : null
           };
         });
@@ -96,9 +97,9 @@ export default function MatchesPage() {
     return allFixtures.filter(f => f.round === selectedRound);
   }, [allFixtures, selectedRound]);
 
-  // Центральный матч (берем первый в туре или первый с живым статусом)
+  // Выбираем центральный матч по флагу isTopMatch в текущем туре
   const featuredMatch = useMemo(() => {
-    return currentFixtures[0] || allFixtures[0];
+    return currentFixtures.find(f => f.isTopMatch) || currentFixtures[0] || allFixtures[0];
   }, [currentFixtures, allFixtures]);
 
   if (loading) return (
