@@ -6,6 +6,7 @@ import { useEffect, useState, useMemo, useId } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { useRouter } from 'next/navigation';
 import Loader from '@/components/ui/loader'; 
+import Rays from "@/components/ui/light-rays";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -843,20 +844,31 @@ export default function SquadPage() {
                 )}
               </div>
             ) : (
-              <div className="bg-[#12141a]/80 backdrop-blur-xl p-5 rounded-2xl border border-white/[0.06] shadow-2xl space-y-4">
-                <div className="flex justify-between items-center border-b border-white/[0.06] pb-3">
-                  <div>
-                    <h3 className="text-sm font-black uppercase tracking-wider text-white">Топ игроков тура</h3>
-                    <p className="text-[10px] text-zinc-400 mt-0.5">Лидеры по очкам и стоимости</p>
-                  </div>
-                  <span className="text-xl">🔥</span>
+              <div className="relative overflow-hidden bg-[#12141a]/80 backdrop-blur-xl p-5 rounded-2xl border border-white/[0.06] shadow-2xl space-y-4">
+                {/* Эффект световых лучей на всю карточку */}
+                <div className="absolute inset-0 pointer-events-none opacity-65 z-0">
+                  <Rays style={{ zIndex: 0, backgroundColor: 'transparent', width: '100%', height: '100%' }} />
                 </div>
 
-                <div className="flex flex-col gap-2.5">
+                <div className="relative z-10 flex justify-between items-center border-b border-white/[0.06] pb-3">
+                  <div>
+                    <h3 className="text-sm font-black uppercase tracking-wider text-white">Топ игроков лиги</h3>
+                    <p className="text-[10px] text-zinc-400 mt-0.5">Лидеры по очкам за все туры</p>
+                  </div>
+                  <div className="w-2 h-2 rounded-full bg-[#00e676] shadow-[0_0_10px_rgba(0,230,118,0.8)]" />
+                </div>
+
+                <div className="relative z-10 flex flex-col gap-2.5">
                   {topPerformers.map((player, idx) => (
-                    <div key={player.id} className="flex items-center justify-between bg-[#060709] p-3 rounded-xl border border-white/[0.04] hover:border-white/10 transition">
+                    <div key={player.id} className="flex items-center justify-between bg-[#060709]/85 backdrop-blur-md p-3 rounded-xl border border-white/[0.04] hover:border-white/10 transition">
                       <div className="flex items-center gap-3">
-                        <span className="text-zinc-500 font-black text-xs w-5 text-center">{idx + 1}</span>
+                        <span className={`font-black text-xs w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
+                          idx === 0 ? 'bg-gradient-to-tr from-yellow-500 to-amber-300 text-black shadow-[0_0_12px_rgba(234,179,8,0.5)]' : // Золото
+                          idx === 1 ? 'bg-gradient-to-tr from-zinc-300 to-slate-100 text-black shadow-[0_0_12px_rgba(226,232,240,0.4)]' : // Серебро
+                          idx === 2 ? 'bg-gradient-to-tr from-amber-700 to-amber-500 text-white shadow-[0_0_12px_rgba(180,83,9,0.4)]' : 'bg-white/[0.05] text-zinc-400' // Бронза
+                        }`}>
+                          {idx + 1}
+                        </span>
                         <button onClick={() => setInfoPlayer(player)} className="w-6 h-6 flex items-center justify-center text-blue-400 bg-blue-500/10 rounded-lg text-xs font-black shrink-0 hover:bg-blue-500/20 transition">
                           <InfoIcon />
                         </button>
@@ -884,7 +896,7 @@ export default function SquadPage() {
         </div>
       </div>
 
-      {/* --- НОВАЯ КАРТОЧКА ИГРОКА ПО ЦЕНТРУ --- */}
+      {/* --- КАРТОЧКА ИГРОКА ПО ЦЕНТРУ --- */}
       {infoPlayer && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in overflow-y-auto">
           <div className="relative w-full max-w-md flex flex-col gap-4 my-auto">

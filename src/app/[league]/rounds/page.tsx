@@ -1,0 +1,406 @@
+'use client';
+
+import { useEffect, useState, useId } from 'react';
+import { createClient } from '@supabase/supabase-js';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import Loader from '@/components/ui/loader';
+
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+);
+
+interface Team {
+  id: number;
+  name: string;
+  logo_url?: string;
+}
+
+interface Player {
+  id: number;
+  name: string;
+  position: string;
+  jersey_number: number;
+  team_id: number;
+  price?: number;
+  total_points?: number;
+  teams?: Team;
+}
+
+// --- ДЖЕРСИ В СТИЛЕ FLAT DESIGN ---
+const JerseyIcon = ({ 
+  primary = "#3b82f6", 
+  secondary = "#ffffff", 
+  pattern = "plain", 
+  isBench = false,
+  className = "w-14 h-14" 
+}) => {
+  const clipId = useId();
+  const fill1 = isBench ? "#52525b" : primary; 
+  const fill2 = isBench ? "#3f3f46" : secondary; 
+  const actualPattern = isBench ? "plain" : pattern;
+
+  const jerseyPath = "M 32,18 C 38,22 62,22 68,18 C 77,22 88,28 92,42 C 88,50 82,48 82,48 L 74,38 L 74,90 C 74,94 70,96 66,96 L 34,96 C 30,96 26,94 26,90 L 26,38 L 18,48 C 18,48 12,50 8,42 C 12,28 23,22 32,18 Z";
+  const leftSleevePath = "M 26,38 L 18,48 C 12,50 8,42 12,28 C 21,24 28,30 26,38 Z";
+  const rightSleevePath = "M 74,38 L 82,48 C 88,50 92,42 88,28 C 79,24 72,30 74,38 Z";
+
+  return (
+    <svg 
+      viewBox="0 0 100 100" 
+      className={`${className} drop-shadow-[0_6px_10px_rgba(0,0,0,0.6)]`}
+    >
+      <defs>
+        <clipPath id={clipId}>
+          <path d={jerseyPath} />
+        </clipPath>
+      </defs>
+
+      <rect x="0" y="0" width="100" height="100" fill={fill1} clipPath={`url(#${clipId})`} />
+      <rect x="50" y="0" width="50" height="100" fill="rgba(0,0,0,0.1)" clipPath={`url(#${clipId})`} />
+
+      <g clipPath={`url(#${clipId})`}>
+        {actualPattern === 'stripes' && (
+          [20, 36, 52, 68].map(x => <rect key={x} x={x} y="0" width="10" height="100" fill={fill2} />)
+        )}
+        {actualPattern === 'halves' && <rect x="50" y="0" width="50" height="100" fill={fill2} />}
+        {actualPattern === 'sleeves' && (
+          <>
+            <path d={leftSleevePath} fill={fill2} />
+            <path d={rightSleevePath} fill={fill2} />
+          </>
+        )}
+      </g>
+
+      <path d={jerseyPath} fill="none" stroke="rgba(0,0,0,0.3)" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M 36,19 C 43,26 57,26 64,19 C 57,23 43,23 36,19 Z" fill="#1a1a1a" opacity="0.85" />
+      <path d="M 36,19 C 43,24 57,24 64,19" fill="none" stroke={fill2} strokeWidth="2" />
+    </svg>
+  );
+};
+
+const TEAM_STYLES: Record<number, { primary: string; secondary: string; pattern: string }> = {
+  42: { primary: '#ef0107', secondary: '#ffffff', pattern: 'sleeves' },
+  40: { primary: '#670e36', secondary: '#94bee5', pattern: 'sleeves' },
+  60: { primary: '#b91c1c', secondary: '#1a1a1a', pattern: 'stripes' },
+  50: { primary: '#e31b23', secondary: '#ffffff', pattern: 'stripes' },
+  30: { primary: '#0057b8', secondary: '#ffffff', pattern: 'stripes' },
+  38: { primary: '#034694', secondary: '#034694', pattern: 'plain' },
+  11: { primary: '#002b49', secondary: '#002b49', pattern: 'plain' },
+  7:  { primary: '#1b458f', secondary: '#eb172b', pattern: 'halves' },
+  48: { primary: '#003399', secondary: '#003399', pattern: 'plain' },
+  43: { primary: '#ffffff', secondary: '#1a1a1a', pattern: 'sleeves' },
+  96: { primary: '#de8f38', secondary: '#1a1a1a', pattern: 'stripes' },
+  32: { primary: '#0000ff', secondary: '#ffffff', pattern: 'sleeves' },
+  34: { primary: '#ffffff', secondary: '#1d4189', pattern: 'plain' },
+  44: { primary: '#c8102e', secondary: '#c8102e', pattern: 'plain' },
+  17: { primary: '#6cabdd', secondary: '#6cabdd', pattern: 'plain' },
+  35: { primary: '#da291c', secondary: '#da291c', pattern: 'plain' },
+  39: { primary: '#ffffff', secondary: '#1a1a1a', pattern: 'stripes' },
+  14: { primary: '#dd1021', secondary: '#dd1021', pattern: 'plain' },
+  41: { primary: '#eb172b', secondary: '#ffffff', pattern: 'stripes' },
+  33: { primary: '#ffffff', secondary: '#132257', pattern: 'plain' }
+};
+
+const getJerseyStyle = (player: Player) => {
+  if (player.position === 'G') return { primary: '#eab308', secondary: '#ca8a04', pattern: 'plain' };
+  if (player.team_id && TEAM_STYLES[player.team_id]) return TEAM_STYLES[player.team_id];
+  switch (player.position) {
+    case 'D': return { primary: '#3b82f6', secondary: '#2563eb', pattern: 'plain' };
+    case 'M': return { primary: '#059669', secondary: '#047857', pattern: 'plain' };
+    case 'F': return { primary: '#dc2626', secondary: '#b91c1c', pattern: 'plain' };
+    default: return { primary: '#ffffff', secondary: '#e5e5e5', pattern: 'plain' };
+  }
+};
+
+const getRuPosition = (pos: string) => {
+  switch(pos) {
+    case 'G': return 'ВР'; case 'D': return 'ЗЩ'; case 'M': return 'ПЗ'; case 'F': return 'НП'; default: return pos;
+  }
+};
+
+export default function RoundsPage() {
+  const [gameweeks, setGameweeks] = useState<any[]>([]);
+  const [selectedGwId, setSelectedGwId] = useState<number | null>(null);
+  const [historicalSquad, setHistoricalSquad] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  // 1. Загружаем список туров (ограничиваем до 12 туров)
+  useEffect(() => {
+    async function fetchGameweeks() {
+      const { data } = await supabase
+        .from('gameweeks')
+        .select('*')
+        .order('id', { ascending: true })
+        .limit(12);
+        
+      if (data && data.length > 0) {
+        setGameweeks(data);
+        const currentGw = data.find(gw => gw.is_current) || data[0];
+        setSelectedGwId(currentGw.id);
+      }
+    }
+    fetchGameweeks();
+  }, []);
+
+  // 2. Загружаем состав для выбранного тура
+  useEffect(() => {
+    async function fetchSquadSnapshot() {
+      if (!selectedGwId) return;
+      setLoading(true);
+      
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        setLoading(false);
+        return;
+      }
+
+      const { data: snapshotData } = await supabase
+        .from('user_squads')
+        .select('*')
+        .eq('user_id', session.user.id)
+        .eq('gameweek_id', selectedGwId)
+        .maybeSingle();
+
+      if (snapshotData) {
+        setHistoricalSquad(snapshotData);
+      } else {
+        const { data: teamData } = await supabase
+          .from('user_teams')
+          .select('*')
+          .eq('user_id', session.user.id)
+          .maybeSingle();
+
+        if (teamData) {
+          const allPlayerIds = [...(teamData.starters || []), ...(teamData.bench || [])];
+          let playersMap = new Map();
+
+          if (allPlayerIds.length > 0) {
+            const { data: playersData } = await supabase
+              .from('players')
+              .select('*, teams(id, name, logo_url)')
+              .in('id', allPlayerIds);
+
+            if (playersData) {
+              playersData.forEach(p => playersMap.set(p.id, p));
+            }
+          }
+
+          const starters = (teamData.starters || []).map((id: number) => playersMap.get(id)).filter(Boolean);
+          const bench = (teamData.bench || []).map((id: number) => playersMap.get(id)).filter(Boolean);
+
+          setHistoricalSquad({
+            starters,
+            bench,
+            captain_id: teamData.captain_id,
+            vice_captain_id: teamData.vice_captain_id,
+            points: teamData.total_points || 0
+          });
+        } else {
+          setHistoricalSquad(null);
+        }
+      }
+      setLoading(false);
+    }
+    fetchSquadSnapshot();
+  }, [selectedGwId]);
+
+  const handlePrevGw = () => {
+    if (!gameweeks.length || !selectedGwId) return;
+    const currentIndex = gameweeks.findIndex(gw => gw.id === selectedGwId);
+    if (currentIndex > 0) setSelectedGwId(gameweeks[currentIndex - 1].id);
+  };
+
+  const handleNextGw = () => {
+    if (!gameweeks.length || !selectedGwId) return;
+    const currentIndex = gameweeks.findIndex(gw => gw.id === selectedGwId);
+    if (currentIndex < gameweeks.length - 1) setSelectedGwId(gameweeks[currentIndex + 1].id);
+  };
+
+  const currentGwObj = gameweeks.find(gw => gw.id === selectedGwId);
+
+  // Определение статуса тура
+  const now = new Date();
+  const deadlineTime = currentGwObj?.deadline_time ? new Date(currentGwObj.deadline_time) : null;
+  const isFinished = currentGwObj?.is_finished || false;
+  const isCurrent = currentGwObj?.is_current || false;
+
+  let statusText = 'Идет';
+  if (isFinished) {
+    statusText = 'Завершен';
+  } else if (deadlineTime && now < deadlineTime) {
+    statusText = 'Не начался. Доступны замены';
+  } else if (!isCurrent && deadlineTime && now > deadlineTime) {
+    statusText = 'Завершен';
+  }
+
+  const starterPlayers: Player[] = historicalSquad?.starters || [];
+  const benchPlayers: Player[] = historicalSquad?.bench || [];
+  const captainId = historicalSquad?.captain_id;
+  const viceCaptainId = historicalSquad?.vice_captain_id;
+
+  const formationStr = (() => {
+    const counts = { D: 0, M: 0, F: 0 };
+    starterPlayers.forEach(p => {
+      if (counts[p.position as keyof typeof counts] !== undefined) counts[p.position as keyof typeof counts]++;
+    });
+    return counts.D + counts.M + counts.F > 0 ? `${counts.D}-${counts.M}-${counts.F}` : '—';
+  })();
+
+  const PitchSlot = ({ player, isBench = false }: { player?: Player, isBench?: boolean }) => {
+    if (!player) return null;
+    const isCaptain = player.id === captainId;
+    const isViceCaptain = player.id === viceCaptainId;
+    const jerseyStyle = getJerseyStyle(player);
+    const shortName = player.name.split(' ').pop() || '';
+    
+    const isTourStarted = deadlineTime ? now >= deadlineTime : isCurrent || isFinished;
+    const pointsDisplay = isTourStarted && player.total_points !== undefined ? player.total_points : '-';
+
+    return (
+      <div className={`flex flex-col items-center relative w-20 select-none ${isBench ? 'opacity-90' : ''}`}>
+        <JerseyIcon 
+          primary={jerseyStyle.primary}
+          secondary={jerseyStyle.secondary}
+          pattern={jerseyStyle.pattern}
+          isBench={isBench}
+          className="w-14 h-14 z-10" 
+        />
+        
+        {isCaptain && !isBench && <div className="absolute -top-2.5 left-6 bg-[#00e676] text-black text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center shadow-lg z-20 ring-2 ring-black">C</div>}
+        {isViceCaptain && !isBench && <div className="absolute -top-2.5 left-6 bg-white text-black text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center shadow-lg z-20 ring-2 ring-black">V</div>}
+        
+        {/* Стеклянная плашка очков по центру джерси */}
+        <div className="absolute top-[26px] left-1/2 -translate-x-1/2 bg-white/[0.08] backdrop-blur-md text-[#00e676] text-[10px] font-black px-2 py-0.5 rounded-full border border-white/20 shadow-[0_4px_12px_rgba(0,0,0,0.5)] z-20 tracking-wider">
+          {pointsDisplay}
+        </div>
+        
+        <div className="mt-1 bg-[#12141a]/95 backdrop-blur-md text-white text-xs font-bold w-full text-center py-0.5 rounded-lg truncate px-1 shadow-lg z-10 border border-white/10">
+          {shortName}
+        </div>
+      </div>
+    );
+  };
+
+  const renderRow = (role: string) => {
+    const roleStarters = starterPlayers.filter(p => p.position === role);
+    if (roleStarters.length === 0) return null;
+    return (
+      <div className="flex justify-center gap-3 sm:gap-6 w-full z-10">
+        {roleStarters.map((p, i) => <PitchSlot key={`${role}-${i}`} player={p} />)}
+      </div>
+    );
+  };
+
+  if (loading) return (
+    <div className="min-h-screen bg-transparent flex items-center justify-center">
+      <Loader title="Загрузка тура" subtitle="Смотрим состав на поле..." size="lg" />
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-transparent font-sans text-gray-200 flex flex-col items-center pt-6 pb-20 overflow-x-hidden">
+      <div className="w-full max-w-7xl px-4 space-y-6">
+
+        {/* Компактная навигация по турам по центру */}
+        <div className="flex justify-center">
+          <div className="bg-[#12141a]/80 backdrop-blur-xl px-6 py-3.5 rounded-2xl flex items-center gap-6 shadow-2xl border border-white/[0.06] w-full max-w-xl justify-between">
+            <button onClick={handlePrevGw} className="p-2 hover:bg-white/[0.05] rounded-xl transition text-zinc-400 hover:text-white cursor-pointer">
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            
+            <div className="text-center">
+              <h2 className="text-xl font-black uppercase tracking-wider text-white">
+                {currentGwObj?.name || `${selectedGwId} тур`}
+              </h2>
+              <p className="text-xs text-zinc-400 mt-0.5 font-bold">
+                {statusText}
+              </p>
+            </div>
+
+            <button onClick={handleNextGw} className="p-2 hover:bg-white/[0.05] rounded-xl transition text-zinc-400 hover:text-white cursor-pointer">
+              <ChevronRight className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        {historicalSquad ? (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            
+            <div className="lg:col-span-8 space-y-6 w-full">
+              
+              {/* Футбольное поле */}
+              <div className="relative w-full bg-gradient-to-b from-[#0a2614]/60 via-[#0d331b]/60 to-[#0a2614]/60 backdrop-blur-md rounded-2xl border border-[#00e676]/25 shadow-[0_0_35px_rgba(0,230,118,0.1)] py-4 px-6 overflow-hidden">
+                <div className="absolute inset-0 pointer-events-none opacity-20">
+                  <svg className="w-full h-full" viewBox="0 0 800 550" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="300" y="10" width="200" height="25" stroke="#00e676" strokeWidth="3" strokeOpacity="0.5" fill="rgba(0,230,118,0.05)" />
+                    <rect x="200" y="35" width="400" height="110" stroke="#00e676" strokeWidth="3" strokeOpacity="0.4" />
+                    <rect x="320" y="35" width="160" height="40" stroke="#00e676" strokeWidth="3" strokeOpacity="0.4" />
+                    <path d="M 340 145 A 50 50 0 0 0 460 145" stroke="#00e676" strokeWidth="3" strokeOpacity="0.4" fill="none" />
+                    <circle cx="400" cy="100" r="4" fill="#00e676" fillOpacity="0.6" />
+                    <line x1="50" y1="520" x2="750" y2="520" stroke="#00e676" strokeWidth="3" strokeOpacity="0.3" strokeDasharray="8 8" />
+                    <circle cx="400" cy="520" r="70" stroke="#00e676" strokeWidth="3" strokeOpacity="0.3" strokeDasharray="8 8" />
+                    <circle cx="400" cy="520" r="3" fill="#00e676" fillOpacity="0.5" />
+                  </svg>
+                </div>
+
+                <div className="relative z-10 flex flex-col justify-between h-[400px] py-2">
+                  {renderRow('F')}
+                  {renderRow('M')}
+                  {renderRow('D')}
+                  {renderRow('G')}
+                </div>
+
+                <div className="absolute bottom-2 left-3 z-20">
+                  <div className="bg-black/90 backdrop-blur-md text-white px-3 py-1.5 rounded-lg text-xs font-black border border-white/10 shadow-xl">
+                    {formationStr}
+                  </div>
+                </div>
+              </div>
+
+              {/* Скамейка запасных (компактный блок) */}
+              <div className="bg-[#12141a]/80 backdrop-blur-xl p-5 w-fit rounded-2xl border border-white/[0.06] shadow-2xl">
+                <div className="flex items-center gap-3 mb-3">
+                  <div className="text-[10px] font-black text-zinc-400 uppercase tracking-widest">Скамейка запасных</div>
+                  <div className="bg-[#00e676]/10 border border-[#00e676]/25 text-[#00e676] text-[10px] font-black px-2.5 py-0.5 rounded-lg shadow-sm">x0.5 очков</div>
+                </div>
+                <div className="flex gap-3">
+                  {benchPlayers.map((bp, idx) => (
+                    <div key={`bench-${bp.id}`} className="relative flex flex-col items-center">
+                      <div className="absolute -top-4 left-1/2 -translate-x-1/2 w-4 h-4 bg-zinc-900 border border-white/20 rounded-full flex items-center justify-center text-[9px] font-black text-white z-10 shadow pointer-events-none">{idx + 1}</div>
+                      <PitchSlot player={bp} isBench={true} />
+                      <div className="text-[9px] font-bold text-zinc-500 mt-1">{getRuPosition(bp.position)}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+            </div>
+
+            {/* Боковая панель со статистикой */}
+            <div className="lg:col-span-4 w-full">
+              <div className="bg-[#12141a]/80 backdrop-blur-xl p-5 rounded-2xl border border-white/[0.06] shadow-2xl space-y-4">
+                <h3 className="text-sm font-black uppercase tracking-wider text-white border-b border-white/[0.06] pb-3">
+                  Статистика тура
+                </h3>
+                <div>
+                  <div className="text-4xl font-black text-[#00e676] mb-1">
+                    {statusText === 'Завершен' || statusText === 'Идет' ? (historicalSquad.points ?? 0) : '-'} <span className="text-sm text-zinc-400 font-normal">очков</span>
+                  </div>
+                  <p className="text-[11px] text-zinc-400 leading-relaxed mt-2">
+                    Состав зафиксирован на момент дедлайна выбранного тура. Очки обновятся после завершения матчей.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        ) : (
+          <div className="text-center py-24 bg-[#12141a]/80 rounded-2xl border border-white/[0.06]">
+            <p className="text-zinc-400 font-bold text-sm">В этом туре у вас не было зафиксированного состава.</p>
+          </div>
+        )}
+
+      </div>
+    </div>
+  );
+}

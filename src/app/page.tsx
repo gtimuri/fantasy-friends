@@ -1,65 +1,90 @@
-import Image from "next/image";
+'use client';
 
-export default function Home() {
+import Link from 'next/link';
+import { motion } from 'framer-motion';
+import { ArrowRight } from 'lucide-react';
+import { SplineScene } from '@/components/SplineScene';
+
+export default function HomePage() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-transparent font-sans">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-transparent sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <main className="relative flex flex-col items-center justify-center min-h-screen bg-transparent px-4 overflow-hidden selection:bg-[#00e676] selection:text-black">
+      
+      {/* 3D Робот на заднем плане (интерактивный) */}
+      <div className="absolute inset-0 z-0 opacity-70 pointer-events-auto">
+        <SplineScene 
+          scene="https://prod.spline.design/kZDDjO5HuC9GJUM2/scene.splinecode" 
+          className="w-full h-full"
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+      </div>
+
+      {/* Декоративный элемент: мягкое неоновое свечение */}
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] md:w-[800px] md:h-[800px] bg-[#00e676]/10 rounded-full blur-[120px] pointer-events-none mix-blend-screen z-0" />
+      
+      {/* Контейнер с текстом (по центру) */}
+      <div className="relative z-10 flex flex-col items-center text-center w-full max-w-5xl pointer-events-none">
+        
+        {/* Верхний бейдж (статус) */}
+        <motion.div
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, ease: "easeOut" }}
+          className="mb-8 px-5 py-2 rounded-full border border-[#00e676]/30 bg-[#00e676]/10 backdrop-blur-md shadow-[0_0_20px_rgba(0,230,118,0.15)] pointer-events-auto inline-block"
+        >
+          <span className="text-[#00e676] text-xs md:text-sm font-black uppercase tracking-[0.2em]">
+            Новый сезон уже скоро
+          </span>
+        </motion.div>
+
+        {/* Главный заголовок */}
+        <motion.h1
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.8, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+          className="text-[15vw] md:text-[10vw] lg:text-[140px] leading-[0.85] font-black text-white tracking-tighter uppercase drop-shadow-[0_0_40px_rgba(0,230,118,0.2)] select-none"
+        >
+          FANTASY
+          <br />
+          <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-white to-white/40">
+            & FRIENDS
+          </span>
+        </motion.h1>
+
+        {/* Описание проекта */}
+        <motion.p
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.8, delay: 0.3, ease: "easeOut" }}
+          className="mt-8 text-zinc-300 text-sm md:text-lg max-w-2xl font-medium leading-relaxed drop-shadow-md select-none"
+        >
+          Собери идеальный состав, грамотно управляй бюджетом и соревнуйся с друзьями в премиальном фэнтези-формате. 
+        </motion.p>
+
+        {/* Кнопка Call-to-Action */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, delay: 0.5, ease: "easeOut" }}
+          className="mt-12 pointer-events-auto"
+        >
+          <Link 
+            href="/auth" 
+            className="group relative inline-flex items-center gap-3 px-8 py-4 bg-[#00e676] text-black rounded-full font-black uppercase tracking-widest overflow-hidden transition-all hover:scale-105 active:scale-95 shadow-[0_0_30px_rgba(0,230,118,0.4)] hover:shadow-[0_0_50px_rgba(0,230,118,0.6)]"
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+            {/* Эффект блика */}
+            <div className="absolute inset-0 -translate-x-full group-hover:animate-[shimmer_1.5s_infinite] bg-gradient-to-r from-transparent via-white/50 to-transparent" />
+            
+            <span className="relative z-10">Участвовать</span>
+            <ArrowRight className="w-5 h-5 relative z-10 group-hover:translate-x-1.5 transition-transform" />
+          </Link>
+        </motion.div>
+      </div>
+
+      {/* Стили для анимации блика */}
+      <style dangerouslySetInnerHTML={{__html: `
+        @keyframes shimmer { 
+          100% { transform: translateX(100%); } 
+        }
+      `}} />
+    </main>
   );
 }

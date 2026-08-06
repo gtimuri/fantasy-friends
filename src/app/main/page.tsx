@@ -4,87 +4,95 @@ import Link from 'next/link';
 
 export default function MainPage() {
   return (
-    <div className="min-h-screen bg-transparent font-sans pb-20 px-4 md:px-8 relative">
-      <div className="max-w-6xl mx-auto animate-fade-in relative z-10">
+    <div className="min-h-screen bg-transparent font-sans pb-20 px-4 md:px-8 relative overflow-hidden">
+      <div className="max-w-6xl mx-auto animate-fade-in relative z-10 pt-4">
         
-        <div className="text-center mb-12">
-          <h1 className="text-3xl md:text-5xl font-black text-white uppercase tracking-widest">
+        <div className="text-center mb-8">
+          <h1 className="text-2xl md:text-4xl font-black text-white uppercase tracking-wider">
             Выбор <span className="text-[#00e676]">Турнира</span>
           </h1>
-          <p className="text-zinc-500 text-xs md:text-sm font-bold uppercase tracking-widest mt-3">
-            Выберите ивент, создайте команду и доминируйте в рейтинге
-          </p>
         </div>
 
-        <div className="bg-white p-2 md:p-3 rounded-xl transform -rotate-1 shadow-[0_0_40px_rgba(255,255,255,0.1)]">
-          <div className="grid grid-cols-1 md:grid-cols-4 auto-rows-[200px] md:auto-rows-[250px] gap-2 md:gap-3 bg-white">
+        {/* Главный контейнер в стиле Battle Pass */}
+        <div className="flex flex-col gap-4">
+          
+          {/* 1. ГЛАВНЫЙ БАННЕР: АПЛ */}
+          <Link 
+            href="/epl/squad" 
+            className="relative group overflow-hidden rounded-2xl bg-[#0b1a10] block cursor-pointer shadow-2xl transition-all duration-500 hover:scale-[1.01] hover:shadow-[0_0_50px_rgba(0,230,118,0.3)] border border-[#00e676]/30 hover:border-[#00e676]"
+          >
+            <div className="absolute inset-0 bg-[url('/epl-bg.png')] bg-cover bg-center group-hover:scale-105 transition-transform duration-700 ease-out opacity-40 group-hover:opacity-65" />
             
-            {/* ПАНЕЛЬ 1: АПЛ (Кликабельная, ведет на /squad) */}
-            <Link 
-              href="/squad" 
-              className="md:col-span-2 md:row-span-2 relative group overflow-hidden bg-[#12141a] block cursor-pointer"
-            >
-              <div className="absolute inset-0 bg-gradient-to-br from-[#00e676]/20 to-transparent z-10 opacity-50 group-hover:opacity-100 transition-opacity duration-500" />
-              <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10 group-hover:scale-110 group-hover:rotate-2 transition-transform duration-700 ease-out" />
-              
-              <div className="absolute bottom-0 left-0 p-6 md:p-8 z-20 w-full bg-gradient-to-t from-black/90 via-black/50 to-transparent">
-                <div className="inline-block bg-[#00e676] text-black text-[10px] font-black uppercase tracking-widest px-3 py-1 mb-3 transform -skew-x-12">
-                  Текущий сезон
-                </div>
-                <h2 className="text-3xl md:text-5xl font-black text-white uppercase tracking-tighter leading-none mb-2 transform -skew-x-6">
-                  Английская<br/>Премьер-Лига
-                </h2>
-                <p className="text-zinc-300 text-xs font-bold uppercase tracking-wider">
-                  Собери состав. Управляй бюджетом. Победи друзей.
-                </p>
-              </div>
-            </Link>
+            <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/50 to-transparent" />
+            <div className="absolute top-0 right-1/4 w-96 h-96 bg-[#00e676]/15 rounded-full blur-3xl pointer-events-none" />
 
-            {/* ПАНЕЛЬ 2: Лига Чемпионов (Неактивная) */}
-            <div className="md:col-span-2 md:row-span-1 relative group overflow-hidden bg-zinc-900 block grayscale hover:grayscale-0 transition-all duration-500">
-              <div className="absolute inset-0 bg-gradient-to-bl from-blue-600/20 to-transparent z-10" />
-              <div className="absolute bottom-0 left-0 p-6 z-20 w-full">
-                <div className="inline-block bg-white text-black text-[10px] font-black uppercase tracking-widest px-3 py-1 mb-3">
+            <div className="relative z-20 p-8 md:p-12 flex flex-col items-center text-center min-h-[320px] md:min-h-[380px] justify-end">
+              <div className="inline-block bg-[#00e676] text-black text-[10px] font-black uppercase tracking-widest px-3 py-1 mb-4 transform -skew-x-12 shadow-md">
+                Текущий сезон • Главный ивент
+              </div>
+              <h2 className="text-3xl md:text-6xl font-black text-white uppercase tracking-tighter leading-none mb-3 transform -skew-x-6 drop-shadow-lg">
+                Английская Премьер-Лига
+              </h2>
+              <p className="text-zinc-300 text-xs md:text-sm font-bold uppercase tracking-wider drop-shadow max-w-xl">
+                Собери состав. Управляй бюджетом. Победи друзей в самом популярном турнире.
+              </p>
+            </div>
+          </Link>
+
+          {/* НИЖНИЙ РЯД: 3 КАРТОЧКИ */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            
+            {/* 2. ЛИГА ЧЕМПИОНОВ */}
+            <div className="relative group overflow-hidden rounded-2xl bg-[#09101d] block shadow-xl transition-all duration-500 hover:scale-[1.02] hover:shadow-[0_0_30px_rgba(59,130,246,0.3)] border border-blue-500/30 hover:border-blue-500 cursor-pointer h-[200px]">
+              <div className="absolute inset-0 bg-[url('/ucl-bg.png')] bg-cover bg-center group-hover:scale-110 transition-transform duration-700 ease-out opacity-40 group-hover:opacity-65" />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/50 to-transparent" />
+
+              <div className="absolute bottom-0 left-0 p-5 z-20 w-full">
+                <span className="text-[10px] font-black text-blue-400 uppercase tracking-widest block mb-1">
                   Скоро
-                </div>
-                <h2 className="text-2xl md:text-3xl font-black text-white uppercase tracking-tighter leading-none mb-1">
+                </span>
+                <h3 className="text-xl md:text-2xl font-black text-white uppercase tracking-tight leading-none mb-1 drop-shadow-md">
                   Лига Чемпионов
-                </h2>
-                <p className="text-zinc-500 text-[10px] font-bold uppercase tracking-wider">
+                </h3>
+                <p className="text-zinc-400 text-[10px] font-bold uppercase tracking-wider">
                   Лучшие клубы Европы
                 </p>
               </div>
             </div>
 
-            {/* ПАНЕЛЬ 3: Предикты (Неактивная) */}
-            <div className="md:col-span-1 md:row-span-1 relative group overflow-hidden bg-[#0d0914] block">
-              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-32 h-32 bg-purple-600/20 rounded-full blur-2xl" />
-              <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10" />
-              
-              <div className="absolute bottom-0 left-0 p-5 z-20 w-full">
-                <div className="inline-block bg-white text-black text-[10px] font-black uppercase tracking-widest px-3 py-1 mb-3">
-                  Скоро
-                </div>
-                <h2 className="text-xl font-black text-white uppercase tracking-tighter leading-none mb-1">
+            {/* 3. ПРЕДИКТЫ */}
+            <div className="relative group overflow-hidden rounded-2xl bg-[#120a1d] block shadow-xl transition-all duration-500 hover:scale-[1.02] hover:shadow-[0_0_30px_rgba(168,85,247,0.3)] border border-purple-500/30 hover:border-purple-500 cursor-pointer h-[200px]">
+              <div className="absolute inset-0 bg-[url('/predicts-bg.png')] bg-cover bg-center group-hover:scale-110 transition-transform duration-700 ease-out opacity-30 group-hover:opacity-50" />
+              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-32 h-32 bg-purple-600/30 rounded-full blur-2xl group-hover:bg-purple-600/50 transition-all duration-500" />
+
+              <div className="absolute bottom-0 left-0 p-5 z-20 w-full bg-gradient-to-t from-black/90 to-transparent">
+                <span className="text-[10px] font-black text-purple-400 uppercase tracking-widest block mb-1">
+                  Скоро открытие
+                </span>
+                <h3 className="text-xl md:text-2xl font-black text-white uppercase tracking-tight leading-none mb-1">
                   Предикты
-                </h2>
-                <p className="text-zinc-500 text-[10px] font-bold uppercase tracking-wider">
+                </h3>
+                <p className="text-zinc-400 text-[10px] font-bold uppercase tracking-wider">
                   Бонусные очки за исходы
                 </p>
               </div>
             </div>
 
-            {/* ПАНЕЛЬ 4: Секретный ивент (Неактивная) */}
-            <div className="md:col-span-1 md:row-span-1 relative group overflow-hidden bg-zinc-950 block border-2 border-dashed border-zinc-800 m-1">
-              <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center">
-                <div className="text-4xl font-black text-zinc-800 mb-2">?</div>
-                <h2 className="text-sm font-black text-zinc-700 uppercase tracking-widest">
+            {/* 4. СЕКРЕТНЫЙ ИВЕНТ */}
+            <div className="relative group overflow-hidden rounded-2xl bg-[#0c0d12] block border border-dashed border-zinc-700 hover:border-zinc-400 transition-all duration-500 hover:scale-[1.02] shadow-xl cursor-pointer h-[200px]">
+              <div className="absolute inset-0 bg-[url('/secret-bg.png')] bg-cover bg-center group-hover:scale-110 transition-transform duration-700 ease-out opacity-25 group-hover:opacity-45" />
+              <div className="absolute inset-0 bg-gradient-to-br from-white/[0.03] to-transparent pointer-events-none" />
+              
+              <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center z-20">
+                <div className="text-3xl font-black text-zinc-600 group-hover:text-white transition-colors mb-1 animate-pulse">?</div>
+                <h3 className="text-sm font-black text-zinc-500 group-hover:text-zinc-200 transition-colors uppercase tracking-widest">
                   Секретный Ивент
-                </h2>
+                </h3>
               </div>
             </div>
 
           </div>
+
         </div>
       </div>
 

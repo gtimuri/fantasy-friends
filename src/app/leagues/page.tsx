@@ -4,8 +4,8 @@ import { useEffect, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { useRouter } from 'next/navigation';
 import Loader from '@/components/ui/loader'; 
-import { LeaderboardRankings } from '@/components/ui/leaderboard';
-import type { LeaderboardRankingItem } from '@/components/ui/leaderboard';
+import { LeaderboardPodium, type LeaderboardRanking as LeaderboardPodiumRanking } from '@/components/ui/leaderboard-podium';
+import { LeaderboardRankings, type LeaderboardRankingItem } from '@/components/ui/leaderboard-rankings';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -113,7 +113,6 @@ export default function LeaguesPage() {
       .in('user_id', userIds);
 
     if (teamsData) {
-      // Подгружаем аватары для участников лиги из таблицы profiles
       const uids = teamsData.map((t: any) => t.user_id);
       let avatarMap: Record<string, string> = {};
       const { data: profiles } = await supabase
@@ -215,7 +214,7 @@ export default function LeaguesPage() {
     await loadMyLeagues(user.id);
   };
 
-  const renderLeaderboard = (data: TeamRank[]) => {
+  const renderLeaderboardCard = (title: string, data: TeamRank[]) => {
     if (data.length === 0) {
       return (
         <div className="text-center py-12 bg-[#12141a]/85 backdrop-blur-2xl rounded-2xl border border-white/[0.06] text-zinc-500 text-xs font-bold uppercase tracking-wider shadow-2xl">
@@ -224,21 +223,44 @@ export default function LeaguesPage() {
       );
     }
 
-    const formattedRankings: LeaderboardRankingItem[] = data.map((team: any, idx) => ({
+    // Подготовка топ-3 участников для подиума
+    const podiumRankings: LeaderboardPodiumRanking[] = data.slice(0, 3).map((team, idx) => ({
       userId: team.user_id,
       userName: team.team_name,
       rank: idx + 1,
       value: team.total_points,
-      avatarUrl: team.avatar_url || null,
+      avatarUrl: team.avatar_url || undefined,
+    }));
+
+    // Все остальные участники для списка
+    const listRankings: LeaderboardRankingItem[] = data.map((team, idx) => ({
+      userId: team.user_id,
+      userName: team.team_name,
+      rank: idx + 1,
+      value: team.total_points,
+      avatarUrl: team.avatar_url || undefined,
     }));
 
     return (
-      <LeaderboardRankings 
-        rankings={formattedRankings} 
-        currentUserId={user?.id}
-        showPagination={data.length > 10}
-        defaultPageSize={10}
-      />
+      <div className="bg-[#12141a]/85 backdrop-blur-2xl rounded-2xl border border-white/[0.06] p-6 shadow-2xl space-y-6">
+        <div className="flex items-center justify-between border-b border-white/[0.06] pb-4">
+          <h3 className="text-lg font-black text-white uppercase tracking-wider">{title}</h3>
+          <span className="text-xs text-zinc-400 font-bold">{data.length} участников</span>
+        </div>
+
+        {podiumRankings.length > 0 && (
+          <div className="py-2">
+            <LeaderboardPodium rankings={podiumRankings} />
+          </div>
+        )}
+
+        <LeaderboardRankings 
+          rankings={listRankings} 
+          currentUserId={user?.id}
+          showPagination={data.length > 10}
+          defaultPageSize={10}
+        />
+      </div>
     );
   };
 
@@ -261,7 +283,7 @@ export default function LeaguesPage() {
           </div>
         </div>
 
-        {activeTab === 'global' && renderLeaderboard(globalLeaderboard)}
+        {activeTab === 'global' && renderLeaderboardCard('Глобальный рейтинг', globalLeaderboard)}
 
         {activeTab === 'private' && !selectedLeague && (
           <div className="space-y-6 animate-fade-in">
@@ -305,7 +327,7 @@ export default function LeaguesPage() {
                 {selectedLeague.owner_id === user?.id ? 'Удалить лигу' : 'Выйти'}
               </button>
             </div>
-            {renderLeaderboard(leagueLeaderboard)}
+            {renderLeaderboardCard(selectedLeague.name, leagueLeaderboard)}
           </div>
         )}
 
