@@ -38,34 +38,33 @@ export default function RootLayout({
           <AnimatedGradient 
             config={{
               preset: "custom",
-              color1: "#030805", // Почти черный, базовый фон
-              color2: "#08170d", // Темно-зеленый
-              color3: "#143a20", // Изумрудный акцент для переливов
+              color1: "#030805",
+              color2: "#08170d",
+              color3: "#143a20",
               rotation: 45,
               proportion: 50,
-              scale: 0.4, // Масштаб пятен (чем меньше, тем крупнее пятна)
+              scale: 0.4,
               speed: 10,
               distortion: 15,
               swirl: 40,
               swirlIterations: 8,
               softness: 100,
               offset: 0,
-              shape: "Checks", // <--- ИМЕННО ЭТО делает фон на весь экран
+              shape: "Checks",
               shapeSize: 60,
             }} 
             noise={{ opacity: 0.15, scale: 1 }} 
           />
         </div>
 
-        {/* Затемнение чуть слабее (40%), чтобы фон было лучше видно */}
+        {/* Затемнение */}
         <div className="fixed inset-0 z-[-1] bg-black/40 pointer-events-none backdrop-blur-[2px]" />
 
-        {/* Навигация */}
+        {/* Навбар */}
         <Navbar />
         
-        {/* Основной контент на всю высоту без фиксированного pt-28, 
-            чтобы лендинг занимал экран от края до края */}
-        <main className="flex-1 flex flex-col min-h-screen">
+        {/* Глобальный отступ сверху для всех страниц */}
+        <main className="flex-1 pt-28">
           {children}
         </main>
 
