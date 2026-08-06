@@ -31,7 +31,7 @@ export default function RootLayout({
       lang="ru"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col text-white relative">
+      <body className="min-h-full flex flex-col text-white relative bg-[#030805]">
         
         {/* Анимированный WebGL фон на весь экран */}
         <div className="fixed inset-0 z-[-1] pointer-events-none">
@@ -60,11 +60,12 @@ export default function RootLayout({
         {/* Затемнение чуть слабее (40%), чтобы фон было лучше видно */}
         <div className="fixed inset-0 z-[-1] bg-black/40 pointer-events-none backdrop-blur-[2px]" />
 
-        {/* Добавляем навигацию сюда */}
+        {/* Навигация */}
         <Navbar />
         
-        {/* Обертка для основного контента с добавленным отступом (pt-28) */}
-        <main className="flex-1 pt-28">
+        {/* Основной контент на всю высоту без фиксированного pt-28, 
+            чтобы лендинг занимал экран от края до края */}
+        <main className="flex-1 flex flex-col min-h-screen">
           {children}
         </main>
 
