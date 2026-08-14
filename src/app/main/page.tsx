@@ -61,13 +61,16 @@ export default function MainPage() {
             </div>
 
             {/* 3. ПРЕДИКТЫ */}
-            <div className="relative group overflow-hidden rounded-2xl bg-[#120a1d] block shadow-xl transition-all duration-500 hover:scale-[1.02] hover:shadow-[0_0_30px_rgba(168,85,247,0.3)] border border-purple-500/30 hover:border-purple-500 cursor-pointer h-[200px]">
+            <Link 
+              href="/epl/predictions"
+              className="relative group overflow-hidden rounded-2xl bg-[#120a1d] block shadow-xl transition-all duration-500 hover:scale-[1.02] hover:shadow-[0_0_30px_rgba(168,85,247,0.3)] border border-purple-500/30 hover:border-purple-500 cursor-pointer h-[200px]"
+            >
               <div className="absolute inset-0 bg-[url('/predicts-bg.png')] bg-cover bg-center group-hover:scale-110 transition-transform duration-700 ease-out opacity-30 group-hover:opacity-50" />
               <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-32 h-32 bg-purple-600/30 rounded-full blur-2xl group-hover:bg-purple-600/50 transition-all duration-500" />
 
               <div className="absolute bottom-0 left-0 p-5 z-20 w-full bg-gradient-to-t from-black/90 to-transparent">
                 <span className="text-[10px] font-black text-purple-400 uppercase tracking-widest block mb-1">
-                  Скоро открытие
+                  АПЛ • Активно
                 </span>
                 <h3 className="text-xl md:text-2xl font-black text-white uppercase tracking-tight leading-none mb-1">
                   Предикты
@@ -76,7 +79,7 @@ export default function MainPage() {
                   Бонусные очки за исходы
                 </p>
               </div>
-            </div>
+            </Link>
 
             {/* 4. СЕКРЕТНЫЙ ИВЕНТ */}
             <div className="relative group overflow-hidden rounded-2xl bg-[#0c0d12] block border border-dashed border-zinc-700 hover:border-zinc-400 transition-all duration-500 hover:scale-[1.02] shadow-xl cursor-pointer h-[200px]">

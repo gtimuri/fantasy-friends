@@ -19,12 +19,12 @@ const UserIcon = () => (
 );
 
 const AVAILABLE_AVATARS = [
-  '/avatars/bobby.png',
-  '/avatars/cheetah.png',
-  '/avatars/foxy.png',
-  '/avatars/hippy.png',
-  '/avatars/puddly.png',
-  '/avatars/reddy.png',
+  '/avatars/mour.png',
+  '/avatars/clown.png',
+  '/avatars/legend.png',
+  '/avatars/poker.png',
+  '/avatars/cold.png',
+  '/avatars/weirdo.png',
 ];
 
 export default function ProfilePage() {
