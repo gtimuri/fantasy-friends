@@ -27,7 +27,7 @@ export default function PredictionsPage() {
   
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
-  const [saveSuccess, setSaveSuccess] = useState(false);
+  const [isAlreadySaved, setIsAlreadySaved] = useState(false); 
   
   const gameweeks = Array.from({ length: 12 }, (_, i) => i + 1);
   const selectedCount = Object.keys(predictions).length;
@@ -38,15 +38,15 @@ export default function PredictionsPage() {
   const isLocked = currentDeadline ? now > currentDeadline : false;
   const openTime = currentDeadline ? new Date(currentDeadline.getTime() - 7 * 24 * 60 * 60 * 1000) : null;
   const isNotYetOpen = openTime ? now < openTime : false;
-  const isCardsDisabled = isLocked || isNotYetOpen;
+  
+  const isCardsDisabled = isLocked || isNotYetOpen || isAlreadySaved; 
 
-  // Единая функция загрузки: Вопросы + Существующие ответы юзера
   useEffect(() => {
     async function loadData() {
       setIsLoading(true);
-      setSaveSuccess(false);
+      setIsAlreadySaved(false); 
       
-      // 1. Получаем вопросы текущего тура
+      // 1. Получаем вопросы
       const { data: qData } = await supabase
         .from('prediction_questions')
         .select('id, question_text, deadline')
@@ -60,17 +60,22 @@ export default function PredictionsPage() {
         setQuestions([]);
       }
 
-      // 2. Получаем текущего юзера
-      const { data: { user } } = await supabase.auth.getUser();
+      // 2. Получаем юзера
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
       
-      // 3. Если юзер авторизован, ищем его сохраненные ответы для этого тура
+      if (authError) console.error("Ошибка авторизации при загрузке:", authError);
+      if (!user) console.warn("Пользователь не найден. Убедитесь, что вы авторизованы.");
+
+      // 3. Ищем сохраненные ответы
       if (user) {
-        const { data: pData } = await supabase
+        const { data: pData, error: pError } = await supabase
           .from('user_predictions')
           .select('question_id, predicted_answer')
           .eq('user_id', user.id)
           .eq('league', league)
           .eq('gameweek', currentGw);
+
+        if (pError) console.error("Ошибка загрузки предиктов:", pError);
 
         if (pData && pData.length > 0) {
           const loadedPredictions: Record<string, boolean> = {};
@@ -78,6 +83,7 @@ export default function PredictionsPage() {
             loadedPredictions[p.question_id] = p.predicted_answer;
           });
           setPredictions(loadedPredictions);
+          setIsAlreadySaved(true); 
         } else {
           setPredictions({});
         }
@@ -91,10 +97,8 @@ export default function PredictionsPage() {
     loadData();
   }, [currentGw, league]);
 
-  // Обработчик выбора ответа
   const handleSelect = (id: string, answer: boolean | null) => {
-    if (isCardsDisabled) return;
-    setSaveSuccess(false); // Сбрасываем статус успеха при изменении
+    if (isCardsDisabled) return; 
 
     setPredictions(prev => {
       const newPredictions = { ...prev };
@@ -110,21 +114,18 @@ export default function PredictionsPage() {
     });
   };
 
-  // Функция сохранения в БД
   const handleSavePredictions = async () => {
     setIsSaving(true);
-    setSaveSuccess(false);
 
     try {
-      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      const { data: { user } } = await supabase.auth.getUser();
       
-      if (authError || !user) {
+      if (!user) {
         alert('Ошибка авторизации. Пожалуйста, войдите в аккаунт.');
         setIsSaving(false);
         return;
       }
 
-      // Подготавливаем массив данных для вставки
       const upsertData = Object.entries(predictions).map(([questionId, answer]) => ({
         user_id: user.id,
         league: league,
@@ -133,8 +134,6 @@ export default function PredictionsPage() {
         predicted_answer: answer
       }));
 
-      // Сначала удаляем старые ответы пользователя для этого тура, 
-      // чтобы если он выбрал другие 3 вопроса, старые стерлись
       await supabase
         .from('user_predictions')
         .delete()
@@ -142,17 +141,13 @@ export default function PredictionsPage() {
         .eq('league', league)
         .eq('gameweek', currentGw);
 
-      // Вставляем новые ответы
       const { error } = await supabase
         .from('user_predictions')
         .insert(upsertData);
 
       if (error) throw error;
       
-      setSaveSuccess(true);
-      
-      // Через 3 секунды убираем галочку успеха
-      setTimeout(() => setSaveSuccess(false), 3000);
+      setIsAlreadySaved(true); 
       
     } catch (error) {
       console.error('Ошибка сохранения:', error);
@@ -165,7 +160,6 @@ export default function PredictionsPage() {
   return (
     <div className="flex flex-col w-full max-w-4xl mx-auto gap-6 pb-32 pt-4 px-4">
       
-      {/* Шапка раздела */}
       <div className="flex flex-col bg-zinc-900/50 border border-zinc-800/80 p-6 rounded-3xl backdrop-blur-md relative overflow-hidden">
         <div className="absolute top-0 right-0 w-64 h-64 bg-[#00e676]/10 rounded-full blur-3xl pointer-events-none -translate-y-1/2 translate-x-1/3" />
         
@@ -182,12 +176,15 @@ export default function PredictionsPage() {
           <div className={`flex items-center gap-3 px-5 py-3 rounded-2xl border font-bold ${
             isNotYetOpen ? 'bg-zinc-800/50 border-zinc-700 text-zinc-400' :
             isLocked ? 'bg-red-500/10 border-red-500/20 text-red-500' :
+            isAlreadySaved ? 'bg-[#00e676]/10 border-[#00e676]/30 text-[#00e676]' :
             selectedCount === 3 ? 'bg-[#00e676]/10 border-[#00e676]/30 text-[#00e676]' : 'bg-zinc-950/80 border-zinc-800 text-zinc-300'
           }`}>
             {isNotYetOpen ? (
               <><Clock className="w-5 h-5" /> Тур еще закрыт</>
             ) : isLocked ? (
               <><Lock className="w-5 h-5" /> Прием закрыт</>
+            ) : isAlreadySaved ? (
+              <><CheckCircle2 className="w-5 h-5" /> Предикты приняты</>
             ) : selectedCount === 3 ? (
               <><CheckCircle2 className="w-5 h-5" /> Выбрано 3/3</>
             ) : (
@@ -215,7 +212,6 @@ export default function PredictionsPage() {
         </div>
       </div>
 
-      {/* Инфо-панель тура */}
       <div className="flex items-center justify-between px-2 text-sm min-h-[24px]">
         {currentDeadline && (
           <div className="flex items-center gap-2 text-zinc-400 font-medium">
@@ -230,7 +226,6 @@ export default function PredictionsPage() {
         )}
       </div>
 
-      {/* Список вопросов */}
       <motion.div 
         key={currentGw}
         initial={{ opacity: 0, y: 10 }}
@@ -277,27 +272,28 @@ export default function PredictionsPage() {
          )}
       </motion.div>
 
-      {/* Плавающая кнопка подтверждения */}
-      {!isCardsDisabled && selectedCount > 0 && (
+      {/* Выводим кнопку всегда, если тур активен и выбраны ответы (или они уже сохранены) */}
+      {(!isLocked && !isNotYetOpen && (selectedCount > 0 || isAlreadySaved)) && (
         <motion.div 
           initial={{ opacity: 0, y: 50 }}
           animate={{ opacity: 1, y: 0 }}
           className="fixed bottom-24 left-0 w-full flex justify-center px-4 z-50 pointer-events-none"
         >
           <button 
-            disabled={selectedCount < 3 || isSaving || saveSuccess}
+            disabled={selectedCount < 3 || isSaving || isAlreadySaved}
             onClick={handleSavePredictions}
-            className={`pointer-events-auto flex items-center justify-center gap-3 w-full max-w-sm py-4 rounded-full font-black uppercase tracking-widest transition-all shadow-2xl ${
-              saveSuccess ? 'bg-[#00e676] text-black shadow-[0_0_40px_rgba(0,230,118,0.5)]' :
-              selectedCount === 3 
-                ? 'bg-[#00e676] text-black hover:scale-105 hover:shadow-[0_0_40px_rgba(0,230,118,0.5)]' 
-                : 'bg-zinc-800 text-zinc-500 cursor-not-allowed'
+            className={`pointer-events-auto flex items-center justify-center gap-3 w-full max-w-sm py-4 rounded-full font-black uppercase tracking-widest transition-all ${
+              isAlreadySaved
+                ? 'bg-zinc-900/90 text-zinc-500 border border-zinc-800 cursor-not-allowed backdrop-blur-md shadow-none'
+                : selectedCount === 3 
+                  ? 'bg-[#00e676] text-black shadow-2xl hover:scale-105 hover:shadow-[0_0_40px_rgba(0,230,118,0.5)]' 
+                  : 'bg-zinc-800 text-zinc-500 shadow-2xl cursor-not-allowed'
             }`}
           >
             {isSaving ? (
               <><Loader2 className="w-5 h-5 animate-spin" /> Сохранение...</>
-            ) : saveSuccess ? (
-              <><Check className="w-5 h-5" /> Успешно сохранено</>
+            ) : isAlreadySaved ? (
+              <><Check className="w-5 h-5" /> Предикты сохранены</>
             ) : selectedCount === 3 ? (
               'Подтвердить предикты'
             ) : (
