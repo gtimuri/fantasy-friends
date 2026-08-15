@@ -6,10 +6,13 @@ export default function MainPage() {
   return (
     <div className="min-h-screen bg-transparent font-sans pb-20 px-4 md:px-8 relative overflow-hidden">
       
-      {/* ФОНОВАЯ КАРТИНКА НА ВСЮ СТРАНИЦУ */}
+      {/* ФОНОВАЯ КАРТИНКА НА ВСЮ СТРАНИЦУ (опущена ниже на экране) */}
       <div 
-        className="fixed inset-0 bg-cover bg-center pointer-events-none z-0"
-        style={{ backgroundImage: "url('/wallpaper-epl.png')" }}
+        className="fixed inset-0 bg-cover pointer-events-none z-0"
+        style={{ 
+          backgroundImage: "url('/wallpaper-epl.png')",
+          backgroundPosition: 'center 15%' 
+        }}
       />
       {/* Затемнение фона, чтобы карточки и текст оставались читаемыми */}
       <div className="fixed inset-0 bg-black/70 pointer-events-none z-0" />

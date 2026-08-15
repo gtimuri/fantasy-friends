@@ -124,7 +124,6 @@ export default function RoundsPage() {
   const [historicalSquad, setHistoricalSquad] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
-  // 1. Загружаем список туров (ограничиваем до 12 туров)
   useEffect(() => {
     async function fetchGameweeks() {
       const { data } = await supabase
@@ -142,7 +141,6 @@ export default function RoundsPage() {
     fetchGameweeks();
   }, []);
 
-  // 2. Загружаем состав для выбранного тура
   useEffect(() => {
     async function fetchSquadSnapshot() {
       if (!selectedGwId) return;
@@ -218,7 +216,6 @@ export default function RoundsPage() {
 
   const currentGwObj = gameweeks.find(gw => gw.id === selectedGwId);
 
-  // Определение статуса тура
   const now = new Date();
   const deadlineTime = currentGwObj?.deadline_time ? new Date(currentGwObj.deadline_time) : null;
   const isFinished = currentGwObj?.is_finished || false;
@@ -269,7 +266,6 @@ export default function RoundsPage() {
         {isCaptain && !isBench && <div className="absolute -top-2.5 left-6 bg-[#00e676] text-black text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center shadow-lg z-20 ring-2 ring-black">C</div>}
         {isViceCaptain && !isBench && <div className="absolute -top-2.5 left-6 bg-white text-black text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center shadow-lg z-20 ring-2 ring-black">V</div>}
         
-        {/* Стеклянная плашка очков по центру джерси */}
         <div className="absolute top-[26px] left-1/2 -translate-x-1/2 bg-white/[0.08] backdrop-blur-md text-[#00e676] text-[10px] font-black px-2 py-0.5 rounded-full border border-white/20 shadow-[0_4px_12px_rgba(0,0,0,0.5)] z-20 tracking-wider">
           {pointsDisplay}
         </div>
@@ -292,14 +288,30 @@ export default function RoundsPage() {
   };
 
   if (loading) return (
-    <div className="min-h-screen bg-transparent flex items-center justify-center">
-      <Loader title="Загрузка тура" subtitle="Смотрим состав на поле..." size="lg" />
+    <div className="min-h-screen bg-transparent flex items-center justify-center relative overflow-hidden">
+      <div className="fixed inset-0 bg-cover pointer-events-none z-0" style={{ backgroundImage: "url('/wallpaper-team-epl.png')", backgroundPosition: 'center 15%' }} />
+      <div className="fixed inset-0 bg-black/75 pointer-events-none z-0" />
+      <div className="relative z-10">
+        <Loader title="Загрузка тура" subtitle="Смотрим состав на поле..." size="lg" />
+      </div>
     </div>
   );
 
   return (
-    <div className="min-h-screen bg-transparent font-sans text-gray-200 flex flex-col items-center pt-6 pb-20 overflow-x-hidden">
-      <div className="w-full max-w-7xl px-4 space-y-6">
+    <div className="min-h-screen bg-transparent font-sans text-gray-200 flex flex-col items-center pt-6 pb-20 overflow-x-hidden relative">
+      
+      {/* ФОНОВАЯ КАРТИНКА СТРАНИЦЫ ТУРОВ */}
+      <div 
+        className="fixed inset-0 bg-cover pointer-events-none z-0"
+        style={{ 
+          backgroundImage: "url('/wallpaper-team-epl.png')",
+          backgroundPosition: 'center 15%' 
+        }}
+      />
+      {/* Затемнение фона */}
+      <div className="fixed inset-0 bg-black/75 pointer-events-none z-0" />
+
+      <div className="w-full max-w-7xl px-4 space-y-6 relative z-10">
 
         {/* Компактная навигация по турам по центру */}
         <div className="flex justify-center">
@@ -395,7 +407,7 @@ export default function RoundsPage() {
 
           </div>
         ) : (
-          <div className="text-center py-24 bg-[#12141a]/80 rounded-2xl border border-white/[0.06]">
+          <div className="text-center py-24 bg-[#12141a]/80 backdrop-blur-xl rounded-2xl border border-white/[0.06]">
             <p className="text-zinc-400 font-bold text-sm">В этом туре у вас не было зафиксированного состава.</p>
           </div>
         )}

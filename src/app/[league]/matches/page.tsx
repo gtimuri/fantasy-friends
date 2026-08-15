@@ -97,20 +97,35 @@ export default function MatchesPage() {
     return allFixtures.filter(f => f.round === selectedRound);
   }, [allFixtures, selectedRound]);
 
-  // Выбираем центральный матч по флагу isTopMatch в текущем туре
   const featuredMatch = useMemo(() => {
     return currentFixtures.find(f => f.isTopMatch) || currentFixtures[0] || allFixtures[0];
   }, [currentFixtures, allFixtures]);
 
   if (loading) return (
-    <div className="min-h-screen bg-transparent flex items-center justify-center">
-      <Loader title="Матчи тура" subtitle="Загружаем расписание и статистику..." size="lg" />
+    <div className="min-h-screen bg-transparent flex items-center justify-center relative overflow-hidden">
+      <div className="fixed inset-0 bg-cover pointer-events-none z-0" style={{ backgroundImage: "url('/wallpaper-team-epl.png')", backgroundPosition: 'center 15%' }} />
+      <div className="fixed inset-0 bg-black/75 pointer-events-none z-0" />
+      <div className="relative z-10">
+        <Loader title="Матчи тура" subtitle="Загружаем расписание и статистику..." size="lg" />
+      </div>
     </div>
   );
 
   return (
-    <div className="min-h-screen bg-transparent font-sans text-gray-200 flex flex-col items-center pt-6 pb-20 px-4">
-      <div className="w-full max-w-4xl space-y-6">
+    <div className="min-h-screen bg-transparent font-sans text-gray-200 flex flex-col items-center pt-6 pb-20 px-4 relative overflow-hidden">
+      
+      {/* ФОНОВАЯ КАРТИНКА СТРАНИЦЫ МАТЧЕЙ */}
+      <div 
+        className="fixed inset-0 bg-cover pointer-events-none z-0"
+        style={{ 
+          backgroundImage: "url('/wallpaper-team-epl.png')",
+          backgroundPosition: 'center 15%' 
+        }}
+      />
+      {/* Затемнение фона */}
+      <div className="fixed inset-0 bg-black/75 pointer-events-none z-0" />
+
+      <div className="w-full max-w-4xl space-y-6 relative z-10">
         
         {/* --- ВЕРХНИЙ БАННЕР (ЦЕНТРАЛЬНЫЙ МАТЧ) --- */}
         {featuredMatch && (() => {
@@ -121,7 +136,7 @@ export default function MatchesPage() {
           const isFinished = featuredMatch.status === 'FT';
 
           return (
-            <div className="bg-gradient-to-br from-[#1b0b2e] via-[#12141a] to-[#0d1f18] backdrop-blur-2xl p-6 rounded-3xl border border-white/[0.08] shadow-2xl relative overflow-hidden">
+            <div className="bg-gradient-to-br from-[#1b0b2e]/90 via-[#12141a]/90 to-[#0d1f18]/90 backdrop-blur-2xl p-6 rounded-3xl border border-white/[0.08] shadow-2xl relative overflow-hidden">
               <div className="absolute top-0 right-0 -mt-10 -mr-10 w-48 h-48 bg-[#00e676]/10 rounded-full blur-3xl pointer-events-none" />
               
               <div className="flex justify-between items-center mb-4">

@@ -265,14 +265,31 @@ export default function LeaguesPage() {
   };
 
   if (loading) return (
-    <div className="min-h-screen bg-transparent flex items-center justify-center">
-      <Loader title="Турнирные таблицы" subtitle="Подсчитываем очки участников..." size="lg" />
+    <div className="min-h-screen bg-transparent flex items-center justify-center relative overflow-hidden">
+      {/* ФОНОВАЯ КАРТИНКА ПРИ ЗАГРУЗКЕ */}
+      <div className="fixed inset-0 bg-cover pointer-events-none z-0" style={{ backgroundImage: "url('/wallpaper-rating-epl.png')", backgroundPosition: 'center 15%' }} />
+      <div className="fixed inset-0 bg-black/65 pointer-events-none z-0" />
+      <div className="relative z-10">
+        <Loader title="Турнирные таблицы" subtitle="Подсчитываем очки участников..." size="lg" />
+      </div>
     </div>
   );
 
   return (
-    <div className="min-h-screen bg-transparent font-sans text-gray-200 flex flex-col items-center pt-6 pb-20 px-4">
-      <div className="w-full max-w-4xl space-y-6">
+    <div className="min-h-screen bg-transparent font-sans text-gray-200 flex flex-col items-center pt-6 pb-20 px-4 relative overflow-hidden">
+      
+      {/* ФОНОВАЯ КАРТИНКА РЕЙТИНГА */}
+      <div 
+        className="fixed inset-0 bg-cover pointer-events-none z-0"
+        style={{ 
+          backgroundImage: "url('/wallpaper-rating-epl.png')",
+          backgroundPosition: 'center 15%' 
+        }}
+      />
+      {/* Затемнение фона для хорошей читаемости текста и карточек */}
+      <div className="fixed inset-0 bg-black/65 pointer-events-none z-0" />
+
+      <div className="w-full max-w-4xl space-y-6 relative z-10">
         
         {/* Шапка и вкладки */}
         <div className="bg-[#12141a]/85 backdrop-blur-2xl p-5 rounded-2xl shadow-2xl border border-white/[0.06]">

@@ -598,14 +598,31 @@ export default function SquadPage() {
   };
 
   if (loading) return (
-    <div className="min-h-screen bg-transparent flex items-center justify-center">
-      <Loader title="Загрузка дашборда" subtitle="Готовим ваше футбольное поле..." size="lg" />
+    <div className="min-h-screen bg-transparent flex items-center justify-center relative overflow-hidden">
+      {/* ФОНОВАЯ КАРТИНКА ПРИ ЗАГРУЗКЕ СТРАНИЦЫ КОМАНДЫ */}
+      <div className="fixed inset-0 bg-cover pointer-events-none z-0" style={{ backgroundImage: "url('/wallpaper-team-epl.png')", backgroundPosition: 'center 15%' }} />
+      <div className="fixed inset-0 bg-black/75 pointer-events-none z-0" />
+      <div className="relative z-10">
+        <Loader title="Загрузка дашборда" subtitle="Готовим ваше футбольное поле..." size="lg" />
+      </div>
     </div>
   );
 
   return (
-    <div className="min-h-screen bg-transparent font-sans text-gray-200 flex flex-col items-center pt-6 pb-20 overflow-x-hidden">
-      <div className="w-full max-w-7xl px-4 space-y-6">
+    <div className="min-h-screen bg-transparent font-sans text-gray-200 flex flex-col items-center pt-6 pb-20 overflow-x-hidden relative">
+
+      {/* ФОНОВАЯ КАРТИНКА СТРАНИЦЫ КОМАНДЫ */}
+      <div 
+        className="fixed inset-0 bg-cover pointer-events-none z-0"
+        style={{ 
+          backgroundImage: "url('/wallpaper-team-epl.png')",
+          backgroundPosition: 'center 15%' 
+        }}
+      />
+      {/* Затемнение фона для хорошей читаемости текста и карточек */}
+      <div className="fixed inset-0 bg-black/75 pointer-events-none z-0" />
+
+      <div className="w-full max-w-7xl px-4 space-y-6 relative z-10">
 
         {/* Шапка команды, переключатели и кнопки управления */}
         <div className="bg-[#12141a]/80 backdrop-blur-xl p-5 rounded-2xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shadow-2xl relative z-20 border border-white/[0.06]">
@@ -860,31 +877,37 @@ export default function SquadPage() {
 
                 <div className="relative z-10 flex flex-col gap-2.5">
                   {topPerformers.map((player, idx) => (
-                    <div key={player.id} className="flex items-center justify-between bg-[#060709]/85 backdrop-blur-md p-3 rounded-xl border border-white/[0.04] hover:border-white/10 transition">
+                    <div 
+                      key={player.id} 
+                      onClick={() => setInfoPlayer(player)}
+                      className="group flex items-center justify-between bg-[#060709]/85 backdrop-blur-md p-3 rounded-xl border border-white/[0.04] hover:border-[#00e676]/40 hover:bg-[#00e676]/5 transition cursor-pointer"
+                    >
                       <div className="flex items-center gap-3">
-                        <span className={`font-black text-xs w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
+                        <span className={`font-black text-xs w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
                           idx === 0 ? 'bg-gradient-to-tr from-yellow-500 to-amber-300 text-black shadow-[0_0_12px_rgba(234,179,8,0.5)]' : // Золото
                           idx === 1 ? 'bg-gradient-to-tr from-zinc-300 to-slate-100 text-black shadow-[0_0_12px_rgba(226,232,240,0.4)]' : // Серебро
                           idx === 2 ? 'bg-gradient-to-tr from-amber-700 to-amber-500 text-white shadow-[0_0_12px_rgba(180,83,9,0.4)]' : 'bg-white/[0.05] text-zinc-400' // Бронза
                         }`}>
                           {idx + 1}
                         </span>
-                        <button onClick={() => setInfoPlayer(player)} className="w-6 h-6 flex items-center justify-center text-blue-400 bg-blue-500/10 rounded-lg text-xs font-black shrink-0 hover:bg-blue-500/20 transition">
-                          <InfoIcon />
-                        </button>
-                        <PlayerAvatar id={player.id} name={player.name} className="w-8 h-8 rounded-lg shrink-0" />
+                        
+                        <PlayerAvatar id={player.id} name={player.name} className="w-9 h-9 rounded-lg shrink-0 group-hover:scale-105 transition-transform" />
+                        
                         <div>
-                          <div className="font-extrabold text-white text-xs">{player.name}</div>
-                          <div className="text-[10px] text-zinc-400 flex items-center gap-1.5 mt-0.5">
-                            <span className="font-bold text-zinc-300 bg-white/[0.05] px-1.5 py-0.2 rounded">{getRuPosition(player.position)}</span>
+                          <div className="font-extrabold text-white text-xs group-hover:text-[#00e676] transition-colors">{player.name}</div>
+                          <div className="text-[10px] text-zinc-400 flex items-center gap-1.5 mt-1">
+                            <span className="font-bold text-zinc-300 bg-white/[0.05] px-1.5 py-0.5 rounded leading-none">{getRuPosition(player.position)}</span>
                             {player.teams?.logo_url && <img src={player.teams.logo_url} alt={player.teams?.name} className="w-3.5 h-3.5 object-contain shrink-0" />}
                             <span>{player.teams?.name}</span>
                           </div>
                         </div>
                       </div>
-                      <div className="text-right">
-                        <div className="text-[#00e676] font-black text-xs">{player.total_points || 0} очков</div>
-                        <div className="text-[10px] text-zinc-400 mt-0.5">{calculateAutomaticPrice(player).toFixed(1)}</div>
+                      
+                      <div className="text-right flex flex-col items-end">
+                        <div className="text-[#00e676] font-black text-sm">{player.total_points || 0} <span className="text-[10px] text-[#00e676]/70 uppercase tracking-widest font-bold">очк</span></div>
+                        <div className="text-[10px] text-zinc-400 mt-0.5 font-bold bg-white/[0.03] px-2 py-0.5 rounded-full">
+                          £{calculateAutomaticPrice(player).toFixed(1)}m
+                        </div>
                       </div>
                     </div>
                   ))}

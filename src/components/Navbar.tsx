@@ -183,8 +183,8 @@ export default function Navbar() {
                 whileTap={{ scale: 0.95 }}
               >
                 <Link href="/main" className="flex items-center gap-2.5 group w-fit p-1.5 rounded-2xl hover:bg-white/[0.04] transition-all duration-300">
-                  <div className="w-8 h-8 rounded-lg bg-neutral-900 border border-neutral-800 flex items-center justify-center text-[#00e676] font-black text-[11px] transition-all duration-300 ease-out group-hover:scale-110 group-hover:-rotate-6 group-hover:border-[#00e676]/60 group-hover:shadow-[0_0_16px_rgba(0,230,118,0.3)] group-hover:bg-[#00e676]/10">
-                    FF
+                  <div className="w-8 h-8 flex items-center justify-center transition-all duration-300 ease-out group-hover:scale-110 group-hover:-rotate-6 group-hover:drop-shadow-[0_0_12px_rgba(0,230,118,0.4)]">
+                    <img src="/logo.png" alt="Logo" className="w-full h-full object-contain" />
                   </div>
                   <span className="text-white font-bold text-sm tracking-tight whitespace-nowrap transition-all duration-300 group-hover:drop-shadow-[0_0_8px_rgba(255,255,255,0.4)]">
                     Fantasy <span className="text-[#00e676] font-light group-hover:drop-shadow-[0_0_8px_rgba(0,230,118,0.6)]">&</span> Friends
