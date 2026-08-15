@@ -5,6 +5,15 @@ import Link from 'next/link';
 export default function MainPage() {
   return (
     <div className="min-h-screen bg-transparent font-sans pb-20 px-4 md:px-8 relative overflow-hidden">
+      
+      {/* ФОНОВАЯ КАРТИНКА НА ВСЮ СТРАНИЦУ */}
+      <div 
+        className="fixed inset-0 bg-cover bg-center pointer-events-none z-0"
+        style={{ backgroundImage: "url('/wallpaper-epl.png')" }}
+      />
+      {/* Затемнение фона, чтобы карточки и текст оставались читаемыми */}
+      <div className="fixed inset-0 bg-black/70 pointer-events-none z-0" />
+
       <div className="max-w-6xl mx-auto animate-fade-in relative z-10 pt-4">
         
         <div className="text-center mb-8">

@@ -1,10 +1,10 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useParams } from 'next/navigation';
 import { PredictionCard } from '@/components/ui/PredictionCard';
-import { Lock, Clock, CheckCircle2, Loader2, Check } from 'lucide-react';
+import { Lock, Clock, CheckCircle2, Loader2, Check, Info, X, Shield, AlertTriangle } from 'lucide-react';
 import { createClient } from '@supabase/supabase-js';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://qslkygfonyhjxqfccwuz.supabase.co';
@@ -29,6 +29,9 @@ export default function PredictionsPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [isAlreadySaved, setIsAlreadySaved] = useState(false); 
   
+  const [isInfoOpen, setIsInfoOpen] = useState(false);
+  const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
+  
   const gameweeks = Array.from({ length: 12 }, (_, i) => i + 1);
   const selectedCount = Object.keys(predictions).length;
 
@@ -45,8 +48,8 @@ export default function PredictionsPage() {
     async function loadData() {
       setIsLoading(true);
       setIsAlreadySaved(false); 
+      setIsInfoOpen(false); 
       
-      // 1. Получаем вопросы
       const { data: qData } = await supabase
         .from('prediction_questions')
         .select('id, question_text, deadline')
@@ -60,13 +63,9 @@ export default function PredictionsPage() {
         setQuestions([]);
       }
 
-      // 2. Получаем юзера
       const { data: { user }, error: authError } = await supabase.auth.getUser();
-      
       if (authError) console.error("Ошибка авторизации при загрузке:", authError);
-      if (!user) console.warn("Пользователь не найден. Убедитесь, что вы авторизованы.");
 
-      // 3. Ищем сохраненные ответы
       if (user) {
         const { data: pData, error: pError } = await supabase
           .from('user_predictions')
@@ -158,26 +157,74 @@ export default function PredictionsPage() {
   };
 
   return (
-    <div className="flex flex-col w-full max-w-4xl mx-auto gap-6 pb-32 pt-4 px-4">
+    <div className="flex flex-col w-full max-w-4xl mx-auto gap-6 pb-32 pt-4 px-4 relative overflow-visible min-h-screen">
       
-      <div className="flex flex-col bg-zinc-900/50 border border-zinc-800/80 p-6 rounded-3xl backdrop-blur-md relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-[#00e676]/10 rounded-full blur-3xl pointer-events-none -translate-y-1/2 translate-x-1/3" />
+      {/* ФОНОВАЯ КАРТИНКА ПРЕДИКТОВ */}
+      <div 
+        className="fixed inset-0 bg-cover pointer-events-none z-0"
+        style={{ 
+          backgroundImage: "url('/wallpaper-predicts.png')",
+          backgroundPosition: 'center 15%' 
+        }}
+      />
+      {/* Затемнение фона */}
+      <div className="fixed inset-0 bg-black/55 pointer-events-none z-0" />
+
+      <div className="flex flex-col bg-zinc-900/80 border border-zinc-700/80 p-6 rounded-3xl backdrop-blur-xl relative z-25 shadow-2xl overflow-visible">
         
+        {/* Изолируем свечение */}
+        <div className="absolute inset-0 rounded-3xl overflow-hidden pointer-events-none">
+          <div className="absolute top-0 right-0 w-64 h-64 bg-[#00e676]/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3" />
+        </div>
+        
+        {/* ПЛАШКА ПОДСКАЗКИ СЛЕВА */}
+        <AnimatePresence>
+          {isInfoOpen && (
+            <motion.div 
+              initial={{ opacity: 0, x: 15 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 15 }}
+              className="absolute top-16 left-4 md:top-0 md:-left-[320px] z-[80] w-[280px] md:w-[300px] bg-[#0c1214] border border-zinc-700 rounded-2xl p-5 shadow-2xl backdrop-blur-xl"
+            >
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="text-[#00e676] text-[11px] font-black uppercase tracking-widest">Как это работает</h3>
+                <button onClick={() => setIsInfoOpen(false)} className="p-1">
+                  <X className="w-4 h-4 text-zinc-400 hover:text-white transition-colors" />
+                </button>
+              </div>
+              <ul className="space-y-3 text-xs md:text-sm text-zinc-200 font-medium">
+                <li className="flex gap-2 items-start"><CheckCircle2 className="w-4 h-4 text-[#00e676] shrink-0 mt-0.5"/> В каждом туре доступно 5 предиктов</li>
+                <li className="flex gap-2 items-start"><CheckCircle2 className="w-4 h-4 text-[#00e676] shrink-0 mt-0.5"/> Нужно выбрать любые 3 из 5</li>
+                <li className="flex gap-2 items-start"><CheckCircle2 className="w-4 h-4 text-[#00e676] shrink-0 mt-0.5"/> За каждый правильный предикт +1 очко</li>
+                <li className="flex gap-2 items-start"><CheckCircle2 className="w-4 h-4 text-[#00e676] shrink-0 mt-0.5"/> Максимум за тур +3 очка</li>
+                <li className="flex gap-2 items-start bg-yellow-500/10 text-yellow-400 p-2.5 rounded-xl border border-yellow-500/30">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5"/> После подтверждения изменить выбор нельзя
+                </li>
+                <li className="flex gap-2 items-start"><CheckCircle2 className="w-4 h-4 text-[#00e676] shrink-0 mt-0.5"/> Выбор нужно подтвердить до дедлайна тура</li>
+              </ul>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div>
+          
+          <div className="flex items-center gap-3">
             <h1 className="text-2xl md:text-3xl font-black uppercase text-white tracking-wide">
               Предикты <span className="text-[#00e676]">{league === 'epl' ? 'АПЛ' : league.toUpperCase()}</span>
             </h1>
-            <p className="text-sm text-zinc-400 mt-1 font-medium">
-              Выбери любые 3 исхода из 5. За каждый правильный +1 очко.
-            </p>
+            <button 
+              onClick={() => setIsInfoOpen(!isInfoOpen)} 
+              className="text-zinc-400 hover:text-white transition-colors mt-1"
+            >
+              <Info className="w-5 h-5 md:w-6 md:h-6" />
+            </button>
           </div>
 
           <div className={`flex items-center gap-3 px-5 py-3 rounded-2xl border font-bold ${
-            isNotYetOpen ? 'bg-zinc-800/50 border-zinc-700 text-zinc-400' :
-            isLocked ? 'bg-red-500/10 border-red-500/20 text-red-500' :
-            isAlreadySaved ? 'bg-[#00e676]/10 border-[#00e676]/30 text-[#00e676]' :
-            selectedCount === 3 ? 'bg-[#00e676]/10 border-[#00e676]/30 text-[#00e676]' : 'bg-zinc-950/80 border-zinc-800 text-zinc-300'
+            isNotYetOpen ? 'bg-zinc-800/80 border-zinc-600 text-zinc-300' :
+            isLocked ? 'bg-red-500/20 border-red-500/30 text-red-400' :
+            isAlreadySaved ? 'bg-[#00e676]/20 border-[#00e676]/40 text-[#00e676]' :
+            selectedCount === 3 ? 'bg-[#00e676]/20 border-[#00e676]/40 text-[#00e676]' : 'bg-zinc-950/90 border-zinc-700 text-zinc-200'
           }`}>
             {isNotYetOpen ? (
               <><Clock className="w-5 h-5" /> Тур еще закрыт</>
@@ -188,12 +235,12 @@ export default function PredictionsPage() {
             ) : selectedCount === 3 ? (
               <><CheckCircle2 className="w-5 h-5" /> Выбрано 3/3</>
             ) : (
-              <><span className="text-xl leading-none">{selectedCount}</span> <span className="text-sm opacity-50">/ 3</span></>
+              <><span className="text-xl leading-none">{selectedCount}</span> <span className="text-sm opacity-60">/ 3</span></>
             )}
           </div>
         </div>
 
-        <div className="relative z-10 mt-6 pt-6 border-t border-zinc-800/50">
+        <div className="relative z-10 mt-6 pt-6 border-t border-zinc-700/60">
           <div className="flex overflow-x-auto pb-4 -mb-4 gap-2 scrollbar-hide snap-x">
             {gameweeks.map((gw) => (
               <button
@@ -201,8 +248,8 @@ export default function PredictionsPage() {
                 onClick={() => setCurrentGw(gw)}
                 className={`shrink-0 snap-start px-5 py-2.5 rounded-xl text-sm font-black transition-all ${
                   currentGw === gw 
-                    ? 'bg-[#00e676] text-black shadow-[0_0_20px_rgba(0,230,118,0.3)]' 
-                    : 'bg-zinc-950 border border-zinc-800 text-zinc-500 hover:text-zinc-300 hover:border-zinc-700'
+                    ? 'bg-[#00e676] text-black shadow-[0_0_20px_rgba(0,230,118,0.4)]' 
+                    : 'bg-zinc-950/80 border border-zinc-700 text-zinc-400 hover:text-white hover:border-zinc-500'
                 }`}
               >
                 Тур {gw}
@@ -212,15 +259,15 @@ export default function PredictionsPage() {
         </div>
       </div>
 
-      <div className="flex items-center justify-between px-2 text-sm min-h-[24px]">
+      <div className="flex items-center justify-between px-2 text-sm min-h-[24px] relative z-10 font-semibold">
         {currentDeadline && (
-          <div className="flex items-center gap-2 text-zinc-400 font-medium">
-            <Clock className="w-4 h-4" />
+          <div className="flex items-center gap-2 text-zinc-200">
+            <Clock className="w-4 h-4 text-[#00e676]" />
             <span>Дедлайн: {currentDeadline.toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
           </div>
         )}
         {!isCardsDisabled && selectedCount < 3 && !isLoading && questions.length > 0 && (
-          <span className="text-[#00e676] animate-pulse font-bold text-xs uppercase tracking-widest">
+          <span className="text-[#00e676] animate-pulse font-bold text-xs uppercase tracking-widest bg-[#00e676]/10 px-3 py-1 rounded-full border border-[#00e676]/30">
             Осталось выбрать: {3 - selectedCount}
           </span>
         )}
@@ -230,15 +277,15 @@ export default function PredictionsPage() {
         key={currentGw}
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        className="flex flex-col gap-3 min-h-[300px]"
+        className="flex flex-col gap-3 min-h-[300px] relative z-10"
       >
          {isLoading ? (
            <div className="flex items-center justify-center h-full flex-1">
              <Loader2 className="w-8 h-8 text-[#00e676] animate-spin" />
            </div>
          ) : isNotYetOpen ? (
-           <div className="flex flex-col items-center justify-center h-full flex-1 text-zinc-500 gap-3 bg-zinc-900/30 rounded-3xl border border-zinc-800/50 p-8 text-center mt-4">
-             <Lock className="w-12 h-12 text-zinc-600 mb-2" />
+           <div className="flex flex-col items-center justify-center h-full flex-1 text-zinc-300 gap-3 bg-zinc-900/70 rounded-3xl border border-zinc-700/80 p-8 text-center mt-4 backdrop-blur-md shadow-xl">
+             <Lock className="w-12 h-12 text-zinc-500 mb-2" />
              <h3 className="text-xl font-bold text-white uppercase tracking-wider">Рановато для предиктов</h3>
              <p className="text-sm max-w-sm leading-relaxed">
                Прием ответов на {currentGw} тур откроется <br/>
@@ -248,7 +295,7 @@ export default function PredictionsPage() {
              </p>
            </div>
          ) : questions.length === 0 ? (
-           <div className="flex flex-col items-center justify-center h-full flex-1 text-zinc-500 gap-2">
+           <div className="flex flex-col items-center justify-center h-full flex-1 text-zinc-300 gap-2 bg-zinc-900/70 rounded-3xl p-8 backdrop-blur-md border border-zinc-700/80">
              <span className="text-3xl">🔮</span>
              <p>Вопросы для {currentGw} тура еще не добавлены</p>
            </div>
@@ -272,28 +319,29 @@ export default function PredictionsPage() {
          )}
       </motion.div>
 
-      {/* Выводим кнопку всегда, если тур активен и выбраны ответы (или они уже сохранены) */}
       {(!isLocked && !isNotYetOpen && (selectedCount > 0 || isAlreadySaved)) && (
         <motion.div 
           initial={{ opacity: 0, y: 50 }}
           animate={{ opacity: 1, y: 0 }}
-          className="fixed bottom-24 left-0 w-full flex justify-center px-4 z-50 pointer-events-none"
+          className="fixed bottom-24 left-0 w-full flex justify-center px-4 z-40 pointer-events-none"
         >
           <button 
             disabled={selectedCount < 3 || isSaving || isAlreadySaved}
-            onClick={handleSavePredictions}
-            className={`pointer-events-auto flex items-center justify-center gap-3 w-full max-w-sm py-4 rounded-full font-black uppercase tracking-widest transition-all ${
+            onClick={() => {
+              if (!isAlreadySaved) setIsConfirmModalOpen(true);
+            }}
+            className={`pointer-events-auto flex items-center justify-center gap-3 w-full max-w-sm py-4 rounded-full font-black uppercase tracking-widest transition-all shadow-2xl ${
               isAlreadySaved
-                ? 'bg-zinc-900/90 text-zinc-500 border border-zinc-800 cursor-not-allowed backdrop-blur-md shadow-none'
+                ? 'bg-zinc-900/95 text-zinc-400 border border-zinc-700 cursor-not-allowed backdrop-blur-md shadow-none'
                 : selectedCount === 3 
-                  ? 'bg-[#00e676] text-black shadow-2xl hover:scale-105 hover:shadow-[0_0_40px_rgba(0,230,118,0.5)]' 
-                  : 'bg-zinc-800 text-zinc-500 shadow-2xl cursor-not-allowed'
+                  ? 'bg-[#00e676] text-black hover:scale-105 hover:shadow-[0_0_40px_rgba(0,230,118,0.5)]' 
+                  : 'bg-zinc-800/90 text-zinc-500 cursor-not-allowed border border-zinc-700'
             }`}
           >
             {isSaving ? (
               <><Loader2 className="w-5 h-5 animate-spin" /> Сохранение...</>
             ) : isAlreadySaved ? (
-              <><Check className="w-5 h-5" /> Предикты сохранены</>
+              <><Check className="w-5 h-5 text-[#00e676]" /> Предикты сохранены</>
             ) : selectedCount === 3 ? (
               'Подтвердить предикты'
             ) : (
@@ -301,6 +349,52 @@ export default function PredictionsPage() {
             )}
           </button>
         </motion.div>
+      )}
+
+      {/* Модальное окно подтверждения */}
+      {isConfirmModalOpen && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-md px-4">
+          <motion.div
+            initial={{ scale: 0.95, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            className="bg-[#0b1215] border border-zinc-700 rounded-3xl w-full max-w-sm p-6 text-center shadow-2xl relative"
+          >
+            <div className="flex justify-center mb-5 relative">
+              <div className="w-16 h-16 rounded-full bg-[#00e676]/10 flex items-center justify-center border border-[#00e676]/20">
+                <Shield className="w-8 h-8 text-[#00e676]" />
+              </div>
+              <button
+                onClick={() => setIsConfirmModalOpen(false)}
+                className="absolute top-0 right-0 text-zinc-400 hover:text-white transition-colors p-1"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <h2 className="text-xl md:text-2xl font-bold text-white mb-3">Подтвердить выбор?</h2>
+            <p className="text-sm text-zinc-300 mb-8 leading-relaxed px-2">
+              После подтверждения изменить выбранные предикты в этом туре будет нельзя.
+            </p>
+
+            <div className="flex flex-col sm:flex-row gap-3">
+              <button
+                onClick={() => setIsConfirmModalOpen(false)}
+                className="flex-1 py-3.5 rounded-xl font-bold text-sm text-white bg-zinc-900 border border-zinc-700 hover:bg-zinc-800 transition-colors"
+              >
+                Вернуться к выбору
+              </button>
+              <button
+                onClick={() => {
+                  setIsConfirmModalOpen(false);
+                  handleSavePredictions();
+                }}
+                className="flex-1 py-3.5 rounded-xl font-bold text-sm text-black bg-[#00e676] hover:bg-[#00c853] transition-colors shadow-[0_0_20px_rgba(0,230,118,0.3)]"
+              >
+                Подтвердить
+              </button>
+            </div>
+          </motion.div>
+        </div>
       )}
       
     </div>
