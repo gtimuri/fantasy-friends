@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import Loader from '@/components/ui/loader'; 
 import { LeaderboardPodium, type LeaderboardRanking as LeaderboardPodiumRanking } from '@/components/ui/leaderboard-podium';
 import { LeaderboardRankings, type LeaderboardRankingItem } from '@/components/ui/leaderboard-rankings';
+import Rays from "@/components/ui/light-rays"; // Добавили для красивого фона заглушки
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -30,15 +31,15 @@ export default function LeaguesPage() {
   const router = useRouter();
   const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  
+
   const [activeTab, setActiveTab] = useState<'global' | 'private'>('global');
   const [globalLeaderboard, setGlobalLeaderboard] = useState<TeamRank[]>([]);
-  
+
   // Состояния для приватных лиг
   const [myLeagues, setMyLeagues] = useState<League[]>([]);
   const [selectedLeague, setSelectedLeague] = useState<League | null>(null);
   const [leagueLeaderboard, setLeagueLeaderboard] = useState<TeamRank[]>([]);
-  
+
   // Модальные окна
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showJoinModal, setShowJoinModal] = useState(false);
@@ -73,7 +74,7 @@ export default function LeaguesPage() {
           profiles.forEach((p: any) => { if (p.avatar_url) avatarMap[p.id] = p.avatar_url; });
         }
       }
-      
+
       setGlobalLeaderboard((globalData || []).map((t: any) => ({ ...t, avatar_url: avatarMap[t.user_id] || null })));
 
       // Загрузка приватных лиг пользователя
@@ -88,7 +89,7 @@ export default function LeaguesPage() {
       .from('league_members')
       .select('leagues (id, name, code, owner_id)')
       .eq('user_id', userId);
-    
+
     if (data) {
       setMyLeagues(data.map(d => d.leagues as unknown as League).filter(Boolean));
     }
@@ -129,14 +130,14 @@ export default function LeaguesPage() {
         total_points: t.total_points || 0,
         avatar_url: avatarMap[t.user_id] || null,
       })).sort((a: any, b: any) => b.total_points - a.total_points);
-      
+
       setLeagueLeaderboard(formatted);
     }
   };
 
   const handleCreateLeague = async () => {
     if (!newLeagueName.trim()) return;
-    
+
     const code = Math.random().toString(36).substring(2, 8).toUpperCase();
 
     const { data: league, error: leagueError } = await supabase
@@ -277,7 +278,7 @@ export default function LeaguesPage() {
 
   return (
     <div className="min-h-screen bg-transparent font-sans text-gray-200 flex flex-col items-center pt-6 pb-20 px-4 relative overflow-hidden">
-      
+
       {/* ФОНОВАЯ КАРТИНКА РЕЙТИНГА */}
       <div 
         className="fixed inset-0 bg-cover pointer-events-none z-0"
@@ -290,7 +291,7 @@ export default function LeaguesPage() {
       <div className="fixed inset-0 bg-black/65 pointer-events-none z-0" />
 
       <div className="w-full max-w-4xl space-y-6 relative z-10">
-        
+
         {/* Шапка и вкладки */}
         <div className="bg-[#12141a]/85 backdrop-blur-2xl p-5 rounded-2xl shadow-2xl border border-white/[0.06]">
           <h1 className="text-xl font-black text-white uppercase tracking-wide mb-4">Таблица лидеров</h1>
@@ -302,6 +303,29 @@ export default function LeaguesPage() {
 
         {activeTab === 'global' && renderLeaderboardCard('Глобальный рейтинг', globalLeaderboard)}
 
+        {/* ЗАГЛУШКА ДЛЯ ПРИВАТНЫХ ЛИГ */}
+        {activeTab === 'private' && (
+          <div className="bg-[#12141a]/85 backdrop-blur-2xl rounded-2xl border border-white/[0.06] p-10 sm:p-16 shadow-2xl flex flex-col items-center justify-center text-center relative overflow-hidden animate-fade-in">
+            {/* Декоративные лучи на фоне */}
+            <div className="absolute inset-0 pointer-events-none opacity-40 z-0">
+              <Rays style={{ zIndex: 0, backgroundColor: 'transparent', width: '100%', height: '100%' }} />
+            </div>
+            
+            <div className="relative z-10 w-24 h-24 mb-6 rounded-full bg-gradient-to-br from-[#00e676]/20 to-transparent border border-[#00e676]/30 flex items-center justify-center shadow-[0_0_30px_rgba(0,230,118,0.2)]">
+              <svg className="w-12 h-12 text-[#00e676] drop-shadow-[0_0_8px_rgba(0,230,118,0.8)]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+              </svg>
+            </div>
+            
+            <h2 className="relative z-10 text-2xl sm:text-3xl font-black text-white uppercase tracking-widest mb-4">В разработке</h2>
+            <p className="relative z-10 text-zinc-400 text-sm max-w-md mx-auto leading-relaxed">
+              Совсем скоро вы сможете создавать закрытые турниры, приглашать друзей по коду и выяснить, кто из вас лучший менеджер. Осталось совсем немного!
+            </p>
+          </div>
+        )}
+
+        {/* ЗАКОММЕНТИРОВАННЫЙ КОД ДЛЯ ПРИВАТНЫХ ЛИГ 
+        
         {activeTab === 'private' && !selectedLeague && (
           <div className="space-y-6 animate-fade-in">
             <div className="flex gap-4">
@@ -347,6 +371,8 @@ export default function LeaguesPage() {
             {renderLeaderboardCard(selectedLeague.name, leagueLeaderboard)}
           </div>
         )}
+        
+        */}
 
       </div>
 
@@ -354,13 +380,13 @@ export default function LeaguesPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md px-4 animate-fade-in">
           <div className="bg-[#12141a] w-full max-w-sm p-6 rounded-3xl border border-white/[0.08] shadow-2xl space-y-4">
             <h2 className="text-2xl font-black text-white tracking-wide">{showCreateModal ? 'Создать лигу' : 'Вступить в лигу'}</h2>
-            
+
             {showCreateModal ? (
               <input type="text" placeholder="Название лиги..." value={newLeagueName} onChange={e => setNewLeagueName(e.target.value)} className="w-full bg-[#060709] text-white p-3.5 rounded-xl outline-none border border-white/[0.06] focus:border-[#00e676] transition text-xs font-bold shadow-inner" autoFocus />
             ) : (
               <input type="text" placeholder="Код (например, A1B2C3)" value={joinCode} onChange={e => setJoinCode(e.target.value.toUpperCase())} className="w-full bg-[#060709] text-white p-3.5 rounded-xl outline-none border border-white/[0.06] focus:border-[#00e676] transition text-xs font-mono font-bold uppercase shadow-inner" autoFocus />
             )}
-            
+
             <div className="flex gap-3 pt-2">
               <button onClick={() => { setShowCreateModal(false); setShowJoinModal(false); }} className="flex-1 py-3.5 font-black text-xs uppercase tracking-wider rounded-xl border border-white/[0.08] text-zinc-400 hover:bg-white/[0.05] transition">Отмена</button>
               <button onClick={showCreateModal ? handleCreateLeague : handleJoinLeague} className="flex-1 py-3.5 font-black text-xs uppercase tracking-wider rounded-xl bg-[#00e676] text-black hover:bg-[#00c853] transition shadow-[0_0_20px_rgba(0,230,118,0.25)]">
@@ -370,7 +396,7 @@ export default function LeaguesPage() {
           </div>
         </div>
       )}
-      
+
       <style dangerouslySetInnerHTML={{__html: `
         @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
         .animate-fade-in { animation: fadeIn 0.2s ease-out forwards; }

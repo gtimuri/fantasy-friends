@@ -66,7 +66,7 @@ const JerseyIcon = ({
 
   // Красивый анатомичный крой с рукавами-реглан
   const jerseyPath = "M 32,18 C 38,22 62,22 68,18 C 77,22 88,28 92,42 C 88,50 82,48 82,48 L 74,38 L 74,90 C 74,94 70,96 66,96 L 34,96 C 30,96 26,94 26,90 L 26,38 L 18,48 C 18,48 12,50 8,42 C 12,28 23,22 32,18 Z";
-  
+
   const leftSleevePath = "M 26,38 L 18,48 C 12,50 8,42 12,28 C 21,24 28,30 26,38 Z";
   const rightSleevePath = "M 74,38 L 82,48 C 88,50 92,42 88,28 C 79,24 72,30 74,38 Z";
 
@@ -150,11 +150,11 @@ const TEAM_STYLES: Record<number, { primary: string; secondary: string; pattern:
 
 const getJerseyStyle = (player: Player) => {
   if (player.position === 'G') return { primary: '#eab308', secondary: '#ca8a04', pattern: 'plain' };
-  
+
   if (player.team_id && TEAM_STYLES[player.team_id]) {
     return TEAM_STYLES[player.team_id];
   }
-  
+
   switch (player.position) {
     case 'D': return { primary: '#3b82f6', secondary: '#2563eb', pattern: 'plain' };
     case 'M': return { primary: '#059669', secondary: '#047857', pattern: 'plain' };
@@ -165,7 +165,7 @@ const getJerseyStyle = (player: Player) => {
 
 export default function SquadPage() {
   const [isDeadlinePassed, setIsDeadlinePassed] = useState(false);
-  
+
   const router = useRouter();
   const [user, setUser] = useState<any>(null);
   const [userTeamName, setUserTeamName] = useState<string>('Моя команда');
@@ -177,7 +177,7 @@ export default function SquadPage() {
   const [players, setPlayers] = useState<Player[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
-  
+
   const [captainId, setCaptainId] = useState<number | null>(null);
   const [viceCaptainId, setViceCaptainId] = useState<number | null>(null);
   const [savedCaptainId, setSavedCaptainId] = useState<number | null>(null);
@@ -189,19 +189,19 @@ export default function SquadPage() {
   const [savedStarterIds, setSavedStarterIds] = useState<number[]>([]);
   const [isTransferMode, setIsTransferMode] = useState<boolean>(false);
   const [swapSourceId, setSwapSourceId] = useState<number | null>(null);
-  
+
   const [squadView, setSquadView] = useState<'pitch' | 'list'>('pitch');
   const [infoPlayer, setInfoPlayer] = useState<Player | null>(null);
   
+  // Состояние для полного рейтинга
+  const [showFullRanking, setShowFullRanking] = useState<boolean>(false);
+
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTeamId, setSelectedTeamId] = useState<string>('all');
-  const [sortConfig, setSortConfig] = useState<{ key: 'points' | 'price', direction: 'desc' | 'asc' }>({ key: 'points', direction: 'desc' });
+  const [sortConfig, setSortConfig] = useState<{ key: 'points' | 'price', direction: 'desc' | 'asc' }>({ key: 'price', direction: 'desc' });
   const [minPrice, setMinPrice] = useState<number>(4);
   const [maxPrice, setMaxPrice] = useState<number>(20.0);
   const [activeTab, setActiveTab] = useState<string>('ALL');
-  
-  const [currentPage, setCurrentPage] = useState(1);
-  const ITEMS_PER_PAGE = 10;
 
   const MAX_BUDGET = 100.0;
   const MAX_PLAYERS = 15; 
@@ -232,7 +232,8 @@ export default function SquadPage() {
   const currentSpent = selectedPlayers.reduce((sum, p) => sum + calculateAutomaticPrice(p), 0);
   const remainingBudget = Number((MAX_BUDGET - currentSpent).toFixed(1));
 
-  const topPerformers = useMemo(() => {
+  // Получаем полный отсортированный список всех игроков лиги
+  const fullRankedPlayers = useMemo(() => {
     const aplPlayers = players.filter(p => p.team_id && TEAM_STYLES[p.team_id]);
     return [...aplPlayers].sort((a, b) => {
       const pointsB = b.total_points || 0;
@@ -241,8 +242,11 @@ export default function SquadPage() {
         return pointsB - pointsA;
       }
       return calculateAutomaticPrice(b) - calculateAutomaticPrice(a);
-    }).slice(0, 5);
+    });
   }, [players]);
+
+  // Топ-5 для мини-виджета берем из полного списка
+  const topPerformers = useMemo(() => fullRankedPlayers.slice(0, 5), [fullRankedPlayers]);
 
   const currentBenchIds = useMemo(() => {
     return selectedPlayerIds.filter(id => !starterIds.includes(id));
@@ -252,7 +256,7 @@ export default function SquadPage() {
     currentBenchIds.map(id => players.find(p => p.id === id)).filter((p): p is Player => !!p),
     [currentBenchIds, players]
   );
-  
+
   useEffect(() => {
     async function initData() {
       const { data: { session } } = await supabase.auth.getSession();
@@ -299,16 +303,14 @@ export default function SquadPage() {
 
       const { data: teamsData } = await supabase.from('teams').select('id, name, logo_url').order('name');
       setTeams(teamsData || []);
-      
+
       const { data: playersData } = await supabase.from('players').select('*, teams(id, name, logo_url)').order('name');
       setPlayers(playersData || []);
-      
+
       setLoading(false);
     }
     initData();
   }, [router]);
-
-  useEffect(() => { setCurrentPage(1); }, [searchQuery, selectedTeamId, sortConfig, minPrice, maxPrice, activeTab]);
 
   const wouldSwapProduceValidLineup = (benchId: number, starterId: number): boolean => {
     const newStarterIds = starterIds.map(id => id === starterId ? benchId : id);
@@ -368,10 +370,10 @@ export default function SquadPage() {
 
     let finalCap = captainId;
     let finalVice = viceCaptainId;
-    
+
     if (!finalCap || !starterIds.includes(finalCap)) finalCap = starterIds[0] || null;
     if (!finalVice || !starterIds.includes(finalVice) || finalVice === finalCap) finalVice = starterIds[1] || null;
-    
+
     setCaptainId(finalCap);
     setViceCaptainId(finalVice);
 
@@ -382,7 +384,7 @@ export default function SquadPage() {
       setShowTeamNameModal(true);
       return;
     }
-    
+
     saveToDatabase(userTeamName, starterIds, benchIds, finalCap, finalVice);
   };
 
@@ -444,7 +446,7 @@ export default function SquadPage() {
     } else {
       if (currentSpent + calculateAutomaticPrice(player) > MAX_BUDGET) return alert('Недостаточно бюджета!');
       if (selectedPlayerIds.length >= MAX_PLAYERS) return alert('Команда полностью укомплектована!');
-      
+
       const limits = POSITION_LIMITS[player.position];
       const currentCount = selectedPlayers.filter(p => p.position === player.position).length;
       if (limits && currentCount >= limits.max) {
@@ -459,7 +461,7 @@ export default function SquadPage() {
       }
 
       setSelectedPlayerIds([...selectedPlayerIds, player.id]);
-      
+
       if (starterIds.length < 11) {
         const starterCounts = { G: 0, D: 0, M: 0, F: 0 };
         starterIds.forEach(id => {
@@ -487,10 +489,10 @@ export default function SquadPage() {
 
   const filteredAndSortedPlayers = useMemo(() => {
     let result = players.map(p => ({ ...p, calculatedPrice: calculateAutomaticPrice(p) }));
-    
+
     // === ИСКЛЮЧАЕМ ИГРОКОВ, КОТОРЫЕ ПОКИНУЛИ КЛУБЫ АПЛ ===
     result = result.filter(p => p.team_id !== null);
-    
+
     if (searchQuery) result = result.filter(p => p.name.toLowerCase().includes(searchQuery.toLowerCase()));
     if (selectedTeamId !== 'all') result = result.filter(p => p.team_id === Number(selectedTeamId));
     if (activeTab !== 'ALL') result = result.filter(p => p.position === activeTab);
@@ -505,8 +507,13 @@ export default function SquadPage() {
     return result;
   }, [players, searchQuery, selectedTeamId, activeTab, minPrice, maxPrice, sortConfig]);
 
-  const totalPages = Math.ceil(filteredAndSortedPlayers.length / ITEMS_PER_PAGE);
-  const paginatedPlayers = filteredAndSortedPlayers.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
+  const toggleSort = (key: 'points' | 'price') => {
+    if (sortConfig.key === key) {
+      setSortConfig({ key, direction: sortConfig.direction === 'desc' ? 'asc' : 'desc' });
+    } else {
+      setSortConfig({ key, direction: 'desc' });
+    }
+  };
 
   const PitchSlot = ({ player, expectedRole, isBench = false }: { player?: Player, expectedRole: string, isBench?: boolean }) => {
     const isCaptain = player?.id === captainId;
@@ -542,7 +549,7 @@ export default function SquadPage() {
         </div>
       );
     }
-    
+
     const jerseyStyle = player ? getJerseyStyle(player) : { primary: '#fff', secondary: '#eee', pattern: 'plain' };
     const shortName = player ? (player.name.split(' ').pop() || '') : '';
     const priceStr = player ? calculateAutomaticPrice(player).toFixed(1) : '';
@@ -560,7 +567,7 @@ export default function SquadPage() {
         {isTransferMode && !isDeadlinePassed && (
           <button onClick={(e) => { e.stopPropagation(); togglePlayerSelection(player); }} className="absolute -top-2 -right-2 bg-red-500/90 hover:bg-red-500 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity shadow-lg z-30"><RemoveIcon /></button>
         )}
-        
+
         <button 
           onClick={(e) => { e.stopPropagation(); setInfoPlayer(player); }} 
           className="absolute -top-2 -left-2 bg-blue-500/90 hover:bg-blue-500 text-white rounded-full w-5 h-5 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-lg z-30 text-[10px] font-black"
@@ -580,10 +587,10 @@ export default function SquadPage() {
           isBench={isBench}
           className="w-14 h-14 z-10 group-hover:scale-110 transition-transform" 
         />
-        
+
         {isCaptain && !isBench && <div className="absolute -top-2.5 left-6 bg-[#00e676] text-black text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center shadow-lg z-20 ring-2 ring-black">C</div>}
         {isViceCaptain && !isBench && <div className="absolute -top-2.5 left-6 bg-white text-black text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center shadow-lg z-20 ring-2 ring-black">V</div>}
-        
+
         <div className="absolute top-7 bg-black/90 backdrop-blur-md text-white text-[10px] font-extrabold px-2 py-0.5 rounded-md border border-white/15 shadow-lg z-20">{priceStr}</div>
         <div className="mt-1 bg-[#12141a]/95 backdrop-blur-md text-white text-xs font-bold w-full text-center py-0.5 rounded-lg truncate px-1 shadow-lg z-10 border border-white/10 group-hover:border-[#00e676]/50">{shortName}</div>
       </div>
@@ -632,7 +639,7 @@ export default function SquadPage() {
         <div className="bg-[#12141a]/80 backdrop-blur-xl p-5 rounded-2xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shadow-2xl relative z-20 border border-white/[0.06]">
           <div className="w-full sm:w-auto">
             <span className="text-[10px] font-black uppercase text-zinc-500 tracking-wider">Моя команда</span>
-            
+
             {!isEditingTeamName ? (
               <div className="flex items-center gap-3 mt-1">
                 <h1 className="text-xl sm:text-2xl font-black text-white tracking-wide uppercase">{userTeamName}</h1>
@@ -669,7 +676,7 @@ export default function SquadPage() {
                 </button>
               </div>
             )}
-            
+
             <div className="flex gap-2 mt-3 bg-[#060709] p-1 rounded-xl border border-white/[0.06] w-fit">
               <button onClick={() => setSquadView('pitch')} className={`text-xs px-3.5 py-1.5 rounded-lg font-extrabold tracking-wider transition ${squadView === 'pitch' ? 'bg-[#00e676] text-black shadow-[0_0_15px_rgba(0,230,118,0.25)]' : 'text-zinc-400 hover:text-white'}`}>РАССТАНОВКА</button>
               <button onClick={() => setSquadView('list')} className={`text-xs px-3.5 py-1.5 rounded-lg font-extrabold tracking-wider transition ${squadView === 'list' ? 'bg-[#00e676] text-black shadow-[0_0_15px_rgba(0,230,118,0.25)]' : 'text-zinc-400 hover:text-white'}`}>СПИСКОМ</button>
@@ -698,9 +705,9 @@ export default function SquadPage() {
 
         {/* --- ГЛАВНЫЙ СЕТКА-КОНТЕЙНЕР --- */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          
+
           <div className="lg:col-span-7 space-y-6 w-full">
-            
+
             {squadView === 'pitch' && (
               <div className="relative w-full bg-gradient-to-b from-[#0a2614]/60 via-[#0d331b]/60 to-[#0a2614]/60 backdrop-blur-md rounded-2xl border border-[#00e676]/25 shadow-[0_0_35px_rgba(0,230,118,0.1)] py-4 px-6 overflow-hidden">
                 <div className="absolute inset-0 pointer-events-none opacity-20">
@@ -813,13 +820,54 @@ export default function SquadPage() {
                 </div>
 
                 <div className="space-y-3">
-                  <input type="text" placeholder="Поиск игрока..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full bg-[#060709] text-white rounded-xl py-2 px-3 text-xs font-bold border border-white/[0.06] focus:outline-none focus:border-[#00e676]" />
-                  
+                  <div className="relative">
+                    <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                    <input type="text" placeholder="Поиск игрока..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full bg-[#060709] text-white rounded-xl py-2.5 pl-9 pr-3 text-xs font-bold border border-white/[0.06] focus:outline-none focus:border-[#00e676] shadow-inner transition" />
+                  </div>
+
                   <div className="flex gap-2">
-                    <select value={selectedTeamId} onChange={(e) => setSelectedTeamId(e.target.value)} className="bg-[#060709] text-white py-2 px-3 rounded-xl border border-white/[0.06] outline-none text-xs font-bold flex-1">
-                      <option value="all">Все клубы</option>
-                      {teams.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
-                    </select>
+                    <div className="relative flex-1">
+                      <select value={selectedTeamId} onChange={(e) => setSelectedTeamId(e.target.value)} className="w-full bg-[#060709] text-white py-2.5 pl-3 pr-8 rounded-xl border border-white/[0.06] outline-none text-xs font-bold appearance-none shadow-inner transition focus:border-[#00e676]">
+                        <option value="all">Все клубы</option>
+                        {teams.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                      </select>
+                      <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-zinc-500">
+                         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" /></svg>
+                      </div>
+                    </div>
+                    
+                    {/* КНОПКИ СОРТИРОВКИ */}
+                    <div className="flex gap-2 items-center">
+                      <button 
+                        onClick={() => toggleSort('points')}
+                        className={`flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition ${
+                          sortConfig.key === 'points' 
+                            ? 'bg-white/[0.1] text-white border border-white/20' 
+                            : 'bg-transparent text-zinc-500 hover:text-zinc-300'
+                        }`}
+                      >
+                        Очки 
+                        <span className="flex text-lg leading-none items-center opacity-70">
+                          {sortConfig.key === 'points' && sortConfig.direction === 'desc' ? '↓' : sortConfig.key === 'points' && sortConfig.direction === 'asc' ? '↑' : '↓↑'}
+                        </span>
+                      </button>
+                      
+                      <button 
+                        onClick={() => toggleSort('price')}
+                        className={`flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition ${
+                          sortConfig.key === 'price' 
+                            ? 'bg-white/[0.1] text-white border border-white/20' 
+                            : 'bg-transparent text-zinc-500 hover:text-zinc-300'
+                        }`}
+                      >
+                        Цена 
+                        <span className="flex text-lg leading-none items-center opacity-70">
+                           {sortConfig.key === 'price' && sortConfig.direction === 'desc' ? '↓' : sortConfig.key === 'price' && sortConfig.direction === 'asc' ? '↑' : '↓↑'}
+                        </span>
+                      </button>
+                    </div>
                   </div>
 
                   <div className="flex gap-2 border-b border-white/[0.06] pb-2 font-black text-[11px] uppercase overflow-x-auto">
@@ -829,25 +877,29 @@ export default function SquadPage() {
                   </div>
                 </div>
 
-                <div className="flex flex-col gap-2 max-h-[420px] overflow-y-auto pr-1">
-                  {paginatedPlayers.length > 0 ? paginatedPlayers.map(player => {
+                {/* БЕСКОНЕЧНЫЙ СКРОЛЛ ИГРОКОВ (без пагинации) */}
+                <div className="flex flex-col gap-2 max-h-[500px] overflow-y-auto pr-1 pb-2">
+                  {filteredAndSortedPlayers.length > 0 ? filteredAndSortedPlayers.map(player => {
                     const isSelected = selectedPlayerIds.includes(player.id);
                     return (
                       <div key={player.id} className="flex items-center justify-between bg-[#060709] p-2.5 rounded-xl border border-white/[0.04] hover:border-white/10 transition">
                         <div className="flex items-center gap-2.5">
                           <button onClick={() => setInfoPlayer(player)} className="w-6 h-6 flex items-center justify-center text-blue-400 bg-blue-500/10 rounded-lg text-xs font-black"><InfoIcon /></button>
                           <div>
-                            <div className="font-extrabold text-white text-xs">{player.name}</div>
-                            <div className="text-[10px] text-zinc-400 flex items-center gap-1.5 mt-0.5">
-                              <span className="font-bold text-zinc-300 bg-white/[0.05] px-1.5 py-0.2 rounded">{getRuPosition(player.position)}</span>
+                            <div className="font-extrabold text-white text-[13px]">{player.name}</div>
+                            <div className="text-[10px] text-zinc-400 flex items-center gap-1.5 mt-1">
+                              <span className="font-bold text-zinc-300 bg-white/[0.05] px-1.5 py-0.5 rounded leading-none">{getRuPosition(player.position)}</span>
                               {player.teams?.logo_url && <img src={player.teams.logo_url} alt={player.teams?.name} className="w-3.5 h-3.5 object-contain shrink-0" />}
                               <span>{player.teams?.name}</span>
                             </div>
                           </div>
                         </div>
-                        <div className="flex items-center gap-3">
-                          <span className="text-[#00e676] font-black text-xs">{player.calculatedPrice.toFixed(1)}</span>
-                          <button disabled={isDeadlinePassed} onClick={() => togglePlayerSelection(player)} className={`w-7 h-7 flex items-center justify-center rounded-lg transition ${isDeadlinePassed ? 'opacity-50 bg-zinc-800 text-zinc-500' : isSelected ? 'bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white' : 'bg-[#00e676]/10 text-[#00e676] hover:bg-[#00e676] hover:text-black'}`}>
+                        <div className="flex items-center gap-4">
+                          <div className="flex flex-col items-end">
+                            <span className="text-[#00e676] font-black text-sm">{player.calculatedPrice.toFixed(1)}</span>
+                            <span className="text-zinc-500 font-bold text-[9px] uppercase tracking-wider">{player.total_points || 0} очк</span>
+                          </div>
+                          <button disabled={isDeadlinePassed} onClick={() => togglePlayerSelection(player)} className={`w-8 h-8 flex items-center justify-center rounded-lg transition ${isDeadlinePassed ? 'opacity-50 bg-zinc-800 text-zinc-500' : isSelected ? 'bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white' : 'bg-[#00e676]/10 text-[#00e676] hover:bg-[#00e676] hover:text-black'}`}>
                             {isSelected ? <RemoveIcon /> : <AddIcon />}
                           </button>
                         </div>
@@ -855,67 +907,140 @@ export default function SquadPage() {
                     );
                   }) : <div className="text-center py-8 text-zinc-500 text-xs uppercase font-bold">Игроки не найдены</div>}
                 </div>
-
-                {totalPages > 1 && (
-                  <div className="flex justify-between items-center pt-2 text-xs font-bold text-zinc-400">
-                    <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="px-3 py-1 bg-black rounded-lg disabled:opacity-30">Назад</button>
-                    <span>{currentPage} / {totalPages}</span>
-                    <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="px-3 py-1 bg-black rounded-lg disabled:opacity-30">Вперед</button>
-                  </div>
-                )}
               </div>
             ) : (
-              <div className="relative overflow-hidden bg-[#12141a]/80 backdrop-blur-xl p-5 rounded-2xl border border-white/[0.06] shadow-2xl space-y-4">
+              <div className="relative overflow-hidden bg-[#0c1015] backdrop-blur-xl p-5 rounded-3xl border border-[#00e676]/20 shadow-[0_0_30px_rgba(0,230,118,0.05)] space-y-5">
                 {/* Эффект световых лучей на всю карточку */}
-                <div className="absolute inset-0 pointer-events-none opacity-65 z-0">
+                <div className="absolute inset-0 pointer-events-none opacity-40 z-0">
                   <Rays style={{ zIndex: 0, backgroundColor: 'transparent', width: '100%', height: '100%' }} />
                 </div>
 
-                <div className="relative z-10 flex justify-between items-center border-b border-white/[0.06] pb-3">
-                  <div>
-                    <h3 className="text-sm font-black uppercase tracking-wider text-white">Топ игроков лиги</h3>
-                    <p className="text-[10px] text-zinc-400 mt-0.5">Лидеры по очкам за все туры</p>
+                {/* Шапка виджета ТОП ИГРОКОВ */}
+                <div className="relative z-10 flex justify-between items-center pb-3 border-b border-white/[0.05]">
+                  {/* Декоративный фон с волнами */}
+                  <div className="absolute top-0 right-0 bottom-3 w-[60%] pointer-events-none flex items-center justify-end z-0 overflow-hidden">
+                    <svg className="absolute inset-0 w-full h-full text-[#00e676]/40" preserveAspectRatio="none" viewBox="0 0 200 40" fill="none">
+                      <path d="M0 35 Q 60 10, 120 25 T 200 15" stroke="currentColor" strokeWidth="1" opacity="0.6" strokeLinecap="round" />
+                      <path d="M20 45 Q 80 0, 140 20 T 200 5" stroke="currentColor" strokeWidth="0.5" opacity="0.3" strokeLinecap="round" />
+                    </svg>
                   </div>
-                  <div className="w-2 h-2 rounded-full bg-[#00e676] shadow-[0_0_10px_rgba(0,230,118,0.8)]" />
+
+                  <div className="flex items-center gap-4 relative z-10">
+                    <div className="relative w-12 h-12 flex items-center justify-center shrink-0">
+                      {/* Закругленный светящийся шестиугольник */}
+                      <svg className="absolute inset-0 w-full h-full text-[#00e676]/40 drop-shadow-[0_0_6px_rgba(0,230,118,0.5)]" viewBox="0 0 24 24" fill="rgba(0,230,118,0.05)" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
+                        <polygon points="12 2.5 21 8 21 16 12 21.5 3 16 3 8" />
+                      </svg>
+                      {/* Кубок со звездой */}
+                      <svg className="w-5 h-5 text-[#00e676] drop-shadow-[0_0_8px_rgba(0,230,118,1)] relative z-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 7H4a2 2 0 000 4h3m10-4h3a2 2 0 010 4h-3M7 4h10a2 2 0 012 2v3a6 6 0 01-12 0V6a2 2 0 012-2zm5 11v5m-4 0h8" />
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 7l.9 1.5h1.6l-1.2 1.1.4 1.6-1.7-1-1.7 1 .4-1.6-1.2-1.1h1.6L12 7z" fill="currentColor" />
+                      </svg>
+                    </div>
+                    <div>
+                      <h3 className="text-xl font-black uppercase tracking-wide text-white drop-shadow-md">Топ игроков лиги</h3>
+                      <p className="text-[11px] text-zinc-500 font-medium mt-0.5">Лидеры по очкам за все туры</p>
+                    </div>
+                  </div>
                 </div>
 
-                <div className="relative z-10 flex flex-col gap-2.5">
-                  {topPerformers.map((player, idx) => (
-                    <div 
-                      key={player.id} 
-                      onClick={() => setInfoPlayer(player)}
-                      className="group flex items-center justify-between bg-[#060709]/85 backdrop-blur-md p-3 rounded-xl border border-white/[0.04] hover:border-[#00e676]/40 hover:bg-[#00e676]/5 transition cursor-pointer"
-                    >
-                      <div className="flex items-center gap-3">
-                        <span className={`font-black text-xs w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-                          idx === 0 ? 'bg-gradient-to-tr from-yellow-500 to-amber-300 text-black shadow-[0_0_12px_rgba(234,179,8,0.5)]' : // Золото
-                          idx === 1 ? 'bg-gradient-to-tr from-zinc-300 to-slate-100 text-black shadow-[0_0_12px_rgba(226,232,240,0.4)]' : // Серебро
-                          idx === 2 ? 'bg-gradient-to-tr from-amber-700 to-amber-500 text-white shadow-[0_0_12px_rgba(180,83,9,0.4)]' : 'bg-white/[0.05] text-zinc-400' // Бронза
-                        }`}>
-                          {idx + 1}
-                        </span>
+                <div className="relative z-10 flex flex-col gap-3">
+                  {topPerformers.map((player, idx) => {
+                    const rank = idx + 1;
+                    let fillUrl = "";
+                    let stroke = "";
+                    let textColor = "";
+                    let hasCrown = false;
+
+                    if (rank === 1) { fillUrl = "url(#gold)"; stroke = "#ca8a04"; textColor = "#422006"; hasCrown = true; }
+                    else if (rank === 2) { fillUrl = "url(#silver)"; stroke = "#94a3b8"; textColor = "#1e293b"; }
+                    else if (rank === 3) { fillUrl = "url(#bronze)"; stroke = "#b45309"; textColor = "#451a03"; }
+                    else { fillUrl = "#27272a"; stroke = "#3f3f46"; textColor = "#a1a1aa"; }
+
+                    return (
+                      <div 
+                        key={player.id} 
+                        onClick={() => setInfoPlayer(player)}
+                        className={`group flex items-center justify-between p-3 rounded-2xl border transition cursor-pointer ${
+                          rank === 1 
+                            ? 'bg-gradient-to-r from-yellow-500/10 to-transparent border-yellow-500/30 shadow-[inset_0_0_20px_rgba(234,179,8,0.05)]' 
+                            : 'bg-transparent border-transparent hover:bg-white/[0.03] hover:border-white/[0.05]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-4">
+                          
+                          {/* Shield Badge */}
+                          <div className="relative flex flex-col items-center justify-center w-8 h-10 shrink-0">
+                            {hasCrown && (
+                              <svg className="absolute -top-3 w-5 h-5 text-yellow-500 drop-shadow-md z-10" fill="currentColor" viewBox="0 0 24 24">
+                                  <path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z"/>
+                              </svg>
+                            )}
+                            <svg className="absolute inset-0 w-full h-full drop-shadow-lg" viewBox="0 0 32 40" fill="none">
+                              {rank <= 3 && (
+                                <defs>
+                                  {rank === 1 && (
+                                    <linearGradient id="gold" x1="0" y1="0" x2="32" y2="40" gradientUnits="userSpaceOnUse">
+                                      <stop stopColor="#fde047" />
+                                      <stop offset="1" stopColor="#d97706" />
+                                    </linearGradient>
+                                  )}
+                                  {rank === 2 && (
+                                    <linearGradient id="silver" x1="0" y1="0" x2="32" y2="40" gradientUnits="userSpaceOnUse">
+                                      <stop stopColor="#f8fafc" />
+                                      <stop offset="1" stopColor="#94a3b8" />
+                                    </linearGradient>
+                                  )}
+                                  {rank === 3 && (
+                                    <linearGradient id="bronze" x1="0" y1="0" x2="32" y2="40" gradientUnits="userSpaceOnUse">
+                                      <stop stopColor="#fbbf24" />
+                                      <stop offset="1" stopColor="#b45309" />
+                                    </linearGradient>
+                                  )}
+                                </defs>
+                              )}
+                              <path d="M4 2 h24 v22 l-12 12 l-12 -12 z" fill={fillUrl} stroke={stroke} strokeWidth="1.5" strokeLinejoin="round" />
+                            </svg>
+                            <span className="relative z-10 font-black text-sm" style={{ color: textColor }}>{rank}</span>
+                          </div>
+                          
+                          <PlayerAvatar 
+                            id={player.id} 
+                            name={player.name} 
+                            className={`w-11 h-11 rounded-full shrink-0 object-cover bg-[#060709] transition-transform ${
+                              rank === 1 ? 'border-2 border-yellow-500/50 shadow-[0_0_10px_rgba(234,179,8,0.3)]' : 'border border-white/10'
+                            }`} 
+                          />
+                          
+                          <div className="flex flex-col justify-center">
+                            <div className="font-extrabold text-white text-[13px] tracking-wide">{player.name}</div>
+                            <div className="flex items-center gap-2 mt-1">
+                              <span className="font-black text-zinc-400 bg-white/[0.05] px-1.5 py-0.5 rounded text-[9px] uppercase leading-none">{getRuPosition(player.position)}</span>
+                              <div className="flex items-center gap-1.5">
+                                {player.teams?.logo_url && <img src={player.teams.logo_url} alt={player.teams?.name} className="w-3.5 h-3.5 object-contain" />}
+                                <span className="text-[10px] text-zinc-500 font-medium">{player.teams?.name}</span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
                         
-                        <PlayerAvatar id={player.id} name={player.name} className="w-9 h-9 rounded-lg shrink-0 group-hover:scale-105 transition-transform" />
-                        
-                        <div>
-                          <div className="font-extrabold text-white text-xs group-hover:text-[#00e676] transition-colors">{player.name}</div>
-                          <div className="text-[10px] text-zinc-400 flex items-center gap-1.5 mt-1">
-                            <span className="font-bold text-zinc-300 bg-white/[0.05] px-1.5 py-0.5 rounded leading-none">{getRuPosition(player.position)}</span>
-                            {player.teams?.logo_url && <img src={player.teams.logo_url} alt={player.teams?.name} className="w-3.5 h-3.5 object-contain shrink-0" />}
-                            <span>{player.teams?.name}</span>
+                        <div className="text-right flex flex-col items-end gap-1">
+                          <div className="text-[#00e676] font-black text-sm">{player.total_points || 0} <span className="text-[11px] font-bold text-[#00e676]">очков</span></div>
+                          <div className="text-xs text-zinc-400 font-medium">
+                            {calculateAutomaticPrice(player).toFixed(1)}
                           </div>
                         </div>
                       </div>
-                      
-                      <div className="text-right flex flex-col items-end">
-                        <div className="text-[#00e676] font-black text-sm">{player.total_points || 0} <span className="text-[10px] text-[#00e676]/70 uppercase tracking-widest font-bold">очк</span></div>
-                        <div className="text-[10px] text-zinc-400 mt-0.5 font-bold bg-white/[0.03] px-2 py-0.5 rounded-full">
-                          £{calculateAutomaticPrice(player).toFixed(1)}m
-                        </div>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
+
+                <button onClick={() => setShowFullRanking(true)} className="relative z-10 w-full mt-2 py-3.5 flex items-center justify-center gap-2 rounded-2xl hover:bg-white/[0.03] border border-white/[0.05] text-[#00e676] hover:text-[#00c853] text-[11px] font-black uppercase tracking-widest transition">
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                  </svg>
+                  Смотреть полный рейтинг <span className="text-lg leading-none">&rsaquo;</span>
+                </button>
               </div>
             )}
           </div>
@@ -923,11 +1048,141 @@ export default function SquadPage() {
         </div>
       </div>
 
+      {/* --- МОДАЛКА ПОЛНОГО РЕЙТИНГА --- */}
+      {showFullRanking && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md px-4 animate-fade-in py-10">
+          <div className="bg-[#12141a] w-full max-w-2xl h-[90vh] flex flex-col rounded-3xl border border-white/[0.08] shadow-2xl relative overflow-hidden">
+            
+            {/* Шапка модалки */}
+            <div className="p-5 border-b border-white/[0.06] flex justify-between items-center bg-[#0c1015] shrink-0 relative overflow-hidden">
+              {/* Фон шапки с волнами */}
+              <div className="absolute top-0 right-0 bottom-0 w-[60%] pointer-events-none flex items-center justify-end z-0 overflow-hidden">
+                <svg className="absolute inset-0 w-full h-full text-[#00e676]/40" preserveAspectRatio="none" viewBox="0 0 200 40" fill="none">
+                  <path d="M0 35 Q 60 10, 120 25 T 200 15" stroke="currentColor" strokeWidth="1" opacity="0.6" strokeLinecap="round" />
+                  <path d="M20 45 Q 80 0, 140 20 T 200 5" stroke="currentColor" strokeWidth="0.5" opacity="0.3" strokeLinecap="round" />
+                </svg>
+              </div>
+
+              <div className="flex items-center gap-4 relative z-10">
+                <div className="relative w-12 h-12 flex items-center justify-center shrink-0">
+                  {/* Закругленный светящийся шестиугольник */}
+                  <svg className="absolute inset-0 w-full h-full text-[#00e676]/40 drop-shadow-[0_0_6px_rgba(0,230,118,0.5)]" viewBox="0 0 24 24" fill="rgba(0,230,118,0.05)" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
+                    <polygon points="12 2.5 21 8 21 16 12 21.5 3 16 3 8" />
+                  </svg>
+                  {/* Кубок со звездой */}
+                  <svg className="w-5 h-5 text-[#00e676] drop-shadow-[0_0_8px_rgba(0,230,118,1)] relative z-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 7H4a2 2 0 000 4h3m10-4h3a2 2 0 010 4h-3M7 4h10a2 2 0 012 2v3a6 6 0 01-12 0V6a2 2 0 012-2zm5 11v5m-4 0h8" />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 7l.9 1.5h1.6l-1.2 1.1.4 1.6-1.7-1-1.7 1 .4-1.6-1.2-1.1h1.6L12 7z" fill="currentColor" />
+                  </svg>
+                </div>
+                <div>
+                  <h2 className="text-xl font-black uppercase tracking-wide text-white drop-shadow-md">Топ-100 лиги</h2>
+                  <p className="text-[11px] text-zinc-500 font-medium mt-0.5">Лучшие игроки по набранным очкам</p>
+                </div>
+              </div>
+              <button onClick={() => setShowFullRanking(false)} className="relative z-10 text-zinc-500 hover:text-white transition p-2 bg-white/[0.03] rounded-xl hover:bg-white/[0.1]">
+                <CloseIcon />
+              </button>
+            </div>
+
+            {/* Список игроков */}
+            <div className="flex-1 overflow-y-auto p-4 space-y-2">
+              {fullRankedPlayers.slice(0, 100).map((player, idx) => {
+                const rank = idx + 1;
+                let fillUrl = "";
+                let stroke = "";
+                let textColor = "";
+                let hasCrown = false;
+
+                if (rank === 1) { fillUrl = "url(#gold-modal)"; stroke = "#ca8a04"; textColor = "#422006"; hasCrown = true; }
+                else if (rank === 2) { fillUrl = "url(#silver-modal)"; stroke = "#94a3b8"; textColor = "#1e293b"; }
+                else if (rank === 3) { fillUrl = "url(#bronze-modal)"; stroke = "#b45309"; textColor = "#451a03"; }
+                else { fillUrl = "#27272a"; stroke = "#3f3f46"; textColor = "#a1a1aa"; }
+
+                return (
+                  <div 
+                    key={player.id} 
+                    onClick={() => setInfoPlayer(player)}
+                    className={`group flex items-center justify-between p-3 rounded-2xl border transition cursor-pointer ${
+                      rank === 1 
+                        ? 'bg-gradient-to-r from-yellow-500/10 to-transparent border-yellow-500/30 shadow-[inset_0_0_20px_rgba(234,179,8,0.05)]' 
+                        : 'bg-[#060709]/80 border-white/[0.04] hover:bg-white/[0.03] hover:border-white/[0.08]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-4">
+                      <div className="relative flex flex-col items-center justify-center w-8 h-10 shrink-0">
+                        {hasCrown && (
+                          <svg className="absolute -top-3 w-5 h-5 text-yellow-500 drop-shadow-md z-10" fill="currentColor" viewBox="0 0 24 24">
+                              <path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z"/>
+                          </svg>
+                        )}
+                        <svg className="absolute inset-0 w-full h-full drop-shadow-lg" viewBox="0 0 32 40" fill="none">
+                          {rank <= 3 && (
+                            <defs>
+                              {rank === 1 && (
+                                <linearGradient id="gold-modal" x1="0" y1="0" x2="32" y2="40" gradientUnits="userSpaceOnUse">
+                                  <stop stopColor="#fde047" />
+                                  <stop offset="1" stopColor="#d97706" />
+                                </linearGradient>
+                              )}
+                              {rank === 2 && (
+                                <linearGradient id="silver-modal" x1="0" y1="0" x2="32" y2="40" gradientUnits="userSpaceOnUse">
+                                  <stop stopColor="#f8fafc" />
+                                  <stop offset="1" stopColor="#94a3b8" />
+                                </linearGradient>
+                              )}
+                              {rank === 3 && (
+                                <linearGradient id="bronze-modal" x1="0" y1="0" x2="32" y2="40" gradientUnits="userSpaceOnUse">
+                                  <stop stopColor="#fbbf24" />
+                                  <stop offset="1" stopColor="#b45309" />
+                                </linearGradient>
+                              )}
+                            </defs>
+                          )}
+                          <path d="M4 2 h24 v22 l-12 12 l-12 -12 z" fill={fillUrl} stroke={stroke} strokeWidth="1.5" strokeLinejoin="round" />
+                        </svg>
+                        <span className="relative z-10 font-black text-sm" style={{ color: textColor }}>{rank}</span>
+                      </div>
+                      
+                      <PlayerAvatar 
+                        id={player.id} 
+                        name={player.name} 
+                        className={`w-11 h-11 rounded-full shrink-0 object-cover bg-[#12141a] transition-transform ${
+                          rank === 1 ? 'border-2 border-yellow-500/50 shadow-[0_0_10px_rgba(234,179,8,0.3)]' : 'border border-white/10'
+                        }`} 
+                      />
+                      
+                      <div className="flex flex-col justify-center">
+                        <div className="font-extrabold text-white text-[13px] tracking-wide">{player.name}</div>
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className="font-black text-zinc-400 bg-white/[0.05] px-1.5 py-0.5 rounded text-[9px] uppercase leading-none">{getRuPosition(player.position)}</span>
+                          <div className="flex items-center gap-1.5">
+                            {player.teams?.logo_url && <img src={player.teams.logo_url} alt={player.teams?.name} className="w-3.5 h-3.5 object-contain" />}
+                            <span className="text-[10px] text-zinc-500 font-medium">{player.teams?.name}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    
+                    <div className="text-right flex flex-col items-end gap-1 pr-2">
+                      <div className="text-[#00e676] font-black text-sm">{player.total_points || 0} <span className="text-[11px] font-bold text-[#00e676]">очков</span></div>
+                      <div className="text-xs text-zinc-400 font-medium">
+                        {calculateAutomaticPrice(player).toFixed(1)}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* --- КАРТОЧКА ИГРОКА ПО ЦЕНТРУ --- */}
       {infoPlayer && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in overflow-y-auto">
+        <div className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in overflow-y-auto">
           <div className="relative w-full max-w-md flex flex-col gap-4 my-auto">
-            
+
             <PlayerCard 
               player={{
                 firstName: infoPlayer.name.split(' ')[0] || '',
@@ -995,12 +1250,27 @@ export default function SquadPage() {
           </div>
         </div>
       )}
-      
+
       <style dangerouslySetInnerHTML={{__html: `
         @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
         @keyframes slideLeft { from { transform: translateX(100%); } to { transform: translateX(0); } }
         .animate-fade-in { animation: fadeIn 0.2s ease-out forwards; }
         .animate-slide-left { animation: slideLeft 0.3s ease-out forwards; }
+        
+        /* Скрытие стандартного скроллбара для красивого бесконечного скролла */
+        .overflow-y-auto::-webkit-scrollbar {
+          width: 4px;
+        }
+        .overflow-y-auto::-webkit-scrollbar-track {
+          background: transparent;
+        }
+        .overflow-y-auto::-webkit-scrollbar-thumb {
+          background: rgba(255, 255, 255, 0.1);
+          border-radius: 4px;
+        }
+        .overflow-y-auto::-webkit-scrollbar-thumb:hover {
+          background: rgba(255, 255, 255, 0.2);
+        }
       `}} />
     </div>
   );

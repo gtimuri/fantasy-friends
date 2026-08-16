@@ -18,6 +18,24 @@ const UserIcon = () => (
   </svg>
 );
 
+const CloseIcon = () => (
+  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
+  </svg>
+);
+
+const CheckIcon = () => (
+  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+  </svg>
+);
+
+const UserAvatarEditIcon = () => (
+  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+  </svg>
+);
+
 const AVAILABLE_AVATARS = [
   '/avatars/mour.png',
   '/avatars/clown.png',
@@ -33,9 +51,8 @@ export default function ProfilePage() {
   const [team, setTeam] = useState<any>(null);
   const [allTeams, setAllTeams] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  
+
   const [showSplash, setShowSplash] = useState(false);
-  // Используем useRef, чтобы флаг пережил двойной рендер React Strict Mode
   const isFreshLoginRef = useRef(false);
 
   const [isEditing, setIsEditing] = useState(false);
@@ -47,8 +64,11 @@ export default function ProfilePage() {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
+  // Состояния для модального окна выбора аватара
+  const [showAvatarModal, setShowAvatarModal] = useState(false);
+  const [tempAvatarUrl, setTempAvatarUrl] = useState('');
+
   useEffect(() => {
-    // Безопасно проверяем флаг. Если он есть — сохраняем в useRef и state, затем удаляем.
     if (sessionStorage.getItem('showSplash') === 'true') {
       isFreshLoginRef.current = true;
       setShowSplash(true);
@@ -57,9 +77,8 @@ export default function ProfilePage() {
 
     async function loadData() {
       const startTime = Date.now();
-
       const { data: { session } } = await supabase.auth.getSession();
-      
+
       if (!session) {
         router.push('/auth');
         return;
@@ -88,11 +107,10 @@ export default function ProfilePage() {
       setNewAge(profileData?.age ? profileData.age.toString() : '');
       setNewFavoriteTeamId(profileData?.favorite_team_id || '');
       setNewAvatarUrl(profileData?.avatar_url || '');
-      
+
       setTeam(teamData);
       if (teamsData) setAllTeams(teamsData);
 
-      // Проверяем через useRef, был ли это свежий логин
       if (isFreshLoginRef.current) {
         const elapsedTime = Date.now() - startTime;
         const minLoadingTime = 1800; 
@@ -168,7 +186,16 @@ export default function ProfilePage() {
     router.push('/auth');
   };
 
-  // Если грузимся — решаем, что показать
+  const openAvatarModal = () => {
+    setTempAvatarUrl(newAvatarUrl || AVAILABLE_AVATARS[0]);
+    setShowAvatarModal(true);
+  };
+
+  const confirmAvatarSelection = () => {
+    setNewAvatarUrl(tempAvatarUrl);
+    setShowAvatarModal(false);
+  };
+
   if (loading) {
     return showSplash ? (
       <WelcomeScreen />
@@ -182,7 +209,7 @@ export default function ProfilePage() {
   return (
     <div className="min-h-screen bg-transparent font-sans text-gray-200 flex flex-col items-center pt-6 pb-20 px-4">
       <div className="w-full max-w-4xl space-y-6 animate-fade-in">
-        
+
         {/* Шапка */}
         <div className="bg-[#12141a]/85 backdrop-blur-2xl p-5 rounded-2xl border border-white/[0.06] shadow-2xl flex justify-between items-center">
           <h1 className="text-xl font-black text-white uppercase tracking-wide">Личный кабинет</h1>
@@ -192,26 +219,25 @@ export default function ProfilePage() {
         </div>
 
         {/* Основной блок профиля */}
-        <div className="bg-[#12141a]/85 backdrop-blur-2xl border border-white/[0.06] rounded-2xl p-6 flex flex-col sm:flex-row items-center sm:items-start gap-6 shadow-2xl">
-          
-          {/* Аватарка (Отображение) */}
-          {!isEditing && (
-             <div className="w-24 h-24 sm:w-28 sm:h-28 flex items-center justify-center shrink-0">
-              {profile?.avatar_url ? (
-                <img 
-                  src={profile.avatar_url} 
-                  alt="Avatar" 
-                  className="w-full h-full object-contain drop-shadow-2xl hover:scale-105 transition-transform"
-                />
-              ) : (
-                <UserIcon />
-              )}
-            </div>
-          )}
+        <div className="bg-[#12141a]/85 backdrop-blur-2xl border border-white/[0.06] rounded-2xl p-6 shadow-2xl">
 
-          <div className="flex-1 text-center sm:text-left w-full">
-            {!isEditing ? (
-              <div>
+          {!isEditing ? (
+            // РЕЖИМ ПРОСМОТРА
+            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
+              <div className="w-24 h-24 sm:w-28 sm:h-28 flex items-center justify-center shrink-0">
+                {profile?.avatar_url ? (
+                  <div className="w-full h-full rounded-full border border-white/10 overflow-hidden shadow-xl hover:scale-105 transition-transform">
+                    <img 
+                      src={profile.avatar_url} 
+                      alt="Avatar" 
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                ) : (
+                  <UserIcon />
+                )}
+              </div>
+              <div className="flex-1 text-center sm:text-left w-full">
                 <div className="flex flex-col sm:flex-row items-center sm:items-center justify-between gap-3 mb-2">
                   <h2 className="text-2xl font-black text-white tracking-wide">{profile?.nickname || 'Менеджер'}</h2>
                   <button onClick={() => setIsEditing(true)} className="text-xs font-black uppercase tracking-wider text-[#00e676] bg-[#00e676]/10 border border-[#00e676]/30 px-3 py-1.5 rounded-xl hover:bg-[#00e676]/20 transition shadow-sm">
@@ -219,7 +245,7 @@ export default function ProfilePage() {
                   </button>
                 </div>
                 <p className="text-zinc-400 text-sm font-medium mb-5">{profile?.email}</p>
-                
+
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="bg-[#060709] px-4 py-3 rounded-xl border border-white/[0.06] shadow-inner">
                     <div className="text-[10px] text-zinc-500 uppercase font-black tracking-wider">Имя и Фамилия</div>
@@ -235,84 +261,77 @@ export default function ProfilePage() {
                   </div>
                 </div>
               </div>
-            ) : (
-              <div className="space-y-6 w-full">
-                
-                {/* Выбор аватара */}
-                <div className="space-y-2">
-                    <label className="block text-[10px] font-black uppercase text-zinc-500 tracking-wider">Выберите аватар</label>
-                    <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
-                    {AVAILABLE_AVATARS.map((avatar) => (
-                        <button
-                          key={avatar}
-                          onClick={() => setNewAvatarUrl(avatar)}
-                          className={`relative w-16 h-16 shrink-0 flex items-center justify-center transition-all ${
-                              newAvatarUrl === avatar 
-                              ? 'drop-shadow-[0_0_15px_rgba(0,230,118,0.6)] scale-110' 
-                              : 'opacity-75 hover:opacity-100 hover:scale-105'
-                          }`}
-                      >
-                          <img 
-                            src={avatar} 
-                            alt="Avatar option" 
-                            className="w-full h-full object-contain"
-                          />
-                      </button>
-                    ))}
-                    </div>
+            </div>
+          ) : (
+            // РЕЖИМ РЕДАКТИРОВАНИЯ
+            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-8 w-full">
+              
+              {/* Левая колонка - Аватар */}
+              <div className="flex flex-col items-center shrink-0 w-full sm:w-auto">
+                <div className="relative w-32 h-32 rounded-full border border-[#00e676]/30 shadow-[0_0_20px_rgba(0,230,118,0.15)] overflow-hidden bg-[#060709] flex items-center justify-center">
+                  {newAvatarUrl ? (
+                    <img src={newAvatarUrl} alt="Selected Avatar" className="w-full h-full object-cover" />
+                  ) : (
+                    <UserIcon />
+                  )}
                 </div>
+                <button 
+                  onClick={openAvatarModal} 
+                  className="mt-4 flex items-center gap-2 text-xs font-bold text-white bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] px-4 py-2.5 rounded-xl transition w-full justify-center"
+                >
+                  <UserAvatarEditIcon /> Сменить аватар
+                </button>
+              </div>
 
-                <div className="space-y-4 max-w-md">
-                  <div>
-                    <label className="block text-[10px] font-black uppercase text-zinc-500 tracking-wider mb-1.5">Никнейм</label>
-                    <input 
-                      type="text"
-                      value={newNickname}
-                      onChange={(e) => setNewNickname(e.target.value)}
-                      className="bg-[#060709] border border-white/[0.06] text-white px-3.5 py-2.5 rounded-xl text-xs font-bold w-full focus:outline-none focus:border-[#00e676] transition shadow-inner"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-black uppercase text-zinc-500 tracking-wider mb-1.5">Имя и Фамилия</label>
-                    <input 
-                      type="text"
-                      value={newFullName}
-                      onChange={(e) => setNewFullName(e.target.value)}
-                      className="bg-[#060709] border border-white/[0.06] text-white px-3.5 py-2.5 rounded-xl text-xs font-bold w-full focus:outline-none focus:border-[#00e676] transition shadow-inner"
-                      placeholder="Иван Иванов"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-black uppercase text-zinc-500 tracking-wider mb-1.5">Возраст</label>
-                    <input 
-                      type="number"
-                      value={newAge}
-                      onChange={(e) => setNewAge(e.target.value)}
-                      className="bg-[#060709] border border-white/[0.06] text-white px-3.5 py-2.5 rounded-xl text-xs font-bold w-full focus:outline-none focus:border-[#00e676] transition shadow-inner"
-                      placeholder="25"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-black uppercase text-zinc-500 tracking-wider mb-1.5">Любимая команда</label>
-                    <select
-                      value={newFavoriteTeamId}
-                      onChange={(e) => setNewFavoriteTeamId(e.target.value)}
-                      className="bg-[#060709] border border-white/[0.06] text-white px-3.5 py-2.5 rounded-xl text-xs font-bold w-full focus:outline-none focus:border-[#00e676] transition shadow-inner"
-                    >
-                      <option value="">Не выбрана</option>
-                      {allTeams.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+              {/* Правая колонка - Инпуты */}
+              <div className="flex-1 space-y-4 w-full">
+                <div>
+                  <label className="block text-[10px] font-black uppercase text-zinc-500 tracking-wider mb-1.5">Никнейм</label>
+                  <input 
+                    type="text"
+                    value={newNickname}
+                    onChange={(e) => setNewNickname(e.target.value)}
+                    className="bg-[#060709] border border-white/[0.06] text-white px-3.5 py-2.5 rounded-xl text-xs font-bold w-full focus:outline-none focus:border-[#00e676] transition shadow-inner"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-black uppercase text-zinc-500 tracking-wider mb-1.5">Имя и Фамилия</label>
+                  <input 
+                    type="text"
+                    value={newFullName}
+                    onChange={(e) => setNewFullName(e.target.value)}
+                    className="bg-[#060709] border border-white/[0.06] text-white px-3.5 py-2.5 rounded-xl text-xs font-bold w-full focus:outline-none focus:border-[#00e676] transition shadow-inner"
+                    placeholder="Иван Иванов"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-black uppercase text-zinc-500 tracking-wider mb-1.5">Возраст</label>
+                  <input 
+                    type="number"
+                    value={newAge}
+                    onChange={(e) => setNewAge(e.target.value)}
+                    className="bg-[#060709] border border-white/[0.06] text-white px-3.5 py-2.5 rounded-xl text-xs font-bold w-full focus:outline-none focus:border-[#00e676] transition shadow-inner"
+                    placeholder="25"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-black uppercase text-zinc-500 tracking-wider mb-1.5">Любимая команда</label>
+                  <select
+                    value={newFavoriteTeamId}
+                    onChange={(e) => setNewFavoriteTeamId(e.target.value)}
+                    className="bg-[#060709] border border-white/[0.06] text-white px-3.5 py-2.5 rounded-xl text-xs font-bold w-full focus:outline-none focus:border-[#00e676] transition shadow-inner"
+                  >
+                    <option value="">Не выбрана</option>
+                    {allTeams.map((t) => (
+                      <option key={t.id} value={t.id}>{t.name}</option>
+                    ))}
+                  </select>
                 </div>
 
                 {error && <p className="text-red-400 text-xs font-bold">{error}</p>}
 
-                <div className="flex gap-3 pt-2 max-w-md">
-                  <button onClick={handleSave} disabled={saving} className="flex-1 bg-[#00e676] text-black text-xs font-black uppercase tracking-wider px-5 py-3 rounded-xl hover:bg-[#00c853] transition shadow-[0_0_20px_rgba(0,230,118,0.25)]">
+                <div className="flex gap-3 pt-3">
+                  <button onClick={handleSave} disabled={saving} className="bg-[#00e676] text-black text-xs font-black uppercase tracking-wider px-6 py-3.5 rounded-xl hover:bg-[#00c853] transition shadow-[0_0_20px_rgba(0,230,118,0.25)] flex-1 sm:flex-none text-center">
                     {saving ? 'Сохранение...' : 'Сохранить'}
                   </button>
                   <button onClick={() => { 
@@ -323,54 +342,110 @@ export default function ProfilePage() {
                     setNewFavoriteTeamId(profile?.favorite_team_id || '');
                     setNewAvatarUrl(profile?.avatar_url || '');
                     setError(''); 
-                  }} className="flex-1 bg-white/[0.05] border border-white/[0.08] text-zinc-300 text-xs font-black uppercase tracking-wider px-5 py-3 rounded-xl hover:bg-white/[0.1] transition">
+                  }} className="bg-white/[0.05] border border-white/[0.08] text-zinc-300 text-xs font-black uppercase tracking-wider px-6 py-3.5 rounded-xl hover:bg-white/[0.1] transition flex-1 sm:flex-none text-center">
                     Отмена
                   </button>
                 </div>
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </div>
 
         {/* Турниры / Команда и Обновления */}
         <div className="space-y-4">
-          <h2 className="text-xs font-black text-zinc-500 uppercase tracking-widest">Разделы и турниры</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            
-            {/* Карточка команды */}
-            <div className="bg-[#12141a]/85 backdrop-blur-2xl border border-white/[0.06] rounded-2xl p-6 shadow-2xl flex flex-col justify-between gap-6 hover:border-white/15 transition-all">
+          <h2 className="text-xs font-black text-zinc-500 uppercase tracking-widest">Мои турниры</h2>
+          <div className="grid grid-cols-1 gap-4">
+
+            {/* Карточка команды (Широкая) */}
+            <div className="bg-[#12141a]/85 backdrop-blur-2xl border border-white/[0.06] rounded-2xl p-6 shadow-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 hover:border-white/15 transition-all">
               <div>
                 <span className="text-[10px] font-black text-[#00e676] uppercase tracking-wider bg-[#00e676]/10 px-2.5 py-1 rounded-md border border-[#00e676]/20">Английская Премьер-Лига</span>
                 <h3 className="text-xl font-black text-white mt-3 mb-1">{team ? team.team_name : 'Состав не собран'}</h3>
                 <p className="text-xs text-zinc-400 font-medium leading-relaxed">Управляйте своим составом, трансферами и бюджетом.</p>
               </div>
-              <Link href="/squad" className="w-full block text-center bg-[#00e676] text-black font-black text-xs uppercase tracking-wider py-3.5 rounded-xl hover:bg-[#00c853] transition shadow-[0_0_20px_rgba(0,230,118,0.25)]">
+              <Link href="/epl/squad" className="w-full sm:w-auto text-center px-8 bg-[#00e676] text-black font-black text-xs uppercase tracking-wider py-3.5 rounded-xl hover:bg-[#00c853] transition shadow-[0_0_20px_rgba(0,230,118,0.25)] shrink-0">
                 {team ? 'Управлять составом' : 'Создать команду'}
               </Link>
             </div>
-
-            {/* Карточка патч-ноутов */}
-            <div className="bg-[#12141a]/85 backdrop-blur-2xl border border-white/[0.06] rounded-2xl p-6 shadow-2xl flex flex-col justify-between gap-6 hover:border-white/15 transition-all">
-              <div>
-                <span className="text-[10px] font-black text-zinc-400 uppercase tracking-wider bg-white/[0.05] px-2.5 py-1 rounded-md border border-white/[0.08]">Версия v1.2.0</span>
-                <h3 className="text-xl font-black text-white mt-3 mb-1">История патчей</h3>
-                <p className="text-xs text-zinc-400 font-medium leading-relaxed">Узнайте, какие изменения и улучшения были добавлены в игру.</p>
-              </div>
-              <Link href="/changelog" className="w-full block text-center bg-white/[0.05] border border-white/[0.1] text-white font-black text-xs uppercase tracking-wider py-3.5 rounded-xl hover:bg-white/[0.1] transition">
-                Смотреть обновления
-              </Link>
-            </div>
-
+          </div>
+          
+          {/* Патчи - аккуратная маленькая кнопка внизу */}
+          <div className="flex justify-center pt-6 pb-2">
+            <Link href="/changelog" className="flex items-center gap-2 text-zinc-500 hover:text-white transition-colors text-[11px] font-bold uppercase tracking-widest bg-white/[0.02] hover:bg-white/[0.05] border border-white/[0.04] px-4 py-2 rounded-xl">
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              Версия v1.5.0 • Что нового?
+            </Link>
           </div>
         </div>
 
       </div>
 
+      {/* МОДАЛЬНОЕ ОКНО ВЫБОРА АВАТАРА */}
+      {showAvatarModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md px-4 animate-fade-in">
+          <div className="bg-[#12141a] w-full max-w-lg p-6 sm:p-8 rounded-3xl border border-white/[0.08] shadow-2xl relative flex flex-col">
+            
+            <button 
+              onClick={() => setShowAvatarModal(false)}
+              className="absolute top-5 right-5 text-zinc-500 hover:text-white transition p-1"
+            >
+              <CloseIcon />
+            </button>
+
+            <h2 className="text-center font-black uppercase text-white mb-8 tracking-wide text-lg sm:text-xl">
+              Выберите аватар
+            </h2>
+
+            <div className="grid grid-cols-3 gap-4 sm:gap-6 place-items-center mb-8">
+              {AVAILABLE_AVATARS.map((avatar) => {
+                const isSelected = tempAvatarUrl === avatar;
+                return (
+                  <div 
+                    key={avatar} 
+                    onClick={() => setTempAvatarUrl(avatar)}
+                    className="relative cursor-pointer group"
+                  >
+                    <div className={`w-20 h-20 sm:w-24 sm:h-24 rounded-full overflow-hidden transition-all duration-300 ${
+                      isSelected 
+                        ? 'border-2 border-[#00e676] shadow-[0_0_30px_rgba(0,230,118,0.6)] scale-105' 
+                        : 'border border-white/10 opacity-60 group-hover:opacity-100 group-hover:scale-105'
+                    }`}>
+                      <img src={avatar} alt="avatar option" className="w-full h-full object-cover" />
+                    </div>
+                    {isSelected && (
+                      <div className="absolute top-0 right-0 bg-[#00e676] text-black w-6 h-6 rounded-full flex items-center justify-center border-2 border-[#12141a] shadow-lg animate-fade-in">
+                        <CheckIcon />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex gap-3 sm:gap-4 mt-auto">
+              <button 
+                onClick={confirmAvatarSelection} 
+                className="flex-1 bg-[#00e676] text-black text-xs font-black uppercase tracking-wider py-4 rounded-xl hover:bg-[#00c853] transition shadow-[0_0_20px_rgba(0,230,118,0.25)]"
+              >
+                Выбрать
+              </button>
+              <button 
+                onClick={() => setShowAvatarModal(false)} 
+                className="flex-1 bg-white/[0.05] border border-white/[0.08] text-zinc-300 text-xs font-black uppercase tracking-wider py-4 rounded-xl hover:bg-white/[0.1] transition"
+              >
+                Отмена
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
+
       <style dangerouslySetInnerHTML={{__html: `
         @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-        .animate-fade-in { animation: fadeIn 0.3s ease-out forwards; }
-        .scrollbar-hide::-webkit-scrollbar { display: none; }
-        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+        .animate-fade-in { animation: fadeIn 0.2s ease-out forwards; }
       `}} />
     </div>
   );
