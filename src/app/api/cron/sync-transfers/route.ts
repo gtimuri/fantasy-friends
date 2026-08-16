@@ -20,9 +20,9 @@ export async function GET() {
 
         let totalUpdated = 0;
         let totalInserted = 0;
+        let totalRemoved = 0; // Счетчик тех, кто покинул клубы
 
         for (const team of teams) {
-            // Запрашиваем данные на русском языке
             const response = await fetch(`https://${RAPIDAPI_HOST}/api/v1/team/${team.id}/players?locale=ru`, {
                 method: 'GET',
                 headers: {
@@ -39,7 +39,32 @@ export async function GET() {
                 const playerIds = playersArray.map((p: any) => p.player?.id).filter(Boolean);
 
                 if (playerIds.length > 0) {
-                    // 1. Узнаем, кто из игроков состава уже есть в базе
+                    // === 1. ОТВЯЗЫВАЕМ УШЕДШИХ ИГРОКОВ (Спенс, Филлипс и т.д.) ===
+                    const { data: currentDbPlayers } = await supabase
+                        .from('players')
+                        .select('id')
+                        .eq('team_id', team.id);
+                        
+                    const currentDbPlayerIds = currentDbPlayers?.map(p => p.id) || [];
+                    
+                    // Игроки, которые есть в нашей БД в этой команде, но их нет в свежем API
+                    const departedPlayerIds = currentDbPlayerIds.filter(id => !playerIds.includes(id));
+                    
+                    if (departedPlayerIds.length > 0) {
+                        const { data: removedData } = await supabase
+                            .from('players')
+                            .update({ 
+                                team_id: null, 
+                                last_synced_at: new Date().toISOString() 
+                            })
+                            .in('id', departedPlayerIds)
+                            .select('id');
+                            
+                        if (removedData) totalRemoved += removedData.length;
+                    }
+                    // ==============================================================
+
+                    // 2. Узнаем, кто из игроков состава уже есть в базе (чтобы обновить)
                     const { data: existingPlayers } = await supabase
                         .from('players')
                         .select('id')
@@ -47,7 +72,7 @@ export async function GET() {
                         
                     const existingIds = existingPlayers?.map(p => p.id) || [];
                     
-                    // 2. Находим новых игроков, которых еще нет в базе
+                    // 3. Находим новых игроков, которых еще нет в базе
                     const newPlayersData = playersArray
                         .filter((p: any) => p.player?.id && !existingIds.includes(p.player.id))
                         .map((p: any) => {
@@ -55,19 +80,17 @@ export async function GET() {
                             return {
                                 id: pl.id,
                                 team_id: team.id,
-                                // Берем русское имя. Если API его не вернул — берем стандартное английское
                                 name: pl.fieldTranslations?.nameTranslation?.ru || pl.name || 'Unknown',
                                 short_name: pl.fieldTranslations?.shortNameTranslation?.ru || pl.shortName || pl.name,
                                 slug: pl.slug || '',
-                                // Берем первую букву позиции (например, G, D, M, F). Если нет — ставим M.
                                 position: pl.position ? pl.position.charAt(0).toUpperCase() : 'M',
                                 jersey_number: pl.jerseyNumber || pl.shirtNumber || null,
-                                price: 5.0, // Дефолтная цена для новых игроков
+                                price: 5.0, 
                                 last_synced_at: new Date().toISOString()
                             };
                         });
 
-                    // 3. Обновляем команду тем, кто уже есть в базе
+                    // 4. Обновляем команду тем, кто уже есть в базе
                     if (existingIds.length > 0) {
                         const { data: updatedData } = await supabase
                             .from('players')
@@ -81,7 +104,7 @@ export async function GET() {
                         if (updatedData) totalUpdated += updatedData.length;
                     }
 
-                    // 4. Добавляем новых игроков в базу
+                    // 5. Добавляем новых игроков в базу
                     if (newPlayersData.length > 0) {
                         const { data: insertedData, error: insertError } = await supabase
                             .from('players')
@@ -106,7 +129,8 @@ export async function GET() {
             message: 'Синхронизация составов успешно завершена',
             teams_checked: teams.length,
             players_updated: totalUpdated,
-            players_inserted: totalInserted
+            players_inserted: totalInserted,
+            players_removed: totalRemoved // Выводим сколько игроков покинули клубы
         });
 
     } catch (error) {
