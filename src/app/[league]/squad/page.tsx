@@ -487,6 +487,10 @@ export default function SquadPage() {
 
   const filteredAndSortedPlayers = useMemo(() => {
     let result = players.map(p => ({ ...p, calculatedPrice: calculateAutomaticPrice(p) }));
+    
+    // === ИСКЛЮЧАЕМ ИГРОКОВ, КОТОРЫЕ ПОКИНУЛИ КЛУБЫ АПЛ ===
+    result = result.filter(p => p.team_id !== null);
+    
     if (searchQuery) result = result.filter(p => p.name.toLowerCase().includes(searchQuery.toLowerCase()));
     if (selectedTeamId !== 'all') result = result.filter(p => p.team_id === Number(selectedTeamId));
     if (activeTab !== 'ALL') result = result.filter(p => p.position === activeTab);
