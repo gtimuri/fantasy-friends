@@ -374,19 +374,19 @@ export default function MatchesPage() {
                   onClick={() => setActiveTab('stats')}
                   className={`flex-1 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition ${activeTab === 'stats' ? 'bg-[#00e676] text-black shadow-md' : 'bg-white/[0.03] text-zinc-400 hover:text-white'}`}
                 >
-                  Stats
+                  Статистика
                 </button>
                 <button 
                   onClick={() => setActiveTab('lineup')}
                   className={`flex-1 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition ${activeTab === 'lineup' ? 'bg-[#00e676] text-black shadow-md' : 'bg-white/[0.03] text-zinc-400 hover:text-white'}`}
                 >
-                  Line-up
+                  Составы
                 </button>
                 <button 
                   onClick={() => setActiveTab('summary')}
                   className={`flex-1 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition ${activeTab === 'summary' ? 'bg-[#00e676] text-black shadow-md' : 'bg-white/[0.03] text-zinc-400 hover:text-white'}`}
                 >
-                  Summary
+                  События
                 </button>
               </div>
 
