@@ -192,7 +192,7 @@ function SquadInfoButton() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: -10 }}
               transition={{ duration: 0.2 }}
-              className="absolute right-0 md:left-full md:ml-4 top-12 md:top-0 w-[280px] md:w-[320px] bg-[#0c1214] border border-zinc-700 rounded-2xl p-5 shadow-2xl backdrop-blur-xl z-50 text-left"
+              className="absolute right-0 md:left-full md:ml-4 top-12 md:top-0 w-[300px] md:w-[340px] bg-[#0c1214] border border-zinc-700 rounded-2xl p-5 shadow-2xl backdrop-blur-xl z-50 text-left"
             >
               <div className="flex justify-between items-center mb-4">
                 <h3 className="text-[#00e676] text-[11px] font-black uppercase tracking-widest">Как собирать состав</h3>
@@ -207,6 +207,20 @@ function SquadInfoButton() {
                 
                 <li className="flex gap-2 items-start bg-yellow-500/10 text-yellow-400 p-2.5 rounded-xl border border-yellow-500/30">
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5"/> 3 бесплатные замены перед новым туром
+                </li>
+
+                {/* НОВЫЙ БЛОК: КАПИТАН И ВИЦЕ-КАПИТАН */}
+                <li className="flex gap-2 items-start bg-white/[0.03] p-2.5 rounded-xl border border-white/10">
+                  <div className="flex flex-col gap-1.5 w-full">
+                    <div className="flex items-center gap-2">
+                      <span className="bg-[#00e676] text-black text-[10px] font-black w-4 h-4 rounded-full flex items-center justify-center shrink-0">C</span>
+                      <span className="text-zinc-200 font-bold text-xs">Капитан получает <span className="text-[#00e676]">x2 очков</span></span>
+                    </div>
+                    <div className="flex items-start gap-2">
+                      <span className="bg-white text-black text-[10px] font-black w-4 h-4 rounded-full flex items-center justify-center shrink-0 mt-0.5">V</span>
+                      <span className="text-zinc-400 text-[11px] leading-tight">Вице-капитан получает x2, если кэп не вышел на поле ни на минуту</span>
+                    </div>
+                  </div>
                 </li>
 
                 <li className="pt-3 border-t border-zinc-700/60 w-full mt-2">
