@@ -15,7 +15,7 @@ const supabase = createClient(
 
 interface TeamRank {
   user_id: string;
-  team_name: string;
+  team_name: string; // Сюда теперь будем писать никнейм
   total_points: number;
   avatar_url?: string | null;
 }
@@ -58,24 +58,31 @@ export default function LeaguesPage() {
       // Загрузка глобального топа (топ 100)
       const { data: globalData } = await supabase
         .from('user_teams')
-        .select('user_id, team_name, total_points')
+        .select('user_id, total_points')
         .order('total_points', { ascending: false })
         .limit(100);
 
-      // Подгружаем аватары из правильной таблицы profiles
-      let avatarMap: Record<string, string> = {};
+      // Подгружаем аватары и НИКНЕЙМЫ из правильной таблицы profiles
+      let profileMap: Record<string, { avatar_url?: string, nickname?: string }> = {};
       if (globalData && globalData.length > 0) {
         const uids = globalData.map((t: any) => t.user_id);
         const { data: profiles } = await supabase
           .from('profiles')
-          .select('id, avatar_url')
+          .select('id, avatar_url, nickname')
           .in('id', uids);
         if (profiles) {
-          profiles.forEach((p: any) => { if (p.avatar_url) avatarMap[p.id] = p.avatar_url; });
+          profiles.forEach((p: any) => { 
+            profileMap[p.id] = { avatar_url: p.avatar_url, nickname: p.nickname }; 
+          });
         }
       }
 
-      setGlobalLeaderboard((globalData || []).map((t: any) => ({ ...t, avatar_url: avatarMap[t.user_id] || null })));
+      setGlobalLeaderboard((globalData || []).map((t: any) => ({ 
+        user_id: t.user_id,
+        team_name: profileMap[t.user_id]?.nickname || 'Менеджер', // Используем никнейм вместо названия команды
+        total_points: t.total_points || 0,
+        avatar_url: profileMap[t.user_id]?.avatar_url || null 
+      })));
 
       // Загрузка приватных лиг пользователя
       await loadMyLeagues(session.user.id);
@@ -110,25 +117,27 @@ export default function LeaguesPage() {
 
     const { data: teamsData } = await supabase
       .from('user_teams')
-      .select('user_id, team_name, total_points')
+      .select('user_id, total_points')
       .in('user_id', userIds);
 
     if (teamsData) {
       const uids = teamsData.map((t: any) => t.user_id);
-      let avatarMap: Record<string, string> = {};
+      let profileMap: Record<string, { avatar_url?: string, nickname?: string }> = {};
       const { data: profiles } = await supabase
         .from('profiles')
-        .select('id, avatar_url')
+        .select('id, avatar_url, nickname')
         .in('id', uids);
       if (profiles) {
-        profiles.forEach((p: any) => { if (p.avatar_url) avatarMap[p.id] = p.avatar_url; });
+        profiles.forEach((p: any) => { 
+          profileMap[p.id] = { avatar_url: p.avatar_url, nickname: p.nickname }; 
+        });
       }
 
       const formatted = teamsData.map((t: any) => ({
         user_id: t.user_id,
-        team_name: t.team_name || 'Без названия',
+        team_name: profileMap[t.user_id]?.nickname || 'Менеджер', // Используем никнейм
         total_points: t.total_points || 0,
-        avatar_url: avatarMap[t.user_id] || null,
+        avatar_url: profileMap[t.user_id]?.avatar_url || null,
       })).sort((a: any, b: any) => b.total_points - a.total_points);
 
       setLeagueLeaderboard(formatted);
@@ -323,56 +332,6 @@ export default function LeaguesPage() {
             </p>
           </div>
         )}
-
-        {/* ЗАКОММЕНТИРОВАННЫЙ КОД ДЛЯ ПРИВАТНЫХ ЛИГ 
-        
-        {activeTab === 'private' && !selectedLeague && (
-          <div className="space-y-6 animate-fade-in">
-            <div className="flex gap-4">
-              <button onClick={() => setShowCreateModal(true)} className="flex-1 bg-[#00e676]/10 text-[#00e676] border border-[#00e676]/30 py-3.5 rounded-xl font-black text-xs uppercase tracking-wider hover:bg-[#00e676] hover:text-black transition shadow-lg">Создать лигу</button>
-              <button onClick={() => setShowJoinModal(true)} className="flex-1 bg-white/[0.05] text-white border border-white/[0.08] py-3.5 rounded-xl font-black text-xs uppercase tracking-wider hover:bg-white/[0.1] transition shadow-lg">Вступить по коду</button>
-            </div>
-
-            <h2 className="text-xs font-black text-zinc-500 uppercase tracking-widest">Мои лиги</h2>
-            {myLeagues.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {myLeagues.map(league => (
-                  <div key={league.id} onClick={() => { setSelectedLeague(league); loadLeagueLeaderboard(league.id); }} className="bg-[#12141a]/85 backdrop-blur-2xl border border-white/[0.06] p-5 rounded-2xl cursor-pointer hover:border-[#00e676]/50 transition group shadow-2xl">
-                    <h3 className="text-base font-black text-white group-hover:text-[#00e676] transition truncate">{league.name}</h3>
-                    <div className="text-xs text-zinc-400 mt-2 font-medium">Код: <span className="font-mono text-white bg-black/60 px-2 py-0.5 rounded-lg border border-white/[0.06] select-all">{league.code}</span></div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="text-center py-12 bg-[#12141a]/85 backdrop-blur-2xl rounded-2xl border border-white/[0.06] text-zinc-500 text-xs font-bold uppercase tracking-wider shadow-2xl">Вы еще не состоите ни в одной приватной лиге.</div>
-            )}
-          </div>
-        )}
-
-        {activeTab === 'private' && selectedLeague && (
-          <div className="animate-fade-in space-y-4">
-            <div className="bg-[#12141a]/85 backdrop-blur-2xl p-5 rounded-2xl border border-white/[0.06] shadow-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-4">
-                <button onClick={() => setSelectedLeague(null)} className="text-zinc-400 hover:text-white bg-white/[0.05] border border-white/[0.08] p-2.5 rounded-xl transition shrink-0">
-                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
-                </button>
-                <div className="min-w-0">
-                  <h2 className="text-lg font-black text-white tracking-wide truncate">{selectedLeague.name}</h2>
-                  <div className="text-xs text-zinc-400 font-medium mt-0.5">Код: <span className="font-mono font-black text-[#00e676] bg-black/60 px-2 py-0.5 rounded-lg border border-white/[0.06] select-all">{selectedLeague.code}</span></div>
-                </div>
-              </div>
-              <button 
-                onClick={handleLeaveOrDeleteLeague} 
-                className="bg-red-500/10 text-red-400 border border-red-500/30 px-4 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-wider hover:bg-red-500 hover:text-white transition shadow-lg shrink-0 w-full sm:w-auto"
-              >
-                {selectedLeague.owner_id === user?.id ? 'Удалить лигу' : 'Выйти'}
-              </button>
-            </div>
-            {renderLeaderboardCard(selectedLeague.name, leagueLeaderboard)}
-          </div>
-        )}
-        
-        */}
 
       </div>
 
