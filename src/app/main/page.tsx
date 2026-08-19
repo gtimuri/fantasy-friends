@@ -156,33 +156,31 @@ export default function MainPage() {
               </div>
             </Link>
 
-            {/* ABOUT (В разработке) */}
-            <div 
-              className="flex items-center justify-between group p-3 bg-white/[0.02] rounded-xl border border-white/[0.04] transition cursor-not-allowed opacity-70"
-              title="Раздел в разработке"
-            >
-              <div className="flex items-center gap-3">
-                <svg className="w-4 h-4 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <span className="text-xs font-black uppercase tracking-wider text-zinc-400">О нас</span>
-              </div>
-              <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">Скоро</span>
-            </div>
+            {/* ABOUT */}
+<Link 
+  href="/about" 
+  className="flex items-center justify-between group p-3 bg-white/[0.02] hover:bg-white/[0.06] rounded-xl border border-white/[0.04] transition"
+>
+  <div className="flex items-center gap-3">
+    <svg className="w-4 h-4 text-zinc-400 group-hover:text-white transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+    </svg>
+    <span className="text-xs font-black uppercase tracking-wider text-zinc-300 group-hover:text-white transition-colors">О нас</span>
+  </div>
+</Link>
 
-            {/* FAQ (В разработке) */}
-            <div 
-              className="flex items-center justify-between group p-3 bg-white/[0.02] rounded-xl border border-white/[0.04] transition cursor-not-allowed opacity-70"
-              title="Раздел в разработке"
-            >
-              <div className="flex items-center gap-3">
-                <svg className="w-4 h-4 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <span className="text-xs font-black uppercase tracking-wider text-zinc-400">FAQ</span>
-              </div>
-              <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">Скоро</span>
-            </div>
+            {/* FAQ */}
+<Link 
+  href="/faq" 
+  className="flex items-center justify-between group p-3 bg-white/[0.02] hover:bg-white/[0.06] rounded-xl border border-white/[0.04] transition"
+>
+  <div className="flex items-center gap-3">
+    <svg className="w-4 h-4 text-zinc-400 group-hover:text-[#00e676] transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+    </svg>
+    <span className="text-xs font-black uppercase tracking-wider text-zinc-300 group-hover:text-white transition-colors">FAQ</span>
+  </div>
+</Link>
 
           </div>
         </div>
