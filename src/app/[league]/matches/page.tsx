@@ -43,39 +43,52 @@ export default function MatchesPage() {
 
   useEffect(() => {
     async function loadFixtures() {
-      const { data: fixData } = await supabase
+      const { data: fixData, error: fixturesError } = await supabase
         .from('fixtures')
-        .select(`
-          id,
-          round,
-          start_time,
-          home_score,
-          away_score,
-          status,
-          is_top_match,
-          stats,
-          home_team:teams!home_team_id(id, name, logo_url),
-          away_team:teams!away_team_id(id, name, logo_url)
-        `)
+        .select('id, round, start_time, home_score, away_score, status, is_top_match, stats, home_team_id, away_team_id, lineup, summary')
         .order('start_time', { ascending: true });
+
+      if (fixturesError) {
+        console.error('Ошибка загрузки матчей:', fixturesError.message);
+        setLoading(false);
+        return;
+      }
+
+      const teamIds = Array.from(new Set((fixData || []).flatMap(fixture => [fixture.home_team_id, fixture.away_team_id])));
+      const { data: teamsData, error: teamsError } = teamIds.length > 0
+        ? await supabase.from('teams').select('id, name, logo_url').in('id', teamIds)
+        : { data: [], error: null };
+
+      if (teamsError) {
+        console.error('Ошибка загрузки команд матчей:', teamsError.message);
+        setLoading(false);
+        return;
+      }
+
+      const teamsMap = new Map((teamsData || []).map(team => [team.id, team]));
 
       if (fixData && fixData.length > 0) {
         const mapped: Fixture[] = fixData.map((f: any) => {
-          const isLiveOrFinished = f.status === 'LIVE' || f.status === 'IN_PLAY' || f.status === 'FT';
+          const status = String(f.status || '').toLowerCase();
+          const isLiveOrFinished = ['live', 'in_play', 'inprogress', 'in progress', 'ft', 'finished', 'ended'].includes(status);
+          const homeTeam = teamsMap.get(f.home_team_id);
+          const awayTeam = teamsMap.get(f.away_team_id);
 
           return {
             id: f.id,
             round: f.round || 1,
-            homeTeam: f.home_team?.name || 'Хозяева',
-            awayTeam: f.away_team?.name || 'Гости',
-            homeTeamLogo: f.home_team?.logo_url,
-            awayTeamLogo: f.away_team?.logo_url,
+            homeTeam: homeTeam?.name || 'Хозяева',
+            awayTeam: awayTeam?.name || 'Гости',
+            homeTeamLogo: homeTeam?.logo_url,
+            awayTeamLogo: awayTeam?.logo_url,
             kickoff: f.start_time,
             homeScore: f.home_score,
             awayScore: f.away_score,
             status: f.status || 'NS',
             isTopMatch: f.is_top_match,
-            stats: (isLiveOrFinished && f.stats) ? f.stats : null
+            stats: (isLiveOrFinished && f.stats) ? f.stats : null,
+            lineup: f.lineup,
+            summary: f.summary,
           };
         });
         
