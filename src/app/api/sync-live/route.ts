@@ -6,98 +6,59 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY! 
 );
 
-// ДОБАВЛЕНО: Та самая функция из sync-fixtures, которая конвертирует 
-// строковый ID от RapidAPI в числовой ID для вашей базы данных.
-const generateNumericId = (str: string) => {
-  let hash = 0;
-  for (let i = 0; i < str.length; i++) {
-    hash = str.charCodeAt(i) + ((hash << 5) - hash);
-    hash |= 0; 
-  }
-  return Math.abs(hash); 
+const apiOptions = {
+  headers: {
+    'x-rapidapi-host': 'sportapi7.p.rapidapi.com',
+    'x-rapidapi-key': process.env.RAPIDAPI_KEY!,
+  },
 };
 
 export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const token = searchParams.get('token');
-
+  const token = new URL(request.url).searchParams.get('token');
   if (token !== process.env.CRON_SECRET) {
     return NextResponse.json({ error: 'Доступ запрещен' }, { status: 401 });
   }
 
   try {
-    const response = await fetch('https://premier-league-api-2026-2027.p.rapidapi.com/getMatches', {
-      method: 'GET',
-      headers: {
-        'x-rapidapi-host': 'premier-league-api-2026-2027.p.rapidapi.com',
-        'x-rapidapi-key': process.env.RAPIDAPI_KEY!,
-      },
-      cache: 'no-store' 
-    });
-    
-    const apiData = await response.json();
-    
-    if (!apiData.success || !apiData.data) {
-      throw new Error('Некорректный ответ от RapidAPI');
-    }
+    const { data: fixtures, error: fixturesError } = await supabase
+      .from('fixtures')
+      .select('id, start_time, status');
+    if (fixturesError) throw fixturesError;
 
-    const today = new Date().toISOString().split('T')[0]; 
-    
-    const activeMatches = apiData.data.filter((match: any) => {
-      const matchStatus = match.statusText?.toLowerCase();
-      return match.kickoff.startsWith(today) || 
-             matchStatus === 'in progress' || 
-             matchStatus === 'finished' || 
-             matchStatus === 'full time';
+    const now = Date.now();
+    const activeFixtures = (fixtures || []).filter((fixture) => {
+      const startTime = new Date(fixture.start_time).getTime();
+      return startTime >= now - 48 * 60 * 60 * 1000 && startTime <= now + 24 * 60 * 60 * 1000;
     });
-
-    if (activeMatches.length === 0) {
-      return NextResponse.json({ 
-        success: true, 
-        message: 'Нет активных матчей для синхронизации в данный момент.' 
-      });
-    }
 
     let updatedCount = 0;
+    for (const fixture of activeFixtures) {
+      const response = await fetch(
+        `https://sportapi7.p.rapidapi.com/api/v1/event/${fixture.id}`,
+        { ...apiOptions, cache: 'no-store' }
+      );
+      if (!response.ok) continue;
 
-    for (const apiMatch of activeMatches) {
-      const statusText = apiMatch.statusText?.toLowerCase();
-      let localStatus = 'NS'; 
-      
-      if (statusText === 'in progress' || apiMatch.status === 2) { 
-        localStatus = 'LIVE';
-      } else if (statusText === 'finished' || statusText === 'full time' || apiMatch.status === 3) {
-        localStatus = 'FT';
-      }
+      const data = await response.json();
+      const event = data.event;
+      if (!event) continue;
 
-      // ДОБАВЛЕНО: Превращаем строковый ID из API в числовой, как при создании
-      const rawApiId = apiMatch.matchId || apiMatch.id;
-      const numericMatchId = generateNumericId(String(rawApiId));
-
-      const { error } = await supabase
+      const status = event.status?.type === 'finished' ? 'FT' : event.status?.type || fixture.status;
+      const { error: updateError } = await supabase
         .from('fixtures')
         .update({
-          home_score: apiMatch.scoreHome ?? null,
-          away_score: apiMatch.scoreAway ?? null,
-          status: localStatus,
+          home_score: event.homeScore?.current ?? null,
+          away_score: event.awayScore?.current ?? null,
+          status,
         })
-        // ИЗМЕНЕНО: Ищем по стандартной колонке 'id', сравнивая с сгенерированным числом
-        .eq('id', numericMatchId);
-
-      if (error) {
-        console.error(`Ошибка при обновлении матча (API ID: ${rawApiId} -> DB ID: ${numericMatchId}):`, error.message);
-      } else {
-        updatedCount++;
-      }
+        .eq('id', fixture.id);
+      if (updateError) throw updateError;
+      updatedCount++;
     }
 
-    return NextResponse.json({ 
-      success: true, 
-      message: `Успешно синхронизировано матчей: ${updatedCount} из ${activeMatches.length}` 
-    });
-
+    return NextResponse.json({ success: true, message: `SportAPI7: обновлено матчей: ${updatedCount}` });
   } catch (error: any) {
-    console.error('Критическая ошибка синхронизации API:', error);
+    console.error('Ошибка live-синхронизации SportAPI7:', error);
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }

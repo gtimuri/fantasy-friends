@@ -8,6 +8,8 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY as string
 );
 
+const SEASON_ID = 96668;
+
 async function createSquadSnapshots(gameweekId: number) {
   console.log(`📸 Создаем снимки составов для тура ${gameweekId}...`);
 
@@ -23,6 +25,7 @@ async function createSquadSnapshots(gameweekId: number) {
   const snapshotsToInsert = userTeams.map(team => ({
     user_id: team.user_id,
     gameweek_id: gameweekId,
+    season_id: SEASON_ID,
     name: team.team_name,
     budget: team.budget_spent, // Или remaining_budget, смотря что ты хранишь
     starters: team.starters || [],

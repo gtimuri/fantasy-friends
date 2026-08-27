@@ -27,12 +27,11 @@ interface Player {
   teams?: Team;
 }
 
-// --- ДЖЕРСИ В СТИЛЕ FLAT DESIGN ---
 const JerseyIcon = ({ 
   primary = "#3b82f6", 
   secondary = "#ffffff", 
   pattern = "plain", 
-  isBench = false,
+  isBench = false, 
   className = "w-14 h-14" 
 }) => {
   const clipId = useId();
@@ -45,23 +44,16 @@ const JerseyIcon = ({
   const rightSleevePath = "M 74,38 L 82,48 C 88,50 92,42 88,28 C 79,24 72,30 74,38 Z";
 
   return (
-    <svg 
-      viewBox="0 0 100 100" 
-      className={`${className} drop-shadow-[0_6px_10px_rgba(0,0,0,0.6)]`}
-    >
+    <svg viewBox="0 0 100 100" className={`${className} drop-shadow-[0_6px_10px_rgba(0,0,0,0.6)]`}>
       <defs>
         <clipPath id={clipId}>
           <path d={jerseyPath} />
         </clipPath>
       </defs>
-
       <rect x="0" y="0" width="100" height="100" fill={fill1} clipPath={`url(#${clipId})`} />
       <rect x="50" y="0" width="50" height="100" fill="rgba(0,0,0,0.1)" clipPath={`url(#${clipId})`} />
-
       <g clipPath={`url(#${clipId})`}>
-        {actualPattern === 'stripes' && (
-          [20, 36, 52, 68].map(x => <rect key={x} x={x} y="0" width="10" height="100" fill={fill2} />)
-        )}
+        {actualPattern === 'stripes' && [20, 36, 52, 68].map(x => <rect key={x} x={x} y="0" width="10" height="100" fill={fill2} />)}
         {actualPattern === 'halves' && <rect x="50" y="0" width="50" height="100" fill={fill2} />}
         {actualPattern === 'sleeves' && (
           <>
@@ -70,7 +62,6 @@ const JerseyIcon = ({
           </>
         )}
       </g>
-
       <path d={jerseyPath} fill="none" stroke="rgba(0,0,0,0.3)" strokeWidth="2" strokeLinejoin="round" />
       <path d="M 36,19 C 43,26 57,26 64,19 C 57,23 43,23 36,19 Z" fill="#1a1a1a" opacity="0.85" />
       <path d="M 36,19 C 43,24 57,24 64,19" fill="none" stroke={fill2} strokeWidth="2" />
@@ -159,43 +150,52 @@ export default function RoundsPage() {
         .eq('gameweek_id', selectedGwId)
         .maybeSingle();
 
-      if (snapshotData) {
-        setHistoricalSquad(snapshotData);
-      } else {
+      let sourceData = snapshotData;
+      if (!sourceData) {
         const { data: teamData } = await supabase
           .from('user_teams')
           .select('*')
           .eq('user_id', session.user.id)
           .maybeSingle();
+        sourceData = teamData;
+      }
 
-        if (teamData) {
-          const allPlayerIds = [...(teamData.starters || []), ...(teamData.bench || [])];
-          let playersMap = new Map();
+      if (sourceData) {
+        const normalizePlayerIds = (ids: unknown): number[] => {
+          if (!Array.isArray(ids)) return [];
+          return ids
+            .map(id => typeof id === 'number' ? id : Number(id))
+            .filter(id => Number.isInteger(id));
+        };
 
-          if (allPlayerIds.length > 0) {
-            const { data: playersData } = await supabase
-              .from('players')
-              .select('*, teams(id, name, logo_url)')
-              .in('id', allPlayerIds);
+        const starterIds = normalizePlayerIds(sourceData.starters);
+        const benchIds = normalizePlayerIds(sourceData.bench);
+        const allPlayerIds = [...starterIds, ...benchIds];
+        const playersMap = new Map<number, Player>();
 
-            if (playersData) {
-              playersData.forEach(p => playersMap.set(p.id, p));
-            }
+        if (allPlayerIds.length > 0) {
+          const { data: playersData } = await supabase
+            .from('players')
+            .select('*, teams(id, name, logo_url)')
+            .in('id', allPlayerIds);
+
+          if (playersData) {
+            playersData.forEach(p => playersMap.set(p.id, p));
           }
-
-          const starters = (teamData.starters || []).map((id: number) => playersMap.get(id)).filter(Boolean);
-          const bench = (teamData.bench || []).map((id: number) => playersMap.get(id)).filter(Boolean);
-
-          setHistoricalSquad({
-            starters,
-            bench,
-            captain_id: teamData.captain_id,
-            vice_captain_id: teamData.vice_captain_id,
-            points: teamData.total_points || 0
-          });
-        } else {
-          setHistoricalSquad(null);
         }
+
+        const starters = starterIds.map(id => playersMap.get(id)).filter((player): player is Player => Boolean(player));
+        const bench = benchIds.map(id => playersMap.get(id)).filter((player): player is Player => Boolean(player));
+
+        setHistoricalSquad({
+          starters,
+          bench,
+          captain_id: sourceData.captain_id,
+          vice_captain_id: sourceData.vice_captain_id,
+          points: sourceData.total_points || 0
+        });
+      } else {
+        setHistoricalSquad(null);
       }
       setLoading(false);
     }
@@ -300,7 +300,7 @@ export default function RoundsPage() {
   return (
     <div className="min-h-screen bg-transparent font-sans text-gray-200 flex flex-col items-center pt-6 pb-20 overflow-x-hidden relative">
       
-      {/* ФОНОВАЯ КАРТИНКА СТРАНИЦЫ ТУРОВ */}
+      {/* Единый фон страницы туров */}
       <div 
         className="fixed inset-0 bg-cover pointer-events-none z-0"
         style={{ 
@@ -308,12 +308,10 @@ export default function RoundsPage() {
           backgroundPosition: 'center 15%' 
         }}
       />
-      {/* Затемнение фона */}
       <div className="fixed inset-0 bg-black/75 pointer-events-none z-0" />
 
       <div className="w-full max-w-7xl px-4 space-y-6 relative z-10">
 
-        {/* Компактная навигация по турам по центру */}
         <div className="flex justify-center">
           <div className="bg-[#12141a]/80 backdrop-blur-xl px-6 py-3.5 rounded-2xl flex items-center gap-6 shadow-2xl border border-white/[0.06] w-full max-w-xl justify-between">
             <button onClick={handlePrevGw} className="p-2 hover:bg-white/[0.05] rounded-xl transition text-zinc-400 hover:text-white cursor-pointer">
@@ -340,7 +338,6 @@ export default function RoundsPage() {
             
             <div className="lg:col-span-8 space-y-6 w-full">
               
-              {/* Футбольное поле */}
               <div className="relative w-full bg-gradient-to-b from-[#0a2614]/60 via-[#0d331b]/60 to-[#0a2614]/60 backdrop-blur-md rounded-2xl border border-[#00e676]/25 shadow-[0_0_35px_rgba(0,230,118,0.1)] py-4 px-6 overflow-hidden">
                 <div className="absolute inset-0 pointer-events-none opacity-20">
                   <svg className="w-full h-full" viewBox="0 0 800 550" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -369,7 +366,6 @@ export default function RoundsPage() {
                 </div>
               </div>
 
-              {/* Скамейка запасных (компактный блок) */}
               <div className="bg-[#12141a]/80 backdrop-blur-xl p-5 w-fit rounded-2xl border border-white/[0.06] shadow-2xl">
                 <div className="flex items-center gap-3 mb-3">
                   <div className="text-[10px] font-black text-zinc-400 uppercase tracking-widest">Скамейка запасных</div>
@@ -388,7 +384,6 @@ export default function RoundsPage() {
 
             </div>
 
-            {/* Боковая панель со статистикой */}
             <div className="lg:col-span-4 w-full">
               <div className="bg-[#12141a]/80 backdrop-blur-xl p-5 rounded-2xl border border-white/[0.06] shadow-2xl space-y-4">
                 <h3 className="text-sm font-black uppercase tracking-wider text-white border-b border-white/[0.06] pb-3">

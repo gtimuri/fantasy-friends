@@ -27,8 +27,8 @@ async function importFixturesWithTeams() {
     try {
       const res = await fetch(url, { headers });
       if (!res.ok) {
-        console.error(`❌ Ошибка раунда ${round}: HTTP ${res.status}`);
-        continue;
+          const errorBody = await res.text();
+          throw new Error(`SportAPI7 round ${round}: HTTP ${res.status} ${errorBody}`);
       }
 
       const data = await res.json();
@@ -67,7 +67,7 @@ async function importFixturesWithTeams() {
 
       await new Promise((resolve) => setTimeout(resolve, 200));
     } catch (err) {
-      console.error(`❌ Ошибка при запросе раунда ${round}:`, err);
+        throw err;
     }
   }
 
@@ -82,6 +82,7 @@ async function importFixturesWithTeams() {
 
   if (teamsError) {
     console.error('❌ Ошибка сохранения команд в БД:', teamsError.message);
+    process.exitCode = 1;
     return;
   }
   console.log('✅ Все команды сезона успешно синхронизированы в таблице `teams`!');
@@ -93,6 +94,7 @@ async function importFixturesWithTeams() {
 
   if (fixturesError) {
     console.error('❌ Ошибка сохранения матчей в БД:', fixturesError.message);
+    process.exitCode = 1;
   } else {
     console.log('✅ Календарь матчей сезона 26/27 полностью и успешно импортирован!');
   }

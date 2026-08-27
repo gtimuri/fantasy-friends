@@ -1,6 +1,17 @@
 // Определяем позиции согласно документу и экспортируем тип
 export type Position = 'GK' | 'DEF' | 'MID' | 'FWD';
 
+const POSITION_MAP: Record<string, Position> = {
+  G: 'GK',
+  GK: 'GK',
+  D: 'DEF',
+  DEF: 'DEF',
+  M: 'MID',
+  MID: 'MID',
+  F: 'FWD',
+  FWD: 'FWD',
+};
+
 // Сырая статистика, которая будет приходить из SportAPI7
 interface RawPlayerStats {
   minutesPlayed: number;
@@ -28,6 +39,7 @@ export class ScoringEngine {
    * 1. Подсчет индивидуальных очков игрока
    */
   static calculatePlayerPoints(position: Position, stats: Partial<RawPlayerStats>): number {
+    const normalizedPosition = POSITION_MAP[position] || position;
     // Если параметра нет в JSON, он считается равным 0 
     const s: RawPlayerStats = {
       minutesPlayed: 0, goals: 0, assists: 0, goalsConcededWhilePlaying: 0,
@@ -48,17 +60,17 @@ export class ScoringEngine {
 
     // 2. Голы и голевые передачи
     const goalPoints = { GK: 10, DEF: 6, MID: 5, FWD: 4 };
-    totalPoints += s.goals * goalPoints[position];
+    totalPoints += s.goals * goalPoints[normalizedPosition];
     totalPoints += s.assists * 3;
 
     // 3. Сухой матч (только если сыграл >= 60 минут и пропустил 0)
     if (s.minutesPlayed >= 60 && s.goalsConcededWhilePlaying === 0) {
       const cleanSheetPoints = { GK: 4, DEF: 4, MID: 1, FWD: 0 };
-      totalPoints += cleanSheetPoints[position];
+      totalPoints += cleanSheetPoints[normalizedPosition];
     }
 
     // 4. Очки вратарей
-    if (position === 'GK') {
+    if (normalizedPosition === 'GK') {
       totalPoints += Math.floor(s.saves / 3); // +1 за каждые 3 сейва 
       totalPoints += s.penaltiesSaved * 5; // +5 за отбитый пенальти 
       totalPoints -= Math.floor(s.goalsConcededWhilePlaying / 2); // -1 за каждые 2 пропущенных 
@@ -76,10 +88,10 @@ export class ScoringEngine {
 
     // 6. Оборонительные действия (DEF)
     let defBonus = 0;
-    if (position !== 'GK') {
+    if (normalizedPosition !== 'GK') {
       const defScore = s.wonTackle + s.interceptionWon + s.totalClearance + s.outfielderBlock; 
       
-      if (position === 'DEF') {
+      if (normalizedPosition === 'DEF') {
         if (defScore >= 14) defBonus = 3;
         else if (defScore >= 10) defBonus = 2;
         else if (defScore >= 6) defBonus = 1;
@@ -92,7 +104,7 @@ export class ScoringEngine {
 
     // 7. Созидательные действия (CRE)
     let creBonus = 0;
-    if (position !== 'GK') {
+    if (normalizedPosition !== 'GK') {
       const creScore = s.keyPass + (2 * s.bigChanceCreated); 
       
       if (creScore >= 7) creBonus = 3;
@@ -135,7 +147,7 @@ export class ScoringEngine {
 
     // Считаем скамейку (50% очков, сохраняем дроби и минусы)
     bench.forEach(player => {
-      let pts = player.points * 0.5; 
+      const pts = player.points * 0.5; 
       teamTotal += pts;
     });
 

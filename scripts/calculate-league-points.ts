@@ -8,6 +8,8 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY as string
 );
 
+const SEASON_ID = 96668;
+
 async function calculateUserSquadPoints(gameweekId: number) {
   console.log(`📊 Запускаем подсчет очков пользователей для тура ${gameweekId}...`);
 
@@ -19,21 +21,27 @@ async function calculateUserSquadPoints(gameweekId: number) {
 
   if (statsError || !playerStats) {
     console.error('❌ Ошибка загрузки статистики игроков:', statsError?.message);
+    process.exitCode = 1;
     return;
   }
 
   // Создаем удобную карту (словарь) { player_id: points_earned }
-  const pointsMap = new Map(playerStats.map(s => [s.player_id, Number(s.points_earned)]));
+  const pointsMap = new Map<number, number>();
+  for (const stat of playerStats) {
+    pointsMap.set(stat.player_id, (pointsMap.get(stat.player_id) || 0) + Number(stat.points_earned || 0));
+  }
   console.log(`✅ Загружено очков игроков из матчей: ${pointsMap.size}`);
 
   // 2. Получаем зафиксированные составы пользователей (снимки) для этого тура
   const { data: userSquads, error: squadsError } = await supabase
     .from('user_squads')
     .select('*')
-    .eq('gameweek_id', gameweekId);
+    .eq('gameweek_id', gameweekId)
+    .eq('season_id', SEASON_ID);
 
   if (squadsError || !userSquads) {
     console.error('❌ Ошибка загрузки составов пользователей:', squadsError?.message);
+    process.exitCode = 1;
     return;
   }
 
@@ -44,24 +52,27 @@ async function calculateUserSquadPoints(gameweekId: number) {
 
   for (const squad of userSquads) {
     let totalPoints = 0;
+    const captainPoints = pointsMap.get(squad.captain_id) || 0;
+    const activeCaptainId = captainPoints !== 0 ? squad.captain_id : squad.vice_captain_id;
 
     // Считаем основу (100% очков)
     const starters = squad.starters || [];
     for (const playerId of starters) {
-      let pts = pointsMap.get(playerId) || 0;
+      const pts = pointsMap.get(playerId) || 0;
+      let scoredPoints = pts;
       
       // Если игрок — капитан, удваиваем его очки (х2)
-      if (playerId === squad.captain_id) {
-        pts *= 2;
+      if (playerId === activeCaptainId) {
+        scoredPoints *= 2;
       }
       
-      totalPoints += pts;
+      totalPoints += scoredPoints;
     }
 
     // Считаем скамейку (50% очков)
     const bench = squad.bench || [];
     for (const playerId of bench) {
-      let pts = pointsMap.get(playerId) || 0;
+      const pts = pointsMap.get(playerId) || 0;
       totalPoints += (pts * 0.5);
     }
 
@@ -78,6 +89,30 @@ async function calculateUserSquadPoints(gameweekId: number) {
       console.error(`❌ Ошибка обновления очков для состава ${squad.id}:`, updateError.message);
     } else {
       console.log(`👤 Пользователь (${squad.user_id.slice(0, 6)}...): набрал ${totalPoints} очков в туре ${gameweekId}`);
+    }
+  }
+
+  const { data: allSquads, error: allSquadsError } = await supabase
+    .from('user_squads')
+    .select('user_id, total_points')
+    .eq('season_id', SEASON_ID);
+  if (allSquadsError) {
+    console.error('❌ Ошибка загрузки итогов команд:', allSquadsError.message);
+    process.exitCode = 1;
+    return;
+  }
+
+  const userTotals = new Map<string, number>();
+  for (const squad of allSquads || []) {
+    userTotals.set(squad.user_id, (userTotals.get(squad.user_id) || 0) + Number(squad.total_points || 0));
+  }
+  for (const [userId, totalPoints] of userTotals) {
+    const { error: teamUpdateError } = await supabase
+      .from('user_teams')
+      .update({ total_points: totalPoints })
+      .eq('user_id', userId);
+    if (teamUpdateError) {
+      console.error(`❌ Ошибка обновления рейтинга пользователя ${userId}:`, teamUpdateError.message);
     }
   }
 
