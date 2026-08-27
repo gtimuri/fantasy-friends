@@ -68,8 +68,6 @@ export default function MatchesPage() {
   const [loading, setLoading] = useState(true);
 
   const [selectedMatch, setSelectedMatch] = useState<Fixture | null>(null);
-  const [activeTab, setActiveTab] = useState<'stats' | 'lineup' | 'summary'>('stats');
-
   useEffect(() => {
     async function loadFixtures() {
       const { data: fixData, error: fixturesError } = await supabase
@@ -98,8 +96,13 @@ export default function MatchesPage() {
 
       if (fixData && fixData.length > 0) {
         const mapped: Fixture[] = fixData.map((f: any) => {
-          const status = String(f.status || '').toLowerCase();
-          const isLiveOrFinished = ['live', 'in_play', 'inprogress', 'in progress', 'ft', 'finished', 'ended'].includes(status);
+          const rawStatus = String(f.status || '').toLowerCase();
+          const status = ['finished', 'ended', 'ft'].includes(rawStatus)
+            ? 'FT'
+            : ['inprogress', 'in_progress', 'in progress', 'live'].includes(rawStatus)
+              ? 'LIVE'
+              : 'NS';
+          const isLiveOrFinished = status === 'LIVE' || status === 'FT';
           const homeTeam = teamsMap.get(f.home_team_id);
           const awayTeam = teamsMap.get(f.away_team_id);
 
@@ -113,11 +116,9 @@ export default function MatchesPage() {
             kickoff: f.start_time,
             homeScore: f.home_score,
             awayScore: f.away_score,
-            status: f.status || 'NS',
+            status,
             isTopMatch: f.is_top_match,
             stats: (isLiveOrFinished && f.stats) ? normalizeMatchStats(f.stats) : null,
-            lineup: f.lineup,
-            summary: f.summary,
           };
         });
         
@@ -272,7 +273,7 @@ export default function MatchesPage() {
               const dateObj = new Date(fix.kickoff);
               const dateStr = dateObj.toLocaleDateString('ru-RU', { day: '2-digit', month: 'short' });
               const timeStr = dateObj.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-              const isLive = fix.status === 'LIVE' || fix.status === 'IN_PLAY';
+              const isLive = fix.status === 'LIVE';
               const isFinished = fix.status === 'FT';
 
               return (
@@ -325,9 +326,8 @@ export default function MatchesPage() {
 
       {/* Модальное окно детализации матча */}
       {selectedMatch && (() => {
-        const normalizedStatus = selectedMatch.status.toLowerCase();
-        const isLive = ['live', 'in_play', 'inprogress', 'in progress'].includes(normalizedStatus);
-        const isFinished = ['ft', 'finished', 'ended'].includes(normalizedStatus);
+        const isLive = selectedMatch.status === 'LIVE';
+        const isFinished = selectedMatch.status === 'FT';
 
         return (
           <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in overflow-y-auto">
@@ -381,15 +381,8 @@ export default function MatchesPage() {
                 </div>
               </div>
 
-              <div className="flex gap-2 p-4 bg-[#0a0c10] border-b border-white/[0.06]">
-                <button onClick={() => setActiveTab('stats')} className={`flex-1 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition ${activeTab === 'stats' ? 'bg-[#00e676] text-black shadow-md' : 'bg-white/[0.03] text-zinc-400 hover:text-white'}`}>Статистика</button>
-                <button onClick={() => setActiveTab('lineup')} className={`flex-1 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition ${activeTab === 'lineup' ? 'bg-[#00e676] text-black shadow-md' : 'bg-white/[0.03] text-zinc-400 hover:text-white'}`}>Составы</button>
-                <button onClick={() => setActiveTab('summary')} className={`flex-1 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition ${activeTab === 'summary' ? 'bg-[#00e676] text-black shadow-md' : 'bg-white/[0.03] text-zinc-400 hover:text-white'}`}>События</button>
-              </div>
-
               <div className="p-5 space-y-5 max-h-[350px] overflow-y-auto">
-                {activeTab === 'stats' && (
-                  (!selectedMatch.stats || ['ns', 'notstarted', 'scheduled'].includes(normalizedStatus)) ? (
+                {(!selectedMatch.stats || selectedMatch.status === 'NS') ? (
                     <div className="text-center py-10 text-zinc-500 text-xs uppercase font-bold">Статистика появится после начала матча</div>
                   ) : (
                     <>
@@ -422,10 +415,7 @@ export default function MatchesPage() {
                         );
                       })}
                     </>
-                  )
                 )}
-                {activeTab === 'lineup' && <div className="text-center py-10 text-zinc-500 text-xs uppercase font-bold">Составы команд будут доступны перед началом матча</div>}
-                {activeTab === 'summary' && <div className="text-center py-10 text-zinc-500 text-xs uppercase font-bold">События матча появятся после стартового свистка</div>}
               </div>
 
               <div className="p-4 bg-[#0a0c10] border-t border-white/[0.06] flex justify-end">
