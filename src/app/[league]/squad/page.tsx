@@ -4,7 +4,7 @@ import PlayerAvatar from '@/components/PlayerAvatar';
 import PlayerCard from '@/components/PlayerCard';
 import { useEffect, useState, useMemo, useId } from 'react';
 import { createClient } from '@supabase/supabase-js';
-import { useRouter } from 'next/navigation';
+import { useRouter, useParams } from 'next/navigation';
 import Loader from '@/components/ui/loader'; 
 import Rays from "@/components/ui/light-rays";
 import { motion, AnimatePresence } from 'framer-motion';
@@ -32,6 +32,20 @@ interface Player {
   price?: number;
   total_points?: number;
   teams?: Team;
+}
+
+interface UpcomingFixture {
+  id: number;
+  round: number;
+  startTime: string;
+  homeTeam: string;
+  awayTeam: string;
+}
+
+interface UserPrediction {
+  id: string;
+  question: string;
+  answer: boolean;
 }
 
 // 8 valid formations for classic fantasy football (1 GK always on field)
@@ -256,6 +270,8 @@ function SquadInfoButton() {
 
 export default function SquadPage() {
   const [isDeadlinePassed, setIsDeadlinePassed] = useState(false);
+  const params = useParams();
+  const league = params.league as string;
   const [currentGameweekId, setCurrentGameweekId] = useState<number>(1);
   const [hasPreviousSquad, setHasPreviousSquad] = useState(false);
   const [transfersUsed, setTransfersUsed] = useState(0);
@@ -270,6 +286,9 @@ export default function SquadPage() {
 
   const [players, setPlayers] = useState<Player[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
+  const [upcomingFixtures, setUpcomingFixtures] = useState<UpcomingFixture[]>([]);
+  const [userPredictions, setUserPredictions] = useState<UserPrediction[]>([]);
+  const [predictionsGameweek, setPredictionsGameweek] = useState<number | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
 
   const [captainId, setCaptainId] = useState<number | null>(null);
@@ -396,6 +415,51 @@ export default function SquadPage() {
             .maybeSingle();
           setHasPreviousSquad(Boolean(previousSquad));
         }
+
+        const { data: fixturesData } = await supabase
+          .from('fixtures')
+          .select('id, round, start_time, home_team_id, away_team_id')
+          .eq('season_id', 96668)
+          .eq('round', activeGameweekId)
+          .order('start_time', { ascending: true });
+
+        const { data: fixtureTeams } = await supabase
+          .from('teams')
+          .select('id, name')
+          .in('id', Array.from(new Set((fixturesData || []).flatMap(fixture => [fixture.home_team_id, fixture.away_team_id]))));
+        const fixtureTeamsMap = new Map((fixtureTeams || []).map(team => [team.id, team]));
+        setUpcomingFixtures((fixturesData || []).map(fixture => ({
+          id: fixture.id,
+          round: fixture.round,
+          startTime: fixture.start_time,
+          homeTeam: getRussianTeamName(fixture.home_team_id, fixtureTeamsMap.get(fixture.home_team_id)?.name || 'Хозяева'),
+          awayTeam: getRussianTeamName(fixture.away_team_id, fixtureTeamsMap.get(fixture.away_team_id)?.name || 'Гости'),
+        })));
+
+        const { data: questions } = await supabase
+          .from('prediction_questions')
+          .select('id, question_text')
+          .eq('league', 'epl')
+          .eq('gameweek', activeGameweekId)
+          .order('id', { ascending: true });
+        const questionIds = (questions || []).map(question => question.id);
+        const { data: savedPredictions } = questionIds.length > 0
+          ? await supabase
+              .from('user_predictions')
+              .select('question_id, predicted_answer')
+              .eq('user_id', session.user.id)
+              .eq('league', 'epl')
+              .eq('gameweek', activeGameweekId)
+          : { data: [] };
+        const savedMap = new Map((savedPredictions || []).map(prediction => [prediction.question_id, prediction.predicted_answer]));
+        setUserPredictions((questions || [])
+          .filter(question => savedMap.has(question.id))
+          .map(question => ({
+            id: question.id,
+            question: question.question_text,
+            answer: Boolean(savedMap.get(question.id)),
+          })));
+        setPredictionsGameweek(activeGameweekId);
       }
 
       const { data: teamData } = await supabase
@@ -1275,6 +1339,54 @@ export default function SquadPage() {
                   </svg>
                   Смотреть полный рейтинг <span className="text-lg leading-none">&rsaquo;</span>
                 </button>
+
+                {upcomingFixtures.length > 0 && (
+                  <div className="relative z-10 mt-5 pt-4 border-t border-white/[0.05]">
+                    <div className="flex items-center justify-between mb-3">
+                      <div>
+                        <h3 className="text-sm font-black uppercase tracking-wider text-white">Матчи тура {upcomingFixtures[0].round}</h3>
+                        <p className="text-[10px] text-zinc-500 mt-1">Ближайшие матчи АПЛ</p>
+                      </div>
+                      <button onClick={() => router.push(`/${league}/matches`)} className="text-[10px] font-black uppercase text-[#00e676] hover:text-white transition">Все матчи</button>
+                    </div>
+                    <div className="space-y-2">
+                      {upcomingFixtures.slice(0, 5).map(fixture => (
+                        <div key={fixture.id} className="flex items-center justify-between gap-2 rounded-xl bg-black/30 border border-white/[0.04] px-3 py-2.5">
+                          <span className="text-[11px] font-bold text-white truncate text-right flex-1">{fixture.homeTeam}</span>
+                          <span className="text-[10px] font-black text-[#00e676] shrink-0">
+                            {new Date(fixture.startTime).toLocaleDateString('ru-RU', { day: '2-digit', month: 'short' })}
+                          </span>
+                          <span className="text-[11px] font-bold text-white truncate flex-1">{fixture.awayTeam}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {predictionsGameweek && (
+                  <div className="relative z-10 mt-5 pt-4 border-t border-white/[0.05]">
+                    <div className="flex items-center justify-between mb-3">
+                      <div>
+                        <h3 className="text-sm font-black uppercase tracking-wider text-white">Мои предикты</h3>
+                        <p className="text-[10px] text-zinc-500 mt-1">Тур {predictionsGameweek}</p>
+                      </div>
+                      <button onClick={() => router.push(`/${league}/predictions`)} className="text-[10px] font-black uppercase text-[#00e676] hover:text-white transition">Открыть</button>
+                    </div>
+                    {userPredictions.length > 0 ? (
+                      <div className="space-y-2">
+                        {userPredictions.map(prediction => (
+                          <div key={prediction.id} className="flex items-center gap-2 rounded-xl bg-black/30 border border-white/[0.04] px-3 py-2.5">
+                            <CheckCircle2 className={`w-4 h-4 shrink-0 ${prediction.answer ? 'text-[#00e676]' : 'text-red-400'}`} />
+                            <span className="text-[11px] leading-snug text-zinc-300 flex-1">{prediction.question}</span>
+                            <span className={`text-[10px] font-black uppercase ${prediction.answer ? 'text-[#00e676]' : 'text-red-400'}`}>{prediction.answer ? 'Да' : 'Нет'}</span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <button onClick={() => router.push(`/${league}/predictions`)} className="w-full rounded-xl border border-dashed border-white/10 py-4 text-[10px] font-black uppercase tracking-wider text-zinc-500 hover:text-[#00e676] hover:border-[#00e676]/40 transition">Предикты еще не выбраны</button>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>
