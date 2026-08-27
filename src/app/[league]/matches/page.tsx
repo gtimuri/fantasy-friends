@@ -32,6 +32,35 @@ interface Fixture {
   } | null;
 }
 
+type MatchStats = NonNullable<Fixture['stats']>;
+
+const toNumber = (value: unknown): number => {
+  const parsed = Number(String(value ?? 0).replace('%', '').replace(',', '.'));
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+
+const normalizeMatchStats = (rawStats: any): MatchStats | null => {
+  const items = (rawStats?.statistics || [])
+    .flatMap((period: any) => period.groups || [])
+    .flatMap((group: any) => group.statisticsItems || []);
+  if (items.length === 0) return null;
+
+  const findValues = (names: string[]) => {
+    const item = items.find((candidate: any) => names.includes(String(candidate.name || '').toLowerCase()));
+    return [toNumber(item?.home), toNumber(item?.away)] as [number, number];
+  };
+
+  return {
+    shotsOnGoal: findValues(['shots on target', 'shots on goal']),
+    shots: findValues(['shots', 'total shots']),
+    possession: findValues(['ball possession', 'possession']),
+    yellowCards: findValues(['yellow cards']),
+    corners: findValues(['corner kicks', 'corners']),
+    crosses: findValues(['crosses']),
+    saves: findValues(['goalkeeper saves', 'saves']),
+  };
+};
+
 export default function MatchesPage() {
   const [allFixtures, setAllFixtures] = useState<Fixture[]>([]);
   const [rounds, setRounds] = useState<number[]>([]);
@@ -86,7 +115,7 @@ export default function MatchesPage() {
             awayScore: f.away_score,
             status: f.status || 'NS',
             isTopMatch: f.is_top_match,
-            stats: (isLiveOrFinished && f.stats) ? f.stats : null,
+            stats: (isLiveOrFinished && f.stats) ? normalizeMatchStats(f.stats) : null,
             lineup: f.lineup,
             summary: f.summary,
           };
@@ -296,8 +325,9 @@ export default function MatchesPage() {
 
       {/* Модальное окно детализации матча */}
       {selectedMatch && (() => {
-        const isLive = selectedMatch.status === 'LIVE' || selectedMatch.status === 'IN_PLAY';
-        const isFinished = selectedMatch.status === 'FT';
+        const normalizedStatus = selectedMatch.status.toLowerCase();
+        const isLive = ['live', 'in_play', 'inprogress', 'in progress'].includes(normalizedStatus);
+        const isFinished = ['ft', 'finished', 'ended'].includes(normalizedStatus);
 
         return (
           <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in overflow-y-auto">
@@ -359,7 +389,7 @@ export default function MatchesPage() {
 
               <div className="p-5 space-y-5 max-h-[350px] overflow-y-auto">
                 {activeTab === 'stats' && (
-                  (!selectedMatch.stats || selectedMatch.status === 'NS') ? (
+                  (!selectedMatch.stats || ['ns', 'notstarted', 'scheduled'].includes(normalizedStatus)) ? (
                     <div className="text-center py-10 text-zinc-500 text-xs uppercase font-bold">Статистика появится после начала матча</div>
                   ) : (
                     <>
@@ -372,16 +402,17 @@ export default function MatchesPage() {
                         { label: 'Навесы', values: selectedMatch.stats.crosses },
                         { label: 'Сейвы вратаря', values: selectedMatch.stats.saves }
                       ].map((stat, idx) => {
-                        const total = stat.values[0] + stat.values[1] || 1;
-                        const p1 = stat.isPercent ? stat.values[0] : Math.round((stat.values[0] / total) * 100);
-                        const p2 = stat.isPercent ? stat.values[1] : 100 - p1;
+                        const values = stat.values || [0, 0];
+                        const total = values[0] + values[1] || 1;
+                        const p1 = stat.isPercent ? values[0] : Math.round((values[0] / total) * 100);
+                        const p2 = stat.isPercent ? values[1] : 100 - p1;
 
                         return (
                           <div key={idx} className="space-y-1.5">
                             <div className="flex justify-between items-center text-xs font-black">
-                              <span className="text-white">{stat.values[0]}{stat.isPercent ? '%' : ''}</span>
+                              <span className="text-white">{values[0]}{stat.isPercent ? '%' : ''}</span>
                               <span className="text-zinc-400 uppercase tracking-wider text-[10px]">{stat.label}</span>
-                              <span className="text-white">{stat.values[1]}{stat.isPercent ? '%' : ''}</span>
+                              <span className="text-white">{values[1]}{stat.isPercent ? '%' : ''}</span>
                             </div>
                             <div className="flex h-2 rounded-full overflow-hidden bg-white/[0.06] gap-1">
                               <div className="bg-[#00e676] rounded-l-full transition-all duration-500" style={{ width: `${p1}%` }} />
