@@ -1,6 +1,7 @@
 import { config } from 'dotenv';
 config({ path: '.env.local' });
 import { createClient } from '@supabase/supabase-js';
+import { getRussianTeamName } from '../src/lib/team-names';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL as string,
@@ -38,17 +39,17 @@ async function importFixturesWithTeams() {
         if (event.homeTeam) {
           teamsMap.set(event.homeTeam.id, {
             id: event.homeTeam.id,
-            name: event.homeTeam.name,
+            name: getRussianTeamName(event.homeTeam.id, event.homeTeam.name),
             slug: event.homeTeam.slug,
-            short_name: event.homeTeam.shortName,
+            short_name: getRussianTeamName(event.homeTeam.id, event.homeTeam.shortName),
           });
         }
         if (event.awayTeam) {
           teamsMap.set(event.awayTeam.id, {
             id: event.awayTeam.id,
-            name: event.awayTeam.name,
+            name: getRussianTeamName(event.awayTeam.id, event.awayTeam.name),
             slug: event.awayTeam.slug,
-            short_name: event.awayTeam.shortName,
+            short_name: getRussianTeamName(event.awayTeam.id, event.awayTeam.shortName),
           });
         }
 

@@ -60,6 +60,27 @@ UPDATE public.user_squads
 SET season_id = 96668
 WHERE season_id IS NULL;
 
+UPDATE public.teams SET name = 'Кристал Пэлас', short_name = 'Кристал Пэлас' WHERE id = 7;
+UPDATE public.teams SET name = 'Ковентри Сити', short_name = 'Ковентри Сити' WHERE id = 11;
+UPDATE public.teams SET name = 'Ноттингем Форест', short_name = 'Ноттингем Форест' WHERE id = 14;
+UPDATE public.teams SET name = 'Манчестер Сити', short_name = 'Манчестер Сити' WHERE id = 17;
+UPDATE public.teams SET name = 'Брайтон', short_name = 'Брайтон' WHERE id = 30;
+UPDATE public.teams SET name = 'Ипсвич Таун', short_name = 'Ипсвич Таун' WHERE id = 32;
+UPDATE public.teams SET name = 'Тоттенхэм Хотспур', short_name = 'Тоттенхэм Хотспур' WHERE id = 33;
+UPDATE public.teams SET name = 'Лидс Юнайтед', short_name = 'Лидс Юнайтед' WHERE id = 34;
+UPDATE public.teams SET name = 'Манчестер Юнайтед', short_name = 'Манчестер Юнайтед' WHERE id = 35;
+UPDATE public.teams SET name = 'Челси', short_name = 'Челси' WHERE id = 38;
+UPDATE public.teams SET name = 'Ньюкасл Юнайтед', short_name = 'Ньюкасл Юнайтед' WHERE id = 39;
+UPDATE public.teams SET name = 'Астон Вилла', short_name = 'Астон Вилла' WHERE id = 40;
+UPDATE public.teams SET name = 'Сандерленд', short_name = 'Сандерленд' WHERE id = 41;
+UPDATE public.teams SET name = 'Арсенал', short_name = 'Арсенал' WHERE id = 42;
+UPDATE public.teams SET name = 'Фулхэм', short_name = 'Фулхэм' WHERE id = 43;
+UPDATE public.teams SET name = 'Ливерпуль', short_name = 'Ливерпуль' WHERE id = 44;
+UPDATE public.teams SET name = 'Эвертон', short_name = 'Эвертон' WHERE id = 48;
+UPDATE public.teams SET name = 'Брентфорд', short_name = 'Брентфорд' WHERE id = 50;
+UPDATE public.teams SET name = 'Борнмут', short_name = 'Борнмут' WHERE id = 60;
+UPDATE public.teams SET name = 'Халл Сити', short_name = 'Халл Сити' WHERE id = 96;
+
 CREATE INDEX IF NOT EXISTS player_match_stats_gameweek_idx
   ON public.player_match_stats (gameweek_id);
 CREATE INDEX IF NOT EXISTS player_match_stats_player_idx

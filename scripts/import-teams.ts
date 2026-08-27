@@ -1,5 +1,6 @@
 import { config } from 'dotenv';
 import { createClient } from '@supabase/supabase-js';
+import { getRussianTeamName } from '../src/lib/team-names';
 
 config({ path: '.env.local' });
 
@@ -41,11 +42,11 @@ async function importTeams() {
 
 const teamsToInsert = teams.map((team: any) => ({
   id: team.id,
-  name: team.name,
-  short_name: team.shortName || team.name,
+  name: getRussianTeamName(team.id, team.name),
+  short_name: getRussianTeamName(team.id, team.shortName || team.name),
   slug: team.slug,
   colors: team.teamColors || team.colors || null,
-  logo_url: `https://api.sofascore.app/api/v1/team/${team.id}/image`, // Добавляем ссылку на логотип
+  logo_url: `https://img.sofascore.com/api/v1/team/${team.id}/image`,
 }));
 
     const { error } = await supabase

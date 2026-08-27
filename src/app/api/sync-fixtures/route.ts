@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { getRussianTeamName } from '@/lib/team-names';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -36,8 +37,8 @@ export async function GET() {
        for (const team of [event.homeTeam, event.awayTeam]) {
          teams.set(team.id, {
            id: team.id,
-           name: team.name,
-           short_name: team.shortName || team.name,
+          name: getRussianTeamName(team.id, team.name),
+          short_name: getRussianTeamName(team.id, team.shortName || team.name),
            slug: team.slug || null,
          });
        }
