@@ -1,6 +1,4 @@
 export default function PlayerAvatar({ id, name, className = "w-12 h-12" }) {
-    console.log('Rendering avatar for:', name, 'ID:', id);
-    
   return (
     <img 
       src={`/players/${id}.png`} 
