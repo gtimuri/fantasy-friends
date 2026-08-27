@@ -247,7 +247,6 @@ export default function MatchesPage() {
         <div className="bg-[#12141a]/85 backdrop-blur-2xl p-5 rounded-2xl border border-white/[0.06] shadow-2xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
             <h1 className="text-xl font-black text-white tracking-wide uppercase">Матчи</h1>
-            <p className="text-xs text-zinc-400 mt-0.5">Выберите матч для просмотра подробной статистики</p>
           </div>
 
           <div className="flex items-center gap-2 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0 max-w-full">

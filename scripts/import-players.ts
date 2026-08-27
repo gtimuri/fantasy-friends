@@ -51,6 +51,10 @@ async function importPlayers() {
           short_name: p.shortName || null,
           position: p.position || 'M', // G, D, M, F
           jersey_number: p.jerseyNumber ? parseInt(p.jerseyNumber, 10) : (p.shirtNumber || null),
+          injury_status: p.injury?.status || null,
+          injury_reason: p.injury?.reason || null,
+          injury_return_date: p.injury?.endDateTimestamp ? new Date(p.injury.endDateTimestamp * 1000).toISOString() : null,
+          injury_updated_at: p.injury?.updateDateTimestamp ? new Date(p.injury.updateDateTimestamp * 1000).toISOString() : null,
         };
       });
 

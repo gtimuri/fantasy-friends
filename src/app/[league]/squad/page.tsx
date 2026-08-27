@@ -31,8 +31,26 @@ interface Player {
   team_id: number;
   price?: number;
   total_points?: number;
+  injury_status?: string | null;
+  injury_reason?: string | null;
+  injury_return_date?: string | null;
   teams?: Team;
 }
+
+const isPlayerInjured = (player: Player): boolean =>
+  Boolean(player.injury_status && !['fit', 'none', ''].includes(player.injury_status.toLowerCase()));
+
+const getInjuryLabel = (status?: string | null): string => {
+  switch (status?.toLowerCase()) {
+    case 'daytoday':
+    case 'day_to_day': return 'Под вопросом';
+    case 'doubtful': return 'Под вопросом';
+    case 'out':
+    case 'injured': return 'Травмирован';
+    case 'recovering': return 'Восстанавливается';
+    default: return 'Недоступен';
+  }
+};
 
 interface UpcomingFixture {
   id: number;
@@ -783,6 +801,10 @@ export default function SquadPage() {
       setBenchSlots(prev => prev.map(id => id === player.id ? null : id));
       setTargetBenchIndex(null); // Сбрасываем таргет
     } else {
+      if (isPlayerInjured(player)) {
+        return alert(`${player.name}: ${getInjuryLabel(player.injury_status)}. Добавление в состав недоступно.`);
+      }
+
       // Добавление игрока
       if (currentSpent + calculateAutomaticPrice(player) > MAX_BUDGET) return alert('Недостаточно бюджета!');
       if (selectedPlayerIds.length >= MAX_PLAYERS) return alert('Команда полностью укомплектована!');
@@ -1303,6 +1325,7 @@ export default function SquadPage() {
                               <span className="font-bold text-zinc-300 bg-white/[0.05] px-1.5 py-0.5 rounded leading-none">{getRuPosition(player.position)}</span>
                               {player.teams?.logo_url && <img src={player.teams.logo_url} alt={player.teams?.name} className="w-3.5 h-3.5 object-contain shrink-0" />}
                               <span>{player.teams?.name}</span>
+                              {isPlayerInjured(player) && <span className="font-black text-red-400">• {getInjuryLabel(player.injury_status)}</span>}
                             </div>
                           </div>
                         </div>
@@ -1311,7 +1334,7 @@ export default function SquadPage() {
                             <span className="text-[#00e676] font-black text-sm">{player.calculatedPrice.toFixed(1)}</span>
                             <span className="text-zinc-500 font-bold text-[9px] uppercase tracking-wider">{player.total_points || 0} очк</span>
                           </div>
-                          <button disabled={isDeadlinePassed} onClick={() => togglePlayerSelection(player)} className={`w-8 h-8 flex items-center justify-center rounded-lg transition ${isDeadlinePassed ? 'opacity-50 bg-zinc-800 text-zinc-500' : isSelected ? 'bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white' : 'bg-[#00e676]/10 text-[#00e676] hover:bg-[#00e676] hover:text-black'}`}>
+                          <button disabled={isDeadlinePassed || (!isSelected && isPlayerInjured(player))} onClick={() => togglePlayerSelection(player)} className={`w-8 h-8 flex items-center justify-center rounded-lg transition ${isDeadlinePassed || (!isSelected && isPlayerInjured(player)) ? 'opacity-50 bg-zinc-800 text-zinc-500 cursor-not-allowed' : isSelected ? 'bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white' : 'bg-[#00e676]/10 text-[#00e676] hover:bg-[#00e676] hover:text-black'}`}>
                             {isSelected ? <RemoveIcon /> : <AddIcon />}
                           </button>
                         </div>
@@ -1666,7 +1689,12 @@ export default function SquadPage() {
                 points: playerCardData?.points ?? (infoPlayer.total_points || 0),
                 games: playerCardData?.games || 0,
                 wins: playerCardData?.wins || 0,
-                recentMatches: playerCardData?.recentMatches || []
+                recentMatches: playerCardData?.recentMatches || [],
+                injury: isPlayerInjured(infoPlayer) ? {
+                  status: infoPlayer.injury_status || 'unavailable',
+                  reason: infoPlayer.injury_reason || undefined,
+                  returnDate: infoPlayer.injury_return_date || undefined,
+                } : null,
               }}
               onClose={() => setInfoPlayer(null)}
             />

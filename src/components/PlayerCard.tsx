@@ -23,6 +23,11 @@ interface PlayerStats {
   games: number;
   wins: number;
   recentMatches: MatchResult[];
+  injury?: {
+    status: string;
+    reason?: string;
+    returnDate?: string;
+  } | null;
 }
 
 interface PlayerCardProps {
@@ -101,6 +106,17 @@ export default function PlayerCard({ player, onClose }: PlayerCardProps) {
 
       {/* НИЖНЯЯ ЧАСТЬ: СТАТИСТИКА И МАТЧИ */}
       <div className="relative z-30 bg-white px-8 pb-8 pt-4">
+        {player.injury && (
+          <div className="mb-5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-red-700">
+            <div className="text-[10px] font-black uppercase tracking-widest">Травма</div>
+            <div className="mt-1 text-sm font-bold">{player.injury.reason || 'Игрок восстанавливается'}</div>
+            {player.injury.returnDate && (
+              <div className="mt-1 text-[10px] font-semibold text-red-500">
+                Ожидаемое возвращение: {new Date(player.injury.returnDate).toLocaleDateString('ru-RU')}
+              </div>
+            )}
+          </div>
+        )}
         
         {/* Главные цифры (Очки, Игры, Победы) */}
         <div className="flex justify-between items-end border-b border-gray-100 pb-6 mb-6">

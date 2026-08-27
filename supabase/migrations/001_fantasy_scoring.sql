@@ -44,7 +44,11 @@ CREATE TABLE IF NOT EXISTS public.player_match_stats (
 );
 
 ALTER TABLE public.players
-  ADD COLUMN IF NOT EXISTS total_points numeric NOT NULL DEFAULT 0;
+  ADD COLUMN IF NOT EXISTS total_points numeric NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS injury_status text,
+  ADD COLUMN IF NOT EXISTS injury_reason text,
+  ADD COLUMN IF NOT EXISTS injury_return_date timestamptz,
+  ADD COLUMN IF NOT EXISTS injury_updated_at timestamptz;
 
 ALTER TABLE public.gameweeks
   ADD COLUMN IF NOT EXISTS season_id bigint;
