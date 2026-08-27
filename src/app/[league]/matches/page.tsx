@@ -28,7 +28,6 @@ interface Fixture {
     possession: [number, number];
     yellowCards: [number, number];
     corners: [number, number];
-    crosses: [number, number];
     saves: [number, number];
   } | null;
 }
@@ -67,7 +66,6 @@ const normalizeMatchStats = (rawStats: any): MatchStats | null => {
     possession: findValues(['ball possession', 'possession']),
     yellowCards: findValues(['yellow cards']),
     corners: findValues(['corner kicks', 'corners']),
-    crosses: findValues(['crosses']),
     saves: findValues(['goalkeeper saves', 'saves']),
   };
 };
@@ -79,6 +77,7 @@ export default function MatchesPage() {
   const [loading, setLoading] = useState(true);
 
   const [selectedMatch, setSelectedMatch] = useState<Fixture | null>(null);
+  
   useEffect(() => {
     async function loadFixtures() {
       const { data: fixData, error: fixturesError } = await supabase
@@ -378,7 +377,6 @@ export default function MatchesPage() {
                         { label: 'Владение мячом %', values: selectedMatch.stats.possession, isPercent: true },
                         { label: 'Желтые карточки', values: selectedMatch.stats.yellowCards },
                         { label: 'Угловые', values: selectedMatch.stats.corners },
-                        { label: 'Навесы', values: selectedMatch.stats.crosses },
                         { label: 'Сейвы вратаря', values: selectedMatch.stats.saves }
                       ].map((stat, idx) => {
                         const values = stat.values || [0, 0];

@@ -15,6 +15,7 @@ interface Question {
   id: string;
   question_text: string;
   deadline: string;
+  correct_answer?: boolean | null;
 }
 
 export default function PredictionsPage() {
@@ -52,7 +53,7 @@ export default function PredictionsPage() {
       
       const { data: qData } = await supabase
         .from('prediction_questions')
-        .select('id, question_text, deadline')
+        .select('id, question_text, deadline, correct_answer')
         .eq('league', league)
         .eq('gameweek', currentGw)
         .order('id', { ascending: true });
@@ -170,7 +171,7 @@ export default function PredictionsPage() {
       {/* Затемнение фона */}
       <div className="fixed inset-0 bg-black/55 pointer-events-none z-0" />
 
-      <div className="flex flex-col bg-zinc-900/80 border border-zinc-700/80 p-6 rounded-3xl backdrop-blur-xl relative z-25 shadow-2xl overflow-visible">
+      <div className="flex flex-col bg-zinc-900/80 border border-zinc-700/80 p-6 rounded-3xl backdrop-blur-xl relative z-20 shadow-2xl overflow-visible">
         
         {/* Изолируем свечение */}
         <div className="absolute inset-0 rounded-3xl overflow-hidden pointer-events-none">
@@ -181,13 +182,15 @@ export default function PredictionsPage() {
         <AnimatePresence>
           {isInfoOpen && (
             <motion.div 
-              initial={{ opacity: 0, x: 15 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 15 }}
-              className="absolute top-16 left-4 md:top-0 md:-left-[320px] z-[80] w-[280px] md:w-[300px] bg-[#0c1214] border border-zinc-700 rounded-2xl p-5 shadow-2xl backdrop-blur-xl"
+              initial={{ opacity: 0, x: -15, scale: 0.95 }}
+              animate={{ opacity: 1, x: 0, scale: 1 }}
+              exit={{ opacity: 0, x: -15, scale: 0.95 }}
+              className="absolute top-0 left-0 md:-left-[330px] z-[70] w-[280px] md:w-[310px] bg-[#0c1214]/95 border border-[#00e676]/40 rounded-2xl p-5 shadow-2xl backdrop-blur-2xl"
             >
               <div className="flex justify-between items-center mb-4">
-                <h3 className="text-[#00e676] text-[11px] font-black uppercase tracking-widest">Как это работает</h3>
+                <h3 className="text-[#00e676] text-[11px] font-black uppercase tracking-widest flex items-center gap-1.5">
+                  <Info className="w-4 h-4"/> Как это работает
+                </h3>
                 <button onClick={() => setIsInfoOpen(false)} className="p-1">
                   <X className="w-4 h-4 text-zinc-400 hover:text-white transition-colors" />
                 </button>
@@ -215,6 +218,7 @@ export default function PredictionsPage() {
             <button 
               onClick={() => setIsInfoOpen(!isInfoOpen)} 
               className="text-zinc-400 hover:text-white transition-colors mt-1"
+              title="Информация"
             >
               <Info className="w-5 h-5 md:w-6 md:h-6" />
             </button>
@@ -248,7 +252,7 @@ export default function PredictionsPage() {
                 onClick={() => setCurrentGw(gw)}
                 className={`shrink-0 snap-start px-5 py-2.5 rounded-xl text-sm font-black transition-all ${
                   currentGw === gw 
-                    ? 'bg-[#00e676] text-black shadow-[0_0_20px_rgba(0,230,118,0.4)]' 
+                    ? 'bg-[#00e676] text-black shadow-[0_0_20px_rgba(0,230,118,0.5)]' 
                     : 'bg-zinc-950/80 border border-zinc-700 text-zinc-400 hover:text-white hover:border-zinc-500'
                 }`}
               >
@@ -303,17 +307,46 @@ export default function PredictionsPage() {
            questions.map((q, index) => {
              const isSelected = q.id in predictions;
              const isCardLocked = isCardsDisabled || (!isSelected && selectedCount >= 3);
+             
+             // Проверяем, есть ли уже правильный ответ в БД
+             const hasResult = q.correct_answer !== null && q.correct_answer !== undefined;
+             const isCorrect = isSelected && predictions[q.id] === q.correct_answer;
+             const isWrong = isSelected && predictions[q.id] !== q.correct_answer;
 
              return (
-               <PredictionCard
-                 key={q.id}
-                 id={q.id}
-                 number={index + 1}
-                 text={q.question_text}
-                 selectedAnswer={predictions[q.id] ?? null}
-                 isLocked={isCardLocked}
-                 onSelect={handleSelect}
-               />
+               <div key={q.id} className="relative w-full">
+                 
+                 {/* Плашка если пользователь делал предикт и известен результат */}
+                 {hasResult && isSelected && (
+                   <div className={`absolute -top-3 right-4 z-20 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider shadow-lg border flex items-center gap-1.5 ${
+                     isCorrect 
+                       ? 'bg-[#00e676] text-black border-[#00e676]' 
+                       : 'bg-red-500 text-white border-red-400'
+                   }`}>
+                     {isCorrect ? (
+                       <><Check className="w-3 h-3" strokeWidth={3} /> +1 Очко</>
+                     ) : (
+                       <><X className="w-3 h-3" strokeWidth={3} /> Мимо</>
+                     )}
+                   </div>
+                 )}
+
+                 {/* Плашка если пользователь НЕ делал предикт, но правильный ответ уже известен (для истории) */}
+                 {hasResult && !isSelected && (
+                   <div className="absolute -top-3 right-4 z-20 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-zinc-800 text-zinc-400 border border-zinc-700 flex items-center gap-1">
+                     Ответ: <span className="text-white">{q.correct_answer ? 'ДА' : 'НЕТ'}</span>
+                   </div>
+                 )}
+
+                 <PredictionCard
+                   id={q.id}
+                   number={index + 1}
+                   text={q.question_text}
+                   selectedAnswer={predictions[q.id] ?? null}
+                   isLocked={isCardLocked}
+                   onSelect={handleSelect}
+                 />
+               </div>
              );
            })
          )}
