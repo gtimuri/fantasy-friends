@@ -52,6 +52,10 @@ ALTER TABLE public.gameweeks
 ALTER TABLE public.user_squads
   ADD COLUMN IF NOT EXISTS season_id bigint;
 
+ALTER TABLE public.user_teams
+  ADD COLUMN IF NOT EXISTS transfers_used integer NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS transfers_gameweek_id integer;
+
 UPDATE public.gameweeks
 SET season_id = 96668
 WHERE season_id IS NULL;
