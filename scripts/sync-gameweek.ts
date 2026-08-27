@@ -51,17 +51,36 @@ async function syncFantasyPoints(roundNumber: number) {
 
       console.log(`\n📥 Скачиваем статистику игроков из SportAPI7 (ID: ${sportApiId}) для матча ${matchIdPL}...`);
       
-      const [lineupsRes, incidentsRes] = await Promise.all([
+      const [eventRes, lineupsRes, incidentsRes, statisticsRes] = await Promise.all([
+        fetch(`https://sportapi7.p.rapidapi.com/api/v1/event/${sportApiId}`, API_OPTIONS),
         fetch(`https://sportapi7.p.rapidapi.com/api/v1/event/${sportApiId}/lineups`, API_OPTIONS),
-        fetch(`https://sportapi7.p.rapidapi.com/api/v1/event/${sportApiId}/incidents`, API_OPTIONS)
+        fetch(`https://sportapi7.p.rapidapi.com/api/v1/event/${sportApiId}/incidents`, API_OPTIONS),
+        fetch(`https://sportapi7.p.rapidapi.com/api/v1/event/${sportApiId}/statistics`, API_OPTIONS)
       ]);
-      if (!lineupsRes.ok || !incidentsRes.ok) {
+      if (!eventRes.ok || !lineupsRes.ok || !incidentsRes.ok || !statisticsRes.ok) {
         console.warn(`⚠️ Не удалось загрузить статистику матча ${sportApiId}`);
         continue;
       }
       
+      const eventData = await eventRes.json();
       const lineupsData = await lineupsRes.json();
       const incidentsData = await incidentsRes.json();
+      const statisticsData = await statisticsRes.json();
+
+      const eventStatus = eventData.event?.status?.type || 'notstarted';
+      const { error: fixtureUpdateError } = await supabase
+        .from('fixtures')
+        .update({
+          home_score: eventData.event?.homeScore?.current ?? null,
+          away_score: eventData.event?.awayScore?.current ?? null,
+          status: eventStatus,
+          finished: eventStatus === 'finished',
+          lineup: lineupsData,
+          summary: incidentsData,
+          stats: statisticsData,
+        })
+        .eq('id', dbMatch.id);
+      if (fixtureUpdateError) throw fixtureUpdateError;
 
       const allPlayers = [...(lineupsData.home?.players || []), ...(lineupsData.away?.players || [])];
       
@@ -111,7 +130,7 @@ async function syncFantasyPoints(roundNumber: number) {
       if (statsToInsert.length > 0) {
         const { error: statsError } = await supabase.from('player_match_stats').upsert(statsToInsert, { onConflict: 'player_id,fixture_id' });
         if (statsError) throw statsError;
-        console.log(`✅ Сохранены фэнтези-очки для ${statsToInsert.length} игроков Арсенала/Ковентри!`);
+        console.log(`✅ Обновлен матч и сохранены очки для ${statsToInsert.length} игроков.`);
       }
     }
 
