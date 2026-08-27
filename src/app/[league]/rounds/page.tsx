@@ -261,6 +261,21 @@ export default function RoundsPage() {
     const isTourStarted = deadlineTime ? now >= deadlineTime : isCurrent || isFinished;
     const pointsDisplay = isTourStarted && player.total_points !== undefined ? player.total_points : '-';
 
+    let pointsBadgeClass = 'bg-[#12141a]/95 text-white border border-white/20'; 
+    let isEpicPoints = false;
+
+    if (pointsDisplay !== '-') {
+      const pts = Number(pointsDisplay);
+      if (pts <= 0) {
+        pointsBadgeClass = 'bg-gradient-to-b from-red-500 to-red-700 text-white ring-2 ring-black/90 shadow-[0_0_15px_rgba(220,38,38,0.9)]';
+      } else if (pts >= 10) {
+        pointsBadgeClass = 'bg-gradient-to-br from-yellow-300 via-amber-400 to-orange-500 text-black ring-2 ring-yellow-200/50 shadow-[0_0_25px_rgba(245,158,11,1)]';
+        isEpicPoints = true;
+      } else {
+        pointsBadgeClass = 'bg-[#00e676] text-black ring-2 ring-black/80 shadow-[0_4px_10px_rgba(0,230,118,0.4)]';
+      }
+    }
+
     return (
       <div className={`flex flex-col items-center relative w-20 select-none ${isBench ? 'opacity-90' : ''}`}>
         <JerseyIcon 
@@ -271,11 +286,25 @@ export default function RoundsPage() {
           className="w-14 h-14 z-10" 
         />
         
-        {isCaptain && !isBench && <div className="absolute -top-2.5 left-6 bg-[#00e676] text-black text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center shadow-lg z-20 ring-2 ring-black">C</div>}
-        {isViceCaptain && !isBench && <div className="absolute -top-2.5 left-6 bg-white text-black text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center shadow-lg z-20 ring-2 ring-black">V</div>}
+        {/* --- ОБНОВЛЕННЫЙ ДИЗАЙН КАПИТАНА И ВИЦЕ-КАПИТАНА --- */}
+        {isCaptain && !isBench && (
+          <div className="absolute -top-1 right-1 bg-gradient-to-br from-[#00e676] to-[#00b35c] text-black text-[11px] font-black w-6 h-6 rounded-full flex items-center justify-center shadow-[0_0_15px_rgba(0,230,118,0.9)] z-30 ring-2 ring-black">
+            C
+          </div>
+        )}
+        {isViceCaptain && !isBench && (
+          <div className="absolute -top-1 right-1 bg-gradient-to-br from-white to-zinc-300 text-black text-[11px] font-black w-6 h-6 rounded-full flex items-center justify-center shadow-[0_0_15px_rgba(255,255,255,0.7)] z-30 ring-2 ring-black">
+            V
+          </div>
+        )}
         
-        <div className="absolute top-[26px] left-1/2 -translate-x-1/2 bg-white/[0.08] backdrop-blur-md text-[#00e676] text-[10px] font-black px-2 py-0.5 rounded-full border border-white/20 shadow-[0_4px_12px_rgba(0,0,0,0.5)] z-20 tracking-wider">
-          {pointsDisplay}
+        <div className={`absolute top-[22px] left-1/2 -translate-x-1/2 flex items-center justify-center min-w-[24px] h-[24px] px-1.5 rounded-full z-20 transition-all ${pointsBadgeClass}`}>
+          {isEpicPoints && (
+            <svg className="absolute -top-2 -right-2 w-4 h-4 text-yellow-200 drop-shadow-md animate-pulse" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+            </svg>
+          )}
+          <span className="text-[12px] font-black leading-none">{pointsDisplay}</span>
         </div>
         
         <div className="mt-1 bg-[#12141a]/95 backdrop-blur-md text-white text-xs font-bold w-full text-center py-0.5 rounded-lg truncate px-1 shadow-lg z-10 border border-white/10">
@@ -308,7 +337,6 @@ export default function RoundsPage() {
   return (
     <div className="min-h-screen bg-transparent font-sans text-gray-200 flex flex-col items-center pt-6 pb-20 overflow-x-hidden relative">
       
-      {/* Единый фон страницы туров */}
       <div 
         className="fixed inset-0 bg-cover pointer-events-none z-0"
         style={{ 
