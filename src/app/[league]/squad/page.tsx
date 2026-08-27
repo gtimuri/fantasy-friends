@@ -10,6 +10,7 @@ import Rays from "@/components/ui/light-rays";
 import { motion, AnimatePresence } from 'framer-motion';
 // Добавляем импорт иконок lucide-react для дизайна в стиле предиктов
 import { Info, X, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { getRussianTeamName, getTeamLogoUrl } from '@/lib/team-names';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -403,10 +404,21 @@ export default function SquadPage() {
       }
 
       const { data: teamsData } = await supabase.from('teams').select('id, name, logo_url').order('name');
-      setTeams(teamsData || []);
+      setTeams((teamsData || []).map(team => ({
+        ...team,
+        name: getRussianTeamName(team.id, team.name),
+        logo_url: getTeamLogoUrl(team.id),
+      })));
 
       const { data: playersData } = await supabase.from('players').select('*, teams(id, name, logo_url)').order('name');
-      setPlayers(playersData || []);
+      setPlayers((playersData || []).map(player => player.teams ? {
+        ...player,
+        teams: {
+          ...player.teams,
+          name: getRussianTeamName(player.teams.id, player.teams.name),
+          logo_url: getTeamLogoUrl(player.teams.id),
+        },
+      } : player));
 
       setLoading(false);
     }

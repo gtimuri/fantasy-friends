@@ -26,3 +26,6 @@ export const getRussianTeamName = (teamId: number, fallbackName: string): string
 
 export const getRussianTeamShortName = (teamId: number, fallbackName: string): string =>
   RUSSIAN_TEAM_NAMES[teamId] || fallbackName;
+
+export const getTeamLogoUrl = (teamId: number): string =>
+  `https://img.sofascore.com/api/v1/team/${teamId}/image`;

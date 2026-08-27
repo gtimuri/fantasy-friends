@@ -3,6 +3,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import Loader from '@/components/ui/loader'; 
+import { getRussianTeamName, getTeamLogoUrl } from '@/lib/team-names';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -31,6 +32,16 @@ interface Fixture {
     saves: [number, number];
   } | null;
 }
+
+const TeamLogo = ({ src, name, className = 'w-full h-full' }: { src?: string; name: string; className?: string }) => {
+  const [failed, setFailed] = useState(false);
+
+  if (!src || failed) {
+    return <span className="text-xs font-black text-white">{name.slice(0, 2).toUpperCase()}</span>;
+  }
+
+  return <img src={src} alt={name} className={`${className} object-contain`} onError={() => setFailed(true)} />;
+};
 
 type MatchStats = NonNullable<Fixture['stats']>;
 
@@ -109,10 +120,10 @@ export default function MatchesPage() {
           return {
             id: f.id,
             round: f.round || 1,
-            homeTeam: homeTeam?.name || 'Хозяева',
-            awayTeam: awayTeam?.name || 'Гости',
-            homeTeamLogo: homeTeam?.logo_url,
-            awayTeamLogo: awayTeam?.logo_url,
+            homeTeam: getRussianTeamName(f.home_team_id, homeTeam?.name || 'Хозяева'),
+            awayTeam: getRussianTeamName(f.away_team_id, awayTeam?.name || 'Гости'),
+            homeTeamLogo: getTeamLogoUrl(f.home_team_id),
+            awayTeamLogo: getTeamLogoUrl(f.away_team_id),
             kickoff: f.start_time,
             homeScore: f.home_score,
             awayScore: f.away_score,
@@ -197,11 +208,7 @@ export default function MatchesPage() {
               >
                 <div className="flex flex-col items-center flex-1 gap-2">
                   <div className="w-14 h-14 bg-black/40 rounded-2xl p-2.5 border border-white/10 flex items-center justify-center shadow-lg group-hover:border-[#00e676]/50 transition">
-                    {featuredMatch.homeTeamLogo ? (
-                      <img src={featuredMatch.homeTeamLogo} alt={featuredMatch.homeTeam} className="w-full h-full object-contain" />
-                    ) : (
-                      <span className="text-lg font-black text-white">{featuredMatch.homeTeam[0]}</span>
-                    )}
+                    <TeamLogo src={featuredMatch.homeTeamLogo} name={featuredMatch.homeTeam} className="w-full h-full" />
                   </div>
                   <span className="font-black text-white text-sm sm:text-base text-center truncate max-w-[130px]">{featuredMatch.homeTeam}</span>
                   <span className="text-[10px] font-extrabold text-zinc-500 uppercase tracking-widest">Хозяева</span>
@@ -226,11 +233,7 @@ export default function MatchesPage() {
 
                 <div className="flex flex-col items-center flex-1 gap-2">
                   <div className="w-14 h-14 bg-black/40 rounded-2xl p-2.5 border border-white/10 flex items-center justify-center shadow-lg group-hover:border-[#00e676]/50 transition">
-                    {featuredMatch.awayTeamLogo ? (
-                      <img src={featuredMatch.awayTeamLogo} alt={featuredMatch.awayTeam} className="w-full h-full object-contain" />
-                    ) : (
-                      <span className="text-lg font-black text-white">{featuredMatch.awayTeam[0]}</span>
-                    )}
+                    <TeamLogo src={featuredMatch.awayTeamLogo} name={featuredMatch.awayTeam} className="w-full h-full" />
                   </div>
                   <span className="font-black text-white text-sm sm:text-base text-center truncate max-w-[130px]">{featuredMatch.awayTeam}</span>
                   <span className="text-[10px] font-extrabold text-zinc-500 uppercase tracking-widest">Гости</span>
@@ -285,11 +288,7 @@ export default function MatchesPage() {
                   <div className="flex items-center gap-3 flex-1 justify-end pr-4">
                     <span className="font-extrabold text-white text-sm sm:text-base text-right group-hover:text-[#00e676] transition">{fix.homeTeam}</span>
                     <div className="w-9 h-9 bg-black/40 rounded-xl p-1.5 border border-white/10 flex items-center justify-center shrink-0">
-                      {fix.homeTeamLogo ? (
-                        <img src={fix.homeTeamLogo} alt={fix.homeTeam} className="w-full h-full object-contain" />
-                      ) : (
-                        <span className="text-xs font-black text-white">{fix.homeTeam[0]}</span>
-                      )}
+                      <TeamLogo src={fix.homeTeamLogo} name={fix.homeTeam} />
                     </div>
                   </div>
 
@@ -304,11 +303,7 @@ export default function MatchesPage() {
 
                   <div className="flex items-center gap-3 flex-1 justify-start pl-4">
                     <div className="w-9 h-9 bg-black/40 rounded-2xl p-1.5 border border-white/10 flex items-center justify-center shrink-0">
-                      {fix.awayTeamLogo ? (
-                        <img src={fix.awayTeamLogo} alt={fix.awayTeam} className="w-full h-full object-contain" />
-                      ) : (
-                        <span className="text-xs font-black text-white">{fix.awayTeam[0]}</span>
-                      )}
+                      <TeamLogo src={fix.awayTeamLogo} name={fix.awayTeam} />
                     </div>
                     <span className="font-extrabold text-white text-sm sm:text-base text-left group-hover:text-[#00e676] transition">{fix.awayTeam}</span>
                   </div>
@@ -348,11 +343,7 @@ export default function MatchesPage() {
                 <div className="flex items-center justify-between mt-6 px-4">
                   <div className="flex flex-col items-center flex-1 gap-2">
                     <div className="w-12 h-12 bg-black/40 rounded-2xl p-2 border border-white/10 flex items-center justify-center">
-                      {selectedMatch.homeTeamLogo ? (
-                        <img src={selectedMatch.homeTeamLogo} alt={selectedMatch.homeTeam} className="w-full h-full object-contain" />
-                      ) : (
-                        <span className="text-base font-black text-white">{selectedMatch.homeTeam[0]}</span>
-                      )}
+                      <TeamLogo src={selectedMatch.homeTeamLogo} name={selectedMatch.homeTeam} />
                     </div>
                     <span className="font-black text-white text-xs text-center truncate max-w-[110px]">{selectedMatch.homeTeam}</span>
                     <span className="text-[9px] text-zinc-500 font-extrabold uppercase">Хозяева</span>
@@ -369,11 +360,7 @@ export default function MatchesPage() {
 
                   <div className="flex flex-col items-center flex-1 gap-2">
                     <div className="w-12 h-12 bg-black/40 rounded-2xl p-2 border border-white/10 flex items-center justify-center">
-                      {selectedMatch.awayTeamLogo ? (
-                        <img src={selectedMatch.awayTeamLogo} alt={selectedMatch.awayTeam} className="w-full h-full object-contain" />
-                      ) : (
-                        <span className="text-base font-black text-white">{selectedMatch.awayTeam[0]}</span>
-                      )}
+                      <TeamLogo src={selectedMatch.awayTeamLogo} name={selectedMatch.awayTeam} />
                     </div>
                     <span className="font-black text-white text-xs text-center truncate max-w-[110px]">{selectedMatch.awayTeam}</span>
                     <span className="text-[9px] text-zinc-500 font-extrabold uppercase">Гости</span>

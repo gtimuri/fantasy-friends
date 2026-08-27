@@ -4,6 +4,7 @@ import { useEffect, useState, useId } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import Loader from '@/components/ui/loader';
+import { getRussianTeamName, getTeamLogoUrl } from '@/lib/team-names';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -180,7 +181,14 @@ export default function RoundsPage() {
             .in('id', allPlayerIds);
 
           if (playersData) {
-            playersData.forEach(p => playersMap.set(p.id, p));
+            playersData.forEach(p => playersMap.set(p.id, {
+              ...p,
+              teams: p.teams ? {
+                ...p.teams,
+                name: getRussianTeamName(p.teams.id, p.teams.name),
+                logo_url: getTeamLogoUrl(p.teams.id),
+              } : p.teams,
+            }));
           }
         }
 
