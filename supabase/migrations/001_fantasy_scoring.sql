@@ -91,3 +91,12 @@ CREATE INDEX IF NOT EXISTS player_match_stats_player_idx
   ON public.player_match_stats (player_id);
 CREATE INDEX IF NOT EXISTS fixtures_round_idx
   ON public.fixtures (round);
+
+ALTER TABLE public.player_match_stats ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public can read player match stats" ON public.player_match_stats;
+CREATE POLICY "Public can read player match stats"
+  ON public.player_match_stats
+  FOR SELECT
+  TO anon, authenticated
+  USING (true);

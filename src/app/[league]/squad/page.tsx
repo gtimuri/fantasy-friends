@@ -598,9 +598,11 @@ export default function SquadPage() {
             goals: Number(stat.goals || 0),
             assists: Number(stat.assists || 0),
             points: Number(stat.points_earned || 0),
+            minutes_played: Number(stat.minutes_played || 0),
           };
         })
         .filter(Boolean)
+        .filter(match => Number(match!.minutes_played || 0) > 0)
         .sort((a, b) => Number(b!.id) - Number(a!.id));
 
       const totalPoints = matches.reduce((sum, match) => sum + (match?.points || 0), 0);
