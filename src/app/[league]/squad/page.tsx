@@ -332,6 +332,19 @@ export default function SquadPage() {
 
   const [squadView, setSquadView] = useState<'pitch' | 'list'>('pitch');
   const [infoPlayer, setInfoPlayer] = useState<Player | null>(null);
+  const [playerCardData, setPlayerCardData] = useState<{
+    points: number;
+    games: number;
+    wins: number;
+    recentMatches: Array<{
+      id: string;
+      opponent: string;
+      result: 'W' | 'L' | 'D';
+      score: string;
+      goals: number;
+      assists: number;
+    }>;
+  } | null>(null);
   
   const [showFullRanking, setShowFullRanking] = useState<boolean>(false);
 
@@ -536,6 +549,83 @@ export default function SquadPage() {
     }
     initData();
   }, [router]);
+
+  useEffect(() => {
+    if (!infoPlayer) {
+      setPlayerCardData(null);
+      return;
+    }
+
+    let cancelled = false;
+    async function loadPlayerCardData() {
+      setPlayerCardData(null);
+
+      const { data: playerStats, error: statsError } = await supabase
+        .from('player_match_stats')
+        .select('fixture_id, minutes_played, goals, assists, points_earned')
+        .eq('player_id', infoPlayer!.id);
+
+      if (statsError || !playerStats || playerStats.length === 0) {
+        if (!cancelled) setPlayerCardData({ points: infoPlayer!.total_points || 0, games: 0, wins: 0, recentMatches: [] });
+        return;
+      }
+
+      const fixtureIds = playerStats.map(stat => Number(stat.fixture_id)).filter(Number.isInteger);
+      const { data: fixtures } = await supabase
+        .from('fixtures')
+        .select('id, home_team_id, away_team_id, home_score, away_score')
+        .eq('season_id', 96668)
+        .in('id', fixtureIds);
+      const fixturesMap = new Map((fixtures || []).map(fixture => [Number(fixture.id), fixture]));
+
+      const matches = playerStats
+        .map(stat => {
+          const fixture = fixturesMap.get(Number(stat.fixture_id));
+          if (!fixture) return null;
+
+          const isHome = fixture.home_team_id === infoPlayer!.team_id;
+          const teamScore = isHome ? fixture.home_score : fixture.away_score;
+          const opponentScore = isHome ? fixture.away_score : fixture.home_score;
+          const opponentId = isHome ? fixture.away_team_id : fixture.home_team_id;
+          const opponent = getRussianTeamName(opponentId, 'Соперник');
+          const result: 'W' | 'L' | 'D' = teamScore > opponentScore ? 'W' : teamScore < opponentScore ? 'L' : 'D';
+
+          return {
+            id: String(stat.fixture_id),
+            opponent,
+            result,
+            score: `${teamScore ?? 0}:${opponentScore ?? 0}`,
+            goals: Number(stat.goals || 0),
+            assists: Number(stat.assists || 0),
+            points: Number(stat.points_earned || 0),
+          };
+        })
+        .filter(Boolean)
+        .sort((a, b) => Number(b!.id) - Number(a!.id));
+
+      const totalPoints = matches.reduce((sum, match) => sum + (match?.points || 0), 0);
+      const wins = matches.filter(match => match?.result === 'W').length;
+
+      if (!cancelled) {
+        setPlayerCardData({
+          points: Math.round(totalPoints * 10) / 10,
+          games: matches.length,
+          wins,
+          recentMatches: matches.slice(0, 3).map(match => ({
+            id: match!.id,
+            opponent: match!.opponent,
+            result: match!.result,
+            score: match!.score,
+            goals: match!.goals,
+            assists: match!.assists,
+          })),
+        });
+      }
+    }
+
+    loadPlayerCardData();
+    return () => { cancelled = true; };
+  }, [infoPlayer]);
 
   const wouldSwapProduceValidLineup = (benchId: number, starterId: number): boolean => {
     const newStarterIds = starterIds.map(id => id === starterId ? benchId : id);
@@ -1571,14 +1661,10 @@ export default function SquadPage() {
                 team: infoPlayer.teams?.name || 'Клуб не указан',
                 jerseyNumber: String(infoPlayer.jersey_number || '10'),
                 imageUrl: `/players/${infoPlayer.id}.png`,
-                points: infoPlayer.total_points || 0,
-                games: 0,
-                wins: 0,
-                recentMatches: [
-                  { id: '1', opponent: 'Матч 1', result: 'D', score: '-:-', goals: 0, assists: 0 },
-                  { id: '2', opponent: 'Матч 2', result: 'D', score: '-:-', goals: 0, assists: 0 },
-                  { id: '3', opponent: 'Матч 3', result: 'D', score: '-:-', goals: 0, assists: 0 }
-                ]
+                points: playerCardData?.points ?? (infoPlayer.total_points || 0),
+                games: playerCardData?.games || 0,
+                wins: playerCardData?.wins || 0,
+                recentMatches: playerCardData?.recentMatches || []
               }}
               onClose={() => setInfoPlayer(null)}
             />
