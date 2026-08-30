@@ -28,16 +28,16 @@ interface Player {
   teams?: Team;
 }
 
-const JerseyIcon = ({ 
-  primary = "#3b82f6", 
-  secondary = "#ffffff", 
-  pattern = "plain", 
-  isBench = false, 
-  className = "w-14 h-14" 
+const JerseyIcon = ({
+  primary = "#3b82f6",
+  secondary = "#ffffff",
+  pattern = "plain",
+  isBench = false,
+  className = "w-14 h-14"
 }) => {
   const clipId = useId();
-  const fill1 = isBench ? "#52525b" : primary; 
-  const fill2 = isBench ? "#3f3f46" : secondary; 
+  const fill1 = isBench ? "#52525b" : primary;
+  const fill2 = isBench ? "#3f3f46" : secondary;
   const actualPattern = isBench ? "plain" : pattern;
 
   const jerseyPath = "M 32,18 C 38,22 62,22 68,18 C 77,22 88,28 92,42 C 88,50 82,48 82,48 L 74,38 L 74,90 C 74,94 70,96 66,96 L 34,96 C 30,96 26,94 26,90 L 26,38 L 18,48 C 18,48 12,50 8,42 C 12,28 23,22 32,18 Z";
@@ -114,6 +114,8 @@ export default function RoundsPage() {
   const [gameweeks, setGameweeks] = useState<any[]>([]);
   const [selectedGwId, setSelectedGwId] = useState<number | null>(null);
   const [historicalSquad, setHistoricalSquad] = useState<any>(null);
+  const [gameweekPoints, setGameweekPoints] = useState<Record<number, number>>({});
+  const [gameweekFixtures, setGameweekFixtures] = useState<Array<{ status: string | null }>>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -123,7 +125,7 @@ export default function RoundsPage() {
         .select('*')
         .order('id', { ascending: true })
         .limit(12);
-        
+
       if (data && data.length > 0) {
         setGameweeks(data);
         const currentGw = data.find(gw => gw.is_current) || data[0];
@@ -137,7 +139,14 @@ export default function RoundsPage() {
     async function fetchSquadSnapshot() {
       if (!selectedGwId) return;
       setLoading(true);
-      
+
+      const { data: fixturesData } = await supabase
+  .from('fixtures')
+  .select('status')
+  .eq('round', selectedGwId);
+
+setGameweekFixtures(fixturesData || []);
+
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
         setLoading(false);
@@ -151,15 +160,7 @@ export default function RoundsPage() {
         .eq('gameweek_id', selectedGwId)
         .maybeSingle();
 
-      let sourceData = snapshotData;
-      if (!sourceData) {
-        const { data: teamData } = await supabase
-          .from('user_teams')
-          .select('*')
-          .eq('user_id', session.user.id)
-          .maybeSingle();
-        sourceData = teamData;
-      }
+      const sourceData = snapshotData;
 
       if (sourceData) {
         const normalizePlayerIds = (ids: unknown): number[] => {
@@ -173,6 +174,30 @@ export default function RoundsPage() {
         const benchIds = normalizePlayerIds(sourceData.bench);
         const allPlayerIds = [...starterIds, ...benchIds];
         const playersMap = new Map<number, Player>();
+
+        setGameweekPoints({});
+
+if (allPlayerIds.length > 0) {
+  const { data: statsData } = await supabase
+    .from('player_match_stats')
+    .select('player_id, points_earned')
+    .eq('gameweek_id', selectedGwId)
+    .in('player_id', allPlayerIds);
+
+  if (statsData) {
+    const pointsByPlayer: Record<number, number> = {};
+
+    statsData.forEach((stat) => {
+      const playerId = Number(stat.player_id);
+      const points = Number(stat.points_earned) || 0;
+
+      pointsByPlayer[playerId] =
+        (pointsByPlayer[playerId] || 0) + points;
+    });
+
+    setGameweekPoints(pointsByPlayer);
+  }
+}
 
         if (allPlayerIds.length > 0) {
           const { data: playersData } = await supabase
@@ -229,14 +254,19 @@ export default function RoundsPage() {
   const isFinished = currentGwObj?.is_finished || false;
   const isCurrent = currentGwObj?.is_current || false;
 
-  let statusText = 'Идет';
-  if (isFinished) {
-    statusText = 'Завершен';
-  } else if (deadlineTime && now < deadlineTime) {
-    statusText = 'Не начался. Доступны замены';
-  } else if (!isCurrent && deadlineTime && now > deadlineTime) {
-    statusText = 'Завершен';
-  }
+const allMatchesFinished =
+  gameweekFixtures.length > 0 &&
+  gameweekFixtures.every(fixture => fixture.status === 'finished');
+
+let statusText = 'Идет';
+
+if (allMatchesFinished) {
+  statusText = 'Завершен';
+} else if (deadlineTime && now < deadlineTime) {
+  statusText = 'Не начался. Доступны замены';
+} else if (deadlineTime && now >= deadlineTime) {
+  statusText = 'Идет';
+}
 
   const starterPlayers: Player[] = historicalSquad?.starters || [];
   const benchPlayers: Player[] = historicalSquad?.bench || [];
@@ -257,11 +287,13 @@ export default function RoundsPage() {
     const isViceCaptain = player.id === viceCaptainId;
     const jerseyStyle = getJerseyStyle(player);
     const shortName = player.name.split(' ').pop() || '';
-    
-    const isTourStarted = deadlineTime ? now >= deadlineTime : isCurrent || isFinished;
-    const pointsDisplay = isTourStarted && player.total_points !== undefined ? player.total_points : '-';
 
-    let pointsBadgeClass = 'bg-[#12141a]/95 text-white border border-white/20'; 
+    const isTourStarted = deadlineTime ? now >= deadlineTime : isCurrent || isFinished;
+const hasGameweekPoints = Object.prototype.hasOwnProperty.call(gameweekPoints, player.id);
+const pointsDisplay = isTourStarted && hasGameweekPoints
+  ? gameweekPoints[player.id]
+  : '-';
+    let pointsBadgeClass = 'bg-[#12141a]/95 text-white border border-white/20';
     let isEpicPoints = false;
 
     if (pointsDisplay !== '-') {
@@ -278,14 +310,14 @@ export default function RoundsPage() {
 
     return (
       <div className={`flex flex-col items-center relative w-20 select-none ${isBench ? 'opacity-90' : ''}`}>
-        <JerseyIcon 
+        <JerseyIcon
           primary={jerseyStyle.primary}
           secondary={jerseyStyle.secondary}
           pattern={jerseyStyle.pattern}
           isBench={isBench}
-          className="w-14 h-14 z-10" 
+          className="w-14 h-14 z-10"
         />
-        
+
         {/* --- ОБНОВЛЕННЫЙ ДИЗАЙН КАПИТАНА И ВИЦЕ-КАПИТАНА --- */}
         {isCaptain && !isBench && (
           <div className="absolute -top-1 right-1 bg-gradient-to-br from-[#00e676] to-[#00b35c] text-black text-[11px] font-black w-6 h-6 rounded-full flex items-center justify-center shadow-[0_0_15px_rgba(0,230,118,0.9)] z-30 ring-2 ring-black">
@@ -297,7 +329,7 @@ export default function RoundsPage() {
             V
           </div>
         )}
-        
+
         <div className={`absolute top-[22px] left-1/2 -translate-x-1/2 flex items-center justify-center min-w-[24px] h-[24px] px-1.5 rounded-full z-20 transition-all ${pointsBadgeClass}`}>
           {isEpicPoints && (
             <svg className="absolute -top-2 -right-2 w-4 h-4 text-yellow-200 drop-shadow-md animate-pulse" fill="currentColor" viewBox="0 0 24 24">
@@ -306,7 +338,7 @@ export default function RoundsPage() {
           )}
           <span className="text-[12px] font-black leading-none">{pointsDisplay}</span>
         </div>
-        
+
         <div className="mt-1 bg-[#12141a]/95 backdrop-blur-md text-white text-xs font-bold w-full text-center py-0.5 rounded-lg truncate px-1 shadow-lg z-10 border border-white/10">
           {shortName}
         </div>
@@ -336,12 +368,12 @@ export default function RoundsPage() {
 
   return (
     <div className="min-h-screen bg-transparent font-sans text-gray-200 flex flex-col items-center pt-6 pb-20 overflow-x-hidden relative">
-      
-      <div 
+
+      <div
         className="fixed inset-0 bg-cover pointer-events-none z-0"
-        style={{ 
+        style={{
           backgroundImage: "url('/wallpaper-team-epl.png')",
-          backgroundPosition: 'center 15%' 
+          backgroundPosition: 'center 15%'
         }}
       />
       <div className="fixed inset-0 bg-black/75 pointer-events-none z-0" />
@@ -353,7 +385,7 @@ export default function RoundsPage() {
             <button onClick={handlePrevGw} className="p-2 hover:bg-white/[0.05] rounded-xl transition text-zinc-400 hover:text-white cursor-pointer">
               <ChevronLeft className="w-5 h-5" />
             </button>
-            
+
             <div className="text-center">
               <h2 className="text-xl font-black uppercase tracking-wider text-white">
                 {currentGwObj?.name || `${selectedGwId} тур`}
@@ -371,9 +403,9 @@ export default function RoundsPage() {
 
         {historicalSquad ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            
+
             <div className="lg:col-span-8 space-y-6 w-full">
-              
+
               <div className="relative w-full bg-gradient-to-b from-[#0a2614]/60 via-[#0d331b]/60 to-[#0a2614]/60 backdrop-blur-md rounded-2xl border border-[#00e676]/25 shadow-[0_0_35px_rgba(0,230,118,0.1)] py-4 px-6 overflow-hidden">
                 <div className="absolute inset-0 pointer-events-none opacity-20">
                   <svg className="w-full h-full" viewBox="0 0 800 550" fill="none" xmlns="http://www.w3.org/2000/svg">
