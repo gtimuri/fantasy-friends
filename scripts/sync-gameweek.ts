@@ -1,6 +1,6 @@
 import { config } from 'dotenv';
 import { createClient } from '@supabase/supabase-js';
-import { ScoringEngine, Position } from '../src/lib/scoring';
+import { ScoringEngine, type Position } from '../src/lib/scoring';
 
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
 config({ path: '.env.local' });
