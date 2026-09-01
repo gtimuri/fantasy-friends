@@ -242,10 +242,11 @@ async function syncFantasyPoints(roundNumber: number) {
     }
 
     if (processedPlayerIds.size > 0) {
+      // Rebuild season totals from the source rows instead of incrementing them.
+      // This keeps reruns and corrected match statistics idempotent.
       const { data: allPlayerStats, error: allStatsError } = await supabase
         .from('player_match_stats')
-        .select('player_id, points_earned')
-        .in('player_id', Array.from(processedPlayerIds));
+        .select('player_id, points_earned');
 
       if (allStatsError) throw allStatsError;
 
@@ -267,7 +268,7 @@ async function syncFantasyPoints(roundNumber: number) {
         if (playerUpdateError) throw playerUpdateError;
       }
 
-      console.log(`📈 Обновлены накопительные очки игроков: ${totals.size}`);
+      console.log(`📈 Пересчитаны накопительные очки игроков: ${totals.size}`);
     }
 
     console.log(`\n🎉 Расчет очков за ${roundNumber}-й тур завершен!`);
