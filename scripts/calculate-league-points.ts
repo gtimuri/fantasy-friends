@@ -1,6 +1,6 @@
 import { config } from 'dotenv';
 import { createClient } from '@supabase/supabase-js';
-import { ScoringEngine, ScoredPlayer } from '../src/lib/scoring';
+import { ScoringEngine, type ScoredPlayer } from '../src/lib/scoring';
 
 config({ path: '.env.local' });
 
