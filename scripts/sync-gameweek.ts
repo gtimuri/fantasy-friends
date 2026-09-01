@@ -2,66 +2,109 @@ import { config } from 'dotenv';
 import { createClient } from '@supabase/supabase-js';
 import { ScoringEngine, Position } from '../src/lib/scoring';
 
-// Обязательно для обхода блокировки сертификата SportAPI7
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
 config({ path: '.env.local' });
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL as string,
-  process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY as string
-);
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const rapidApiKey = process.env.RAPIDAPI_KEY;
 
-const RAPIDAPI_KEY = process.env.RAPIDAPI_KEY as string;
+if (!supabaseUrl || !serviceRoleKey || !rapidApiKey) {
+  throw new Error(
+    'NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and RAPIDAPI_KEY are required',
+  );
+}
+
+const supabase = createClient(supabaseUrl, serviceRoleKey);
 const SEASON_ID = 96668;
-const API_OPTIONS = { headers: { 'x-rapidapi-key': RAPIDAPI_KEY, 'x-rapidapi-host': 'sportapi7.p.rapidapi.com' } };
+const API_OPTIONS = {
+  headers: {
+    'x-rapidapi-key': rapidApiKey,
+    'x-rapidapi-host': 'sportapi7.p.rapidapi.com',
+  },
+};
 
 async function syncFantasyPoints(roundNumber: number) {
   try {
-    console.log(`\n🏆 Запускаем расчет фэнтези-очков для ${roundNumber}-го тура (SCORING 1.0)...`);
-    
-    const { data: fixtures, error } = await supabase.from('fixtures').select('id, round, home_team_id, away_team_id');
+    console.log(
+      `\n🏆 Запускаем расчет фэнтези-очков для ${roundNumber}-го тура (SCORING 1.0)...`,
+    );
+
+    const { data: fixtures, error } = await supabase
+      .from('fixtures')
+      .select('id, round, home_team_id, away_team_id');
+
     if (error || !fixtures) {
-      console.error('❌ Ошибка БД:', error);
-      process.exitCode = 1;
-      return;
+      throw error || new Error('Не удалось загрузить матчи');
     }
 
-    // Поддержка форматов записи туров: "1" или "Round 1"
-    const roundFixtures = fixtures.filter(f => f.round == roundNumber || f.round === `Round ${roundNumber}`);
+    const roundFixtures = fixtures.filter(
+      (fixture) =>
+        fixture.round == roundNumber || fixture.round === `Round ${roundNumber}`,
+    );
     console.log(`Найдено матчей тура в базе: ${roundFixtures.length}`);
 
-    const eventsRes = await fetch(`https://sportapi7.p.rapidapi.com/api/v1/unique-tournament/17/season/${SEASON_ID}/events/round/${roundNumber}`, API_OPTIONS);
-    if (!eventsRes.ok) throw new Error(`SportAPI7 events: HTTP ${eventsRes.status}`);
+    const eventsRes = await fetch(
+      `https://sportapi7.p.rapidapi.com/api/v1/unique-tournament/17/season/${SEASON_ID}/events/round/${roundNumber}`,
+      API_OPTIONS,
+    );
+    if (!eventsRes.ok) {
+      throw new Error(`SportAPI7 events: HTTP ${eventsRes.status}`);
+    }
+
     const eventsData = await eventsRes.json();
     const events = eventsData.events || [];
     console.log(`Найдено событий SportAPI7: ${events.length}`);
+
     const processedPlayerIds = new Set<number>();
 
     for (const dbMatch of roundFixtures) {
-      const event = events.find((item: any) =>
-        item.homeTeam?.id === dbMatch.home_team_id && item.awayTeam?.id === dbMatch.away_team_id
+      const event = events.find(
+        (item: any) =>
+          item.homeTeam?.id === dbMatch.home_team_id &&
+          item.awayTeam?.id === dbMatch.away_team_id,
       );
-      const matchIdPL = dbMatch.id.toString();
       const sportApiId = event?.id?.toString();
 
       if (!sportApiId) {
-         console.warn(`⚠️ Не найдено событие SportAPI7 для матча ${matchIdPL}`);
-         continue;
+        console.warn(`⚠️ Не найдено событие SportAPI7 для матча ${dbMatch.id}`);
+        continue;
       }
 
-      console.log(`\n📥 Скачиваем статистику игроков из SportAPI7 (ID: ${sportApiId}) для матча ${matchIdPL}...`);
-      
-      const [eventRes, lineupsRes, incidentsRes, statisticsRes] = await Promise.all([
-        fetch(`https://sportapi7.p.rapidapi.com/api/v1/event/${sportApiId}`, API_OPTIONS),
-        fetch(`https://sportapi7.p.rapidapi.com/api/v1/event/${sportApiId}/lineups`, API_OPTIONS),
-        fetch(`https://sportapi7.p.rapidapi.com/api/v1/event/${sportApiId}/incidents`, API_OPTIONS),
-        fetch(`https://sportapi7.p.rapidapi.com/api/v1/event/${sportApiId}/statistics`, API_OPTIONS)
-      ]);
-      if (!eventRes.ok || !lineupsRes.ok || !incidentsRes.ok || !statisticsRes.ok) {
+      console.log(
+        `\n📥 Скачиваем статистику SportAPI7 (ID: ${sportApiId}) для матча ${dbMatch.id}...`,
+      );
+
+      const [eventRes, lineupsRes, incidentsRes, statisticsRes] =
+        await Promise.all([
+          fetch(
+            `https://sportapi7.p.rapidapi.com/api/v1/event/${sportApiId}`,
+            API_OPTIONS,
+          ),
+          fetch(
+            `https://sportapi7.p.rapidapi.com/api/v1/event/${sportApiId}/lineups`,
+            API_OPTIONS,
+          ),
+          fetch(
+            `https://sportapi7.p.rapidapi.com/api/v1/event/${sportApiId}/incidents`,
+            API_OPTIONS,
+          ),
+          fetch(
+            `https://sportapi7.p.rapidapi.com/api/v1/event/${sportApiId}/statistics`,
+            API_OPTIONS,
+          ),
+        ]);
+
+      if (
+        !eventRes.ok ||
+        !lineupsRes.ok ||
+        !incidentsRes.ok ||
+        !statisticsRes.ok
+      ) {
         console.warn(`⚠️ Не удалось загрузить статистику матча ${sportApiId}`);
         continue;
       }
-      
+
       const eventData = await eventRes.json();
       const lineupsData = await lineupsRes.json();
       const incidentsData = await incidentsRes.json();
@@ -80,57 +123,121 @@ async function syncFantasyPoints(roundNumber: number) {
           stats: statisticsData,
         })
         .eq('id', dbMatch.id);
+
       if (fixtureUpdateError) throw fixtureUpdateError;
 
-      const allPlayers = [...(lineupsData.home?.players || []), ...(lineupsData.away?.players || [])];
-      
+      const allPlayers = [
+        ...(lineupsData.home?.players || []),
+        ...(lineupsData.away?.players || []),
+      ];
+
       if (allPlayers.length === 0) {
-         console.log(`⚠️ SportAPI7 вернул пустые составы. Матч еще не начался.`);
-         continue;
+        console.log('⚠️ SportAPI7 вернул пустые составы. Матч еще не начался.');
+        continue;
       }
 
       const statsToInsert = [];
-      
-      for (const p of allPlayers) {
-         const playerId = p.player.id;
-         const { data: dbPlayer } = await supabase.from('players').select('id, position').eq('id', playerId).single();
-         if (!dbPlayer) continue;
-         processedPlayerIds.add(dbPlayer.id);
 
-         const playerIncidents = (incidentsData.incidents || []).filter((inc: any) => inc.player?.id === playerId);
-         const goals = playerIncidents.filter((inc: any) => inc.incidentType === 'goal' && !inc.isOwnGoal).length;
-         const ownGoals = playerIncidents.filter((inc: any) => inc.incidentType === 'goal' && inc.isOwnGoal).length;
-         const assists = (incidentsData.incidents || []).filter((inc: any) => inc.assist1?.id === playerId).length;
-         const yellowCards = playerIncidents.filter((inc: any) => inc.incidentType === 'card' && inc.incidentClass === 'yellow').length;
-         const redCards = playerIncidents.filter((inc: any) => inc.incidentType === 'card' && inc.incidentClass === 'red').length;
+      for (const playerLineup of allPlayers) {
+        const playerId = playerLineup.player.id;
+        const { data: dbPlayer } = await supabase
+          .from('players')
+          .select('id, position')
+          .eq('id', playerId)
+          .single();
 
-         const rawStats = {
-           minutesPlayed: p.statistics?.minutesPlayed || 0, goals, assists, ownGoals, yellowCards, redCards,
-           goalsConcededWhilePlaying: p.statistics?.goalsConceded || 0, saves: p.statistics?.saves || 0,
-           penaltiesSaved: p.statistics?.penaltiesSaved || 0, missedPenalties: p.statistics?.missedPenalties || 0,
-           errorLeadToAGoal: p.statistics?.errorLeadToAGoal || 0, wonTackle: p.statistics?.wonTackle || 0,
-           interceptionWon: p.statistics?.interceptionWon || 0, totalClearance: p.statistics?.totalClearance || 0,
-           outfielderBlock: p.statistics?.outfielderBlock || 0, keyPass: p.statistics?.keyPass || 0, bigChanceCreated: p.statistics?.bigChanceCreated || 0,
-         };
+        if (!dbPlayer) continue;
+        processedPlayerIds.add(dbPlayer.id);
 
-         // Строгое применение правил из документа SCORING 1.0
-         const points = ScoringEngine.calculatePlayerPoints(dbPlayer.position as Position, rawStats);
-         
-         statsToInsert.push({
-           player_id: dbPlayer.id, 
-           gameweek_id: roundNumber, 
-           fixture_id: matchIdPL, // Используем тот же SportAPI7 event ID, что и в fixtures.
-           minutes_played: rawStats.minutesPlayed, 
-           goals, assists, goals_conceded: rawStats.goalsConcededWhilePlaying,
-           saves: rawStats.saves, yellow_cards: yellowCards, red_cards: redCards, won_tackle: rawStats.wonTackle, key_pass: rawStats.keyPass,
-           points_earned: points 
-         });
+        const playerIncidents = (incidentsData.incidents || []).filter(
+          (incident: any) => incident.player?.id === playerId,
+        );
+        const goals = playerIncidents.filter(
+          (incident: any) =>
+            incident.incidentType === 'goal' && !incident.isOwnGoal,
+        ).length;
+        const ownGoals = playerIncidents.filter(
+          (incident: any) =>
+            incident.incidentType === 'goal' && incident.isOwnGoal,
+        ).length;
+        const assists = (incidentsData.incidents || []).filter(
+          (incident: any) => incident.assist1?.id === playerId,
+        ).length;
+        const yellowCards = playerIncidents.filter(
+          (incident: any) =>
+            incident.incidentType === 'card' &&
+            incident.incidentClass === 'yellow',
+        ).length;
+        const redCards = playerIncidents.filter(
+          (incident: any) =>
+            incident.incidentType === 'card' &&
+            incident.incidentClass === 'red',
+        ).length;
+
+        const rawStats = {
+          minutesPlayed: playerLineup.statistics?.minutesPlayed || 0,
+          goals,
+          assists,
+          ownGoals,
+          yellowCards,
+          redCards,
+          goalsConcededWhilePlaying:
+            playerLineup.statistics?.goalsConceded || 0,
+          saves: playerLineup.statistics?.saves || 0,
+          penaltiesSaved: playerLineup.statistics?.penaltiesSaved || 0,
+          missedPenalties: playerLineup.statistics?.missedPenalties || 0,
+          errorLeadToAGoal:
+            playerLineup.statistics?.errorLeadToAGoal || 0,
+          wonTackle: playerLineup.statistics?.wonTackle || 0,
+          interceptionWon:
+            playerLineup.statistics?.interceptionWon || 0,
+          totalClearance: playerLineup.statistics?.totalClearance || 0,
+          outfielderBlock:
+            playerLineup.statistics?.outfielderBlock || 0,
+          keyPass: playerLineup.statistics?.keyPass || 0,
+          bigChanceCreated:
+            playerLineup.statistics?.bigChanceCreated || 0,
+        };
+
+        const points = ScoringEngine.calculatePlayerPoints(
+          dbPlayer.position as Position,
+          rawStats,
+        );
+
+        statsToInsert.push({
+          player_id: dbPlayer.id,
+          gameweek_id: roundNumber,
+          fixture_id: dbMatch.id,
+          minutes_played: rawStats.minutesPlayed,
+          goals,
+          assists,
+          goals_conceded: rawStats.goalsConcededWhilePlaying,
+          saves: rawStats.saves,
+          penalties_saved: rawStats.penaltiesSaved,
+          yellow_cards: yellowCards,
+          red_cards: redCards,
+          own_goals: rawStats.ownGoals,
+          missed_penalties: rawStats.missedPenalties,
+          error_lead_to_goal: rawStats.errorLeadToAGoal,
+          won_tackle: rawStats.wonTackle,
+          interception_won: rawStats.interceptionWon,
+          total_clearance: rawStats.totalClearance,
+          outfielder_block: rawStats.outfielderBlock,
+          key_pass: rawStats.keyPass,
+          big_chance_created: rawStats.bigChanceCreated,
+          points_earned: points,
+        });
       }
 
       if (statsToInsert.length > 0) {
-        const { error: statsError } = await supabase.from('player_match_stats').upsert(statsToInsert, { onConflict: 'player_id,fixture_id' });
+        const { error: statsError } = await supabase
+          .from('player_match_stats')
+          .upsert(statsToInsert, { onConflict: 'player_id,fixture_id' });
+
         if (statsError) throw statsError;
-        console.log(`✅ Обновлен матч и сохранены очки для ${statsToInsert.length} игроков.`);
+        console.log(
+          `✅ Обновлен матч и сохранены очки для ${statsToInsert.length} игроков.`,
+        );
       }
     }
 
@@ -139,27 +246,45 @@ async function syncFantasyPoints(roundNumber: number) {
         .from('player_match_stats')
         .select('player_id, points_earned')
         .in('player_id', Array.from(processedPlayerIds));
+
       if (allStatsError) throw allStatsError;
 
       const totals = new Map<number, number>();
       for (const stat of allPlayerStats || []) {
-        totals.set(stat.player_id, (totals.get(stat.player_id) || 0) + Number(stat.points_earned || 0));
+        totals.set(
+          stat.player_id,
+          (totals.get(stat.player_id) || 0) +
+            Number(stat.points_earned || 0),
+        );
       }
+
       for (const [playerId, totalPoints] of totals) {
         const { error: playerUpdateError } = await supabase
           .from('players')
           .update({ total_points: totalPoints })
           .eq('id', playerId);
+
         if (playerUpdateError) throw playerUpdateError;
       }
+
       console.log(`📈 Обновлены накопительные очки игроков: ${totals.size}`);
     }
 
     console.log(`\n🎉 Расчет очков за ${roundNumber}-й тур завершен!`);
-  } catch (e) {
-    console.error('Ошибка:', e);
+  } catch (error) {
+    console.error('Ошибка:', error);
     process.exitCode = 1;
   }
 }
 
-syncFantasyPoints(1);
+const roundArgument = process.argv
+  .slice(2)
+  .find((argument) => !argument.startsWith('--'));
+const roundNumber = Number(roundArgument);
+
+if (!Number.isInteger(roundNumber) || roundNumber < 1) {
+  console.error('Использование: npx tsx scripts/sync-gameweek.ts <номер тура>');
+  process.exitCode = 1;
+} else {
+  void syncFantasyPoints(roundNumber);
+}
