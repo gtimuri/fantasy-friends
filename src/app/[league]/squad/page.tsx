@@ -483,16 +483,19 @@ export default function SquadPage() {
           setHasPreviousSquad(Boolean(previousSquad));
 
           if (previousSquad) {
-            const baselineStarters = Array.isArray(previousSquad.starters)
-              ? previousSquad.starters.map(id => Number(id)).filter(Number.isFinite)
-              : [];
-            const baselineBench = Array.isArray(previousSquad.bench)
-              ? previousSquad.bench.map(id => Number(id)).filter(Number.isFinite)
-              : [];
+            const normalizeBaselineIds = (value: unknown): number[] => {
+              if (!Array.isArray(value)) return [];
+              return value
+                .map((id: unknown) => Number(id))
+                .filter((id: number) => Number.isFinite(id));
+            };
+
+            const baselineStarters = normalizeBaselineIds(previousSquad.starters);
+            const baselineBench = normalizeBaselineIds(previousSquad.bench);
 
             setTransferWindowBaseline({
               starters: baselineStarters,
-              bench: baselineBench.map(id => id || null),
+              bench: Array.from({ length: 4 }, (_, index) => baselineBench[index] ?? null),
             });
           }
         }
