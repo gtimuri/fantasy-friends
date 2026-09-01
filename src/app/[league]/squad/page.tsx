@@ -253,7 +253,7 @@ function SquadInfoButton() {
                 </button>
               </div>
 
-              <ul className="space-y-3 text-xs md:text-sm text-zinc-200 font-medium">
+                     git add src/app/[league]/squad/page.tsx      <ul className="space-y-3 text-xs md:text-sm text-zinc-200 font-medium">
                 <li className="flex gap-2 items-start"><CheckCircle2 className="w-4 h-4 text-[#00e676] shrink-0 mt-0.5"/> 15 игроков: 2 ВР, 5 ЗЩ, 5 ПЗ, 3 НАП</li>
                 <li className="flex gap-2 items-start"><CheckCircle2 className="w-4 h-4 text-[#00e676] shrink-0 mt-0.5"/> Максимум 3 игрока из одного клуба</li>
                 
@@ -312,6 +312,10 @@ export default function SquadPage() {
   const [currentGameweekId, setCurrentGameweekId] = useState<number>(1);
   const [hasPreviousSquad, setHasPreviousSquad] = useState(false);
   const [transfersUsed, setTransfersUsed] = useState(0);
+  const [transferWindowBaseline, setTransferWindowBaseline] = useState<{
+    starters: number[];
+    bench: Array<number | null>;
+  } | null>(null);
 
   const router = useRouter();
   const [user, setUser] = useState<any>(null);
@@ -388,13 +392,23 @@ export default function SquadPage() {
   }, [savedStarterIds, savedBenchSlots]);
 
   const transferCount = useMemo(() => {
+    if (!transferWindowBaseline) {
+      return 0;
+    }
+
+    const baselinePlayerIds = [
+      ...transferWindowBaseline.starters,
+      ...transferWindowBaseline.bench.filter((id): id is number => id !== null),
+    ];
     const currentIds = new Set(selectedPlayerIds);
-    return savedPlayerIds.filter(id => !currentIds.has(id)).length;
-  }, [selectedPlayerIds, savedPlayerIds]);
+
+    return baselinePlayerIds.filter(id => !currentIds.has(id)).length;
+  }, [selectedPlayerIds, transferWindowBaseline]);
 
   const hasTransferLimit = currentGameweekId > 1 && hasPreviousSquad;
-  const transfersRemaining = Math.max(0, 3 - transfersUsed);
-  const transferLimitExceeded = hasTransferLimit && transferCount > transfersRemaining;
+  const transferWindowUsed = hasTransferLimit ? Math.min(3, Math.max(transfersUsed, transferCount)) : 0;
+  const transfersRemaining = hasTransferLimit ? Math.max(0, 3 - transferWindowUsed) : 0;
+  const transferLimitExceeded = hasTransferLimit && transferCount > 3;
 
   const selectedPlayers = selectedPlayerIds
     .map(id => players.find(p => p.id === id))
@@ -459,12 +473,28 @@ export default function SquadPage() {
         if (gwData.id > 1) {
           const { data: previousSquad } = await supabase
             .from('user_squads')
-            .select('id')
+            .select('*')
             .eq('user_id', session.user.id)
             .lt('gameweek_id', activeGameweekId)
+            .order('gameweek_id', { ascending: false })
             .limit(1)
             .maybeSingle();
+
           setHasPreviousSquad(Boolean(previousSquad));
+
+          if (previousSquad) {
+            const baselineStarters = Array.isArray(previousSquad.starters)
+              ? previousSquad.starters.map(id => Number(id)).filter(Number.isFinite)
+              : [];
+            const baselineBench = Array.isArray(previousSquad.bench)
+              ? previousSquad.bench.map(id => Number(id)).filter(Number.isFinite)
+              : [];
+
+            setTransferWindowBaseline({
+              starters: baselineStarters,
+              bench: baselineBench.map(id => id || null),
+            });
+          }
         }
 
         const { data: fixturesData } = await supabase
@@ -530,8 +560,6 @@ export default function SquadPage() {
         
         const loadedStarters = teamData.starters || [];
         const loadedBench = teamData.bench || [];
-        
-        // Надежно распределяем загруженных игроков запаса по 4 слотам
         const paddedBench = [null, null, null, null].map((_, i) => loadedBench[i] || null);
 
         setStarterIds(loadedStarters);
@@ -705,6 +733,22 @@ export default function SquadPage() {
 
   const canSave = selectedPlayerIds.length === MAX_PLAYERS && hasUnsavedChanges;
 
+  const resetTransferWindowToPreviousSquad = async () => {
+    if (!transferWindowBaseline || !user || !userTeamName) return;
+
+    const baselineStarters = [...transferWindowBaseline.starters];
+    const baselineBench = [null, null, null, null].map((_, i) => transferWindowBaseline.bench[i] ?? null);
+    const baselineBenchIds = baselineBench.filter((id): id is number => id !== null);
+
+    setStarterIds(baselineStarters);
+    setBenchSlots(baselineBench);
+    setCaptainId(null);
+    setViceCaptainId(null);
+    setTransfersUsed(0);
+
+    await saveToDatabase(userTeamName, baselineStarters, baselineBenchIds, null, null);
+  };
+
   const handleSaveTeam = () => {
     if (transferLimitExceeded) {
       alert(`В этом туре доступно замен: ${transfersRemaining}.`);
@@ -737,6 +781,8 @@ export default function SquadPage() {
   };
 
   const saveToDatabase = async (teamName: string, starters: number[], bench: number[], cap: number | null, vice: number | null) => {
+    const nextTransfersUsed = hasTransferLimit ? Math.max(transfersUsed, transferCount) : 0;
+
     const { error } = await supabase
       .from('user_teams')
       .upsert({ 
@@ -747,7 +793,7 @@ export default function SquadPage() {
         captain_id: cap,
         vice_captain_id: vice,
         budget_spent: currentSpent,
-        transfers_used: hasTransferLimit ? transfersUsed + transferCount : 0,
+        transfers_used: nextTransfersUsed,
         transfers_gameweek_id: currentGameweekId,
       }, { onConflict: 'user_id' }); 
 
@@ -761,7 +807,11 @@ export default function SquadPage() {
       
       setSavedCaptainId(cap);
       setSavedViceCaptainId(vice);
-      setTransfersUsed(hasTransferLimit ? transfersUsed + transferCount : 0);
+      setTransfersUsed(nextTransfersUsed);
+      setTransferWindowBaseline({
+        starters: [...starters],
+        bench: [...bench.map(id => id ?? null)],
+      });
       setUserTeamName(teamName);
       setIsTransferMode(false);
       setSwapSourceId(null);
@@ -1113,7 +1163,20 @@ export default function SquadPage() {
             {isTransferMode || hasUnsavedChanges ? (
               <div className="flex gap-2">
                 <button onClick={handleSaveTeam} disabled={!canSave || isDeadlinePassed || transferLimitExceeded} className={`py-2.5 px-5 rounded-xl text-xs font-black uppercase tracking-wider transition shadow-lg ${(canSave && !isDeadlinePassed && !transferLimitExceeded) ? 'bg-[#00e676] text-black hover:bg-[#00c853] shadow-[0_0_20px_rgba(0,230,118,0.25)]' : 'bg-white/[0.05] text-zinc-500 cursor-not-allowed border border-white/[0.04]'}`}>Сохранить</button>
-                <button onClick={() => { setStarterIds([...savedStarterIds]); setBenchSlots([...savedBenchSlots]); setCaptainId(savedCaptainId); setViceCaptainId(savedViceCaptainId); setIsTransferMode(false); setSwapSourceId(null); setTargetBenchIndex(null); }} className="py-2.5 px-4 rounded-xl text-xs font-black uppercase tracking-wider border border-white/[0.08] text-zinc-300 hover:bg-white/[0.05] transition">
+                <button onClick={async () => {
+                  if (hasTransferLimit && transferWindowBaseline) {
+                    await resetTransferWindowToPreviousSquad();
+                    return;
+                  }
+
+                  setStarterIds([...savedStarterIds]);
+                  setBenchSlots([...savedBenchSlots]);
+                  setCaptainId(savedCaptainId);
+                  setViceCaptainId(savedViceCaptainId);
+                  setIsTransferMode(false);
+                  setSwapSourceId(null);
+                  setTargetBenchIndex(null);
+                }} className="py-2.5 px-4 rounded-xl text-xs font-black uppercase tracking-wider border border-white/[0.08] text-zinc-300 hover:bg-white/[0.05] transition">
                   {hasUnsavedChanges ? 'Отменить' : 'Выйти'}
                 </button>
               </div>
@@ -1121,9 +1184,24 @@ export default function SquadPage() {
               <button onClick={() => { if(!isDeadlinePassed) { setIsTransferMode(true); setTargetBenchIndex(null); } }} disabled={isDeadlinePassed} className={`py-2.5 px-6 rounded-xl text-xs font-black uppercase tracking-wider transition shadow-lg ${isDeadlinePassed ? 'border border-white/[0.06] text-zinc-600 cursor-not-allowed' : 'bg-white/[0.05] border border-[#00e676]/40 text-[#00e676] hover:bg-[#00e676] hover:text-black hover:shadow-[0_0_20px_rgba(0,230,118,0.25)]'}`}>Трансферы</button>
             )}
             {hasTransferLimit && (
-              <span className={`text-[10px] font-black uppercase tracking-wider ${transferLimitExceeded ? 'text-red-400' : 'text-zinc-500'}`}>
-                Замены: {transfersUsed + transferCount}/{hasTransferLimit ? 3 : '∞'}
-              </span>
+              <div className={`flex items-center gap-3 rounded-xl border px-3 py-2 text-[10px] font-black uppercase tracking-wider ${transferLimitExceeded ? 'border-red-500/30 bg-red-500/10 text-red-300' : 'border-white/[0.08] bg-white/[0.03] text-zinc-300'}`}>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-zinc-400">Использовано:</span>
+                  <span className="text-white">{transferWindowUsed}/3</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-zinc-400">Осталось:</span>
+                  <span className="text-[#00e676]">{transfersRemaining}</span>
+                </div>
+                {hasUnsavedChanges && (
+                  <button
+                    onClick={resetTransferWindowToPreviousSquad}
+                    className="ml-1 rounded-lg border border-white/[0.08] bg-black/20 px-2 py-1 text-[9px] font-black uppercase tracking-wider text-[#00e676] hover:border-[#00e676]/40 hover:bg-[#00e676]/10 transition"
+                  >
+                    Сбросить изменения
+                  </button>
+                )}
+              </div>
             )}
           </div>
         </div>
