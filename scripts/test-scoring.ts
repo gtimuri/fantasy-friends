@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { ScoringEngine, ScoredPlayer } from '../src/lib/scoring';
+import { ScoringEngine, type ScoredPlayer } from '../src/lib/scoring';
 
 const player = (
   id: number,
