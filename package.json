@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "scoring:sync": "tsx scripts/sync-gameweek.ts",
-    "scoring:league": "tsx scripts/calculate-league-points.ts"
+    "scoring:league": "tsx scripts/calculate-league-points.ts",
+    "test:scoring": "tsx scripts/test-scoring.ts"
   },
   "dependencies": {
     "@splinetool/react-spline": "^4.1.0",
