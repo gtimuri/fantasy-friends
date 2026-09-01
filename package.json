@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "scoring:sync": "tsx scripts/sync-gameweek.ts",
+    "scoring:league": "tsx scripts/calculate-league-points.ts"
   },
   "dependencies": {
     "@splinetool/react-spline": "^4.1.0",
