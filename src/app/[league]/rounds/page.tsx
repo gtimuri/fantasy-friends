@@ -225,7 +225,8 @@ if (allPlayerIds.length > 0) {
           bench,
           captain_id: sourceData.captain_id,
           vice_captain_id: sourceData.vice_captain_id,
-          points: sourceData.total_points || 0
+          points: Number(sourceData.total_points || 0),
+          predictionPoints: Number(sourceData.prediction_points || 0)
         });
       } else {
         setHistoricalSquad(null);
@@ -458,11 +459,26 @@ const pointsDisplay = isTourStarted && hasGameweekPoints
                   Статистика тура
                 </h3>
                 <div>
-                  <div className="text-4xl font-black text-[#00e676] mb-1">
-                    {statusText === 'Завершен' || statusText === 'Идет' ? (historicalSquad.points ?? 0) : '-'} <span className="text-sm text-zinc-400 font-normal">очков</span>
+                  <div className="text-4xl font-black text-[#00e676] mb-3">
+                    {statusText === 'Завершен' || statusText === 'Идет'
+                      ? (historicalSquad.points ?? 0) + (historicalSquad.predictionPoints ?? 0)
+                      : '-'}{' '}
+                    <span className="text-sm text-zinc-400 font-normal">очков</span>
                   </div>
-                  <p className="text-[11px] text-zinc-400 leading-relaxed mt-2">
-                    Состав зафиксирован на момент дедлайна выбранного тура. Очки обновятся после завершения матчей.
+                  {(statusText === 'Завершен' || statusText === 'Идет') && (
+                    <div className="grid grid-cols-2 gap-2 text-xs font-bold">
+                      <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] p-3">
+                        <div className="text-zinc-500">Состав</div>
+                        <div className="mt-1 text-lg text-white">{historicalSquad.points ?? 0}</div>
+                      </div>
+                      <div className="rounded-xl border border-[#00e676]/20 bg-[#00e676]/[0.06] p-3">
+                        <div className="text-zinc-500">Предикты</div>
+                        <div className="mt-1 text-lg text-[#00e676]">+{historicalSquad.predictionPoints ?? 0}</div>
+                      </div>
+                    </div>
+                  )}
+                  <p className="text-[11px] text-zinc-400 leading-relaxed mt-3">
+                    Итог тура состоит из очков за зафиксированный состав и верные предикты.
                   </p>
                 </div>
               </div>
