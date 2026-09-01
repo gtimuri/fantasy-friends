@@ -26,7 +26,11 @@ async function syncMatchStats(eventId: string, gameweekId: number) {
 
     const lineupsRes = await fetch(`https://sportapi7.p.rapidapi.com/api/v1/event/${eventId}/lineups`, API_OPTIONS);
     const lineupsData = await lineupsRes.json();
-    
+console.log('LINEUPS KEYS:', Object.keys(lineupsData));
+
+console.log(
+  JSON.stringify(lineupsData, null, 2).slice(0, 2000)
+);    
     const incidentsRes = await fetch(`https://sportapi7.p.rapidapi.com/api/v1/event/${eventId}/incidents`, API_OPTIONS);
     const incidentsData = await incidentsRes.json();
 
@@ -76,6 +80,18 @@ async function syncMatchStats(eventId: string, gameweekId: number) {
       const yellowCards = playerIncidents.filter((inc: any) => inc.incidentType === 'card' && inc.incidentClass === 'yellow').length;
       const redCards = playerIncidents.filter((inc: any) => inc.incidentType === 'card' && inc.incidentClass === 'red').length;
 
+console.log(
+  'DEBUG:',
+  p.player.name,
+  'position:',
+  p.player.position,
+  'minutes:',
+  p.statistics?.minutesPlayed,
+  'goalsConceded:',
+  p.statistics?.goalsConceded,
+  'all stats keys:',
+  Object.keys(p.statistics || {})
+);
       const rawStats = {
         minutesPlayed: p.statistics?.minutesPlayed || 0,
         goals: goals,

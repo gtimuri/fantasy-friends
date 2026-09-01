@@ -152,14 +152,17 @@ async function syncFantasyPoints(roundNumber: number) {
         const playerIncidents = (incidentsData.incidents || []).filter(
           (incident: any) => incident.player?.id === playerId,
         );
-        const goals = playerIncidents.filter(
-          (incident: any) =>
-            incident.incidentType === 'goal' && !incident.isOwnGoal,
-        ).length;
-        const ownGoals = playerIncidents.filter(
-          (incident: any) =>
-            incident.incidentType === 'goal' && incident.isOwnGoal,
-        ).length;
+const goals = playerIncidents.filter(
+  (incident: any) =>
+    incident.incidentType === 'goal' &&
+    incident.incidentClass !== 'ownGoal',
+).length;
+
+const ownGoals = playerIncidents.filter(
+  (incident: any) =>
+    incident.incidentType === 'goal' &&
+    incident.incidentClass === 'ownGoal',
+).length;
         const assists = (incidentsData.incidents || []).filter(
           (incident: any) => incident.assist1?.id === playerId,
         ).length;
@@ -182,7 +185,9 @@ async function syncFantasyPoints(roundNumber: number) {
           yellowCards,
           redCards,
           goalsConcededWhilePlaying:
-            playerLineup.statistics?.goalsConceded || 0,
+  playerLineup.teamId === eventData.event.homeTeam.id
+    ? eventData.event.awayScore?.current || 0
+    : eventData.event.homeScore?.current || 0,
           saves: playerLineup.statistics?.saves || 0,
           penaltiesSaved: playerLineup.statistics?.penaltiesSaved || 0,
           missedPenalties: playerLineup.statistics?.missedPenalties || 0,
