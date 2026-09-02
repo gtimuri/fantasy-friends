@@ -8,15 +8,16 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY as string
 );
 
-const SEASON_ID = 96668;
-
 async function createSquadSnapshots(gameweekId: number) {
   console.log(`📸 Создаем снимки составов для тура ${gameweekId}...`);
 
   // 1. Получаем все текущие команды пользователей
+  const league = process.argv[3] === 'ucl' ? 'ucl' : 'epl';
+  const seasonId = league === 'ucl' ? 96518 : 96668;
   const { data: userTeams, error: teamsError } = await supabase
     .from('user_teams')
-    .select('*');
+    .select('*')
+    .eq('league', league);
 
   if (teamsError || !userTeams) {
     return console.error('❌ Ошибка загрузки команд:', teamsError);
@@ -25,7 +26,8 @@ async function createSquadSnapshots(gameweekId: number) {
   const snapshotsToInsert = userTeams.map(team => ({
     user_id: team.user_id,
     gameweek_id: gameweekId,
-    season_id: SEASON_ID,
+    season_id: seasonId,
+    league,
     name: team.team_name,
     budget: team.budget_spent, // Или remaining_budget, смотря что ты хранишь
     starters: team.starters || [],
@@ -39,7 +41,7 @@ async function createSquadSnapshots(gameweekId: number) {
   if (snapshotsToInsert.length > 0) {
     const { error: insertError } = await supabase
       .from('user_squads')
-      .upsert(snapshotsToInsert, { onConflict: 'user_id,gameweek_id' });
+      .upsert(snapshotsToInsert, { onConflict: 'user_id,gameweek_id,league' });
 
     if (insertError) {
       console.error('❌ Ошибка при создании снимков:', insertError.message);

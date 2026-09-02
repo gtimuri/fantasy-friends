@@ -33,6 +33,7 @@ export default function LeaguesPage() {
   const [loading, setLoading] = useState(true);
 
   const [activeTab, setActiveTab] = useState<'global' | 'private'>('global');
+  const [rankingLeague, setRankingLeague] = useState<'epl' | 'ucl'>('epl');
   const [globalLeaderboard, setGlobalLeaderboard] = useState<TeamRank[]>([]);
 
   // Состояния для приватных лиг
@@ -59,6 +60,7 @@ export default function LeaguesPage() {
       const { data: globalData } = await supabase
         .from('user_teams')
         .select('user_id, total_points')
+        .eq('league', rankingLeague)
         .order('total_points', { ascending: false })
         .limit(100);
 
@@ -89,7 +91,7 @@ export default function LeaguesPage() {
       setLoading(false);
     }
     initData();
-  }, [router]);
+  }, [router, rankingLeague]);
 
   const loadMyLeagues = async (userId: string) => {
     const { data } = await supabase
@@ -308,9 +310,20 @@ export default function LeaguesPage() {
             <button onClick={() => { setActiveTab('global'); setSelectedLeague(null); }} className={`pb-2 transition ${activeTab === 'global' ? 'text-[#00e676] border-b-2 border-[#00e676]' : 'text-zinc-500 hover:text-zinc-300'}`}>Глобальная лига</button>
             <button onClick={() => setActiveTab('private')} className={`pb-2 transition ${activeTab === 'private' ? 'text-[#00e676] border-b-2 border-[#00e676]' : 'text-zinc-500 hover:text-zinc-300'}`}>Приватные лиги</button>
           </div>
+          <div className="mt-4 flex gap-2">
+            {(['epl', 'ucl'] as const).map(league => (
+              <button
+                key={league}
+                onClick={() => setRankingLeague(league)}
+                className={`px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition ${rankingLeague === league ? 'bg-[#00e676] text-black' : 'bg-black/30 text-zinc-400 border border-white/[0.06]'}`}
+              >
+                {league === 'epl' ? 'АПЛ' : 'Лига чемпионов'}
+              </button>
+            ))}
+          </div>
         </div>
 
-        {activeTab === 'global' && renderLeaderboardCard('Глобальный рейтинг', globalLeaderboard)}
+        {activeTab === 'global' && renderLeaderboardCard(rankingLeague === 'epl' ? 'Рейтинг АПЛ' : 'Рейтинг Лиги чемпионов', globalLeaderboard)}
 
         {/* ЗАГЛУШКА ДЛЯ ПРИВАТНЫХ ЛИГ */}
         {activeTab === 'private' && (

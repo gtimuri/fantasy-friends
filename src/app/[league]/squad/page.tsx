@@ -12,6 +12,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Info, X, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { getRussianTeamName, getTeamLogoUrl } from '@/lib/team-names';
 import { ScoringEngine } from '@/lib/scoring';
+import { getLeagueConfig } from '@/lib/league-config';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -310,6 +311,7 @@ export default function SquadPage() {
   const [isDeadlinePassed, setIsDeadlinePassed] = useState(false);
   const params = useParams();
   const league = params.league as string;
+  const leagueConfig = getLeagueConfig(league);
   const [currentGameweekId, setCurrentGameweekId] = useState<number>(1);
   const [hasPreviousSquad, setHasPreviousSquad] = useState(false);
   const [transfersUsed, setTransfersUsed] = useState(0);
@@ -369,6 +371,7 @@ export default function SquadPage() {
       goals: number;
       assists: number;
       points: number;
+      minutes: number;
       pointsBreakdown: Array<{ label: string; value: number }>;
     }>;
   } | null>(null);
@@ -442,8 +445,7 @@ export default function SquadPage() {
   const remainingBudget = Number((MAX_BUDGET - currentSpent).toFixed(1));
 
   const fullRankedPlayers = useMemo(() => {
-    const aplPlayers = players.filter(p => p.team_id && TEAM_STYLES[p.team_id]);
-    return [...aplPlayers].sort((a, b) => {
+    return [...players].sort((a, b) => {
       const pointsB = b.total_points || 0;
       const pointsA = a.total_points || 0;
       if (pointsB !== pointsA) {
@@ -463,12 +465,18 @@ export default function SquadPage() {
         return;
       }
       setUser(session.user);
+      let seasonFixtureIds: number[] = [];
+      let allowedTeamIds = leagueConfig.teamIds || [];
 
-      const { data: gwData } = await supabase
+      let gameweekQuery = supabase
         .from('gameweeks')
         .select('*')
         .eq('is_current', true)
-        .single();
+        .eq('league', leagueConfig.slug);
+      gameweekQuery = leagueConfig.slug === 'epl'
+        ? gameweekQuery.or(`season_id.eq.${leagueConfig.seasonId},season_id.is.null`)
+        : gameweekQuery.eq('season_id', leagueConfig.seasonId);
+      const { data: gwData } = await gameweekQuery.maybeSingle();
 
       const activeGameweekId = gwData?.id || 1;
       if (gwData) {
@@ -480,6 +488,7 @@ export default function SquadPage() {
             .from('user_squads')
             .select('*')
             .eq('user_id', session.user.id)
+            .eq('league', league)
             .lt('gameweek_id', activeGameweekId)
             .order('gameweek_id', { ascending: false })
             .limit(1)
@@ -507,11 +516,23 @@ export default function SquadPage() {
           }
         }
 
+        const { data: seasonFixtures } = await supabase
+          .from('fixtures')
+          .select('id, home_team_id, away_team_id')
+          .eq('season_id', leagueConfig.seasonId);
+        seasonFixtureIds = (seasonFixtures || []).map(fixture => fixture.id);
+        const seasonTeamIds = Array.from(new Set(
+          (seasonFixtures || []).flatMap(fixture => [fixture.home_team_id, fixture.away_team_id])
+        ));
+        allowedTeamIds = leagueConfig.slug === 'ucl'
+          ? leagueConfig.teamIds || []
+          : seasonTeamIds;
+
         const { data: fixturesData } = await supabase
           .from('fixtures')
           .select('id, round, start_time, home_team_id, away_team_id')
-          .eq('season_id', 96668)
-          .eq('round', activeGameweekId)
+          .eq('season_id', leagueConfig.seasonId)
+          .eq('round', gwData.round || activeGameweekId)
           .order('start_time', { ascending: true });
 
         const { data: fixtureTeams } = await supabase
@@ -532,7 +553,7 @@ export default function SquadPage() {
         const { data: questions } = await supabase
           .from('prediction_questions')
           .select('id, question_text')
-          .eq('league', 'epl')
+          .eq('league', league)
           .eq('gameweek', activeGameweekId)
           .order('id', { ascending: true });
         const questionIds = (questions || []).map(question => question.id);
@@ -541,7 +562,7 @@ export default function SquadPage() {
               .from('user_predictions')
               .select('question_id, predicted_answer')
               .eq('user_id', session.user.id)
-              .eq('league', 'epl')
+              .eq('league', league)
               .eq('gameweek', activeGameweekId)
           : { data: [] };
         const savedMap = new Map((savedPredictions || []).map(prediction => [prediction.question_id, prediction.predicted_answer]));
@@ -559,6 +580,7 @@ export default function SquadPage() {
         .from('user_teams')
         .select('*')
         .eq('user_id', session.user.id)
+        .eq('league', league)
         .single();
 
       if (teamData) {
@@ -584,15 +606,64 @@ export default function SquadPage() {
         setSavedViceCaptainId(teamData.vice_captain_id || null);
       }
 
-      const { data: teamsData } = await supabase.from('teams').select('id, name, logo_url').order('name');
+      let teamsQuery = supabase.from('teams').select('id, name, logo_url').order('name');
+      if (allowedTeamIds.length > 0) teamsQuery = teamsQuery.in('id', allowedTeamIds);
+      const { data: teamsData } = await teamsQuery;
       setTeams((teamsData || []).map(team => ({
         ...team,
         name: getRussianTeamName(team.id, team.name),
         logo_url: getTeamLogoUrl(team.id),
       })));
 
-      const { data: playersData } = await supabase.from('players').select('*, teams(id, name, logo_url)').order('name');
-      setPlayers((playersData || []).map(player => player.teams ? {
+      let playersQuery = supabase.from('players').select('*, teams(id, name, logo_url)').order('name');
+      if (allowedTeamIds.length > 0) playersQuery = playersQuery.in('team_id', allowedTeamIds);
+      const { data: playersData } = await playersQuery;
+      const availablePlayerIds = new Set((playersData || []).map(player => Number(player.id)));
+      if (playersData) {
+        setStarterIds(previous => previous.filter(playerId => availablePlayerIds.has(Number(playerId))));
+        setSavedStarterIds(previous => previous.filter(playerId => availablePlayerIds.has(Number(playerId))));
+        setBenchSlots(previous => previous.map(playerId => (
+          playerId !== null && !availablePlayerIds.has(Number(playerId)) ? null : playerId
+        )));
+        setSavedBenchSlots(previous => previous.map(playerId => (
+          playerId !== null && !availablePlayerIds.has(Number(playerId)) ? null : playerId
+        )));
+        setCaptainId(previous => previous !== null && availablePlayerIds.has(Number(previous)) ? previous : null);
+        setSavedCaptainId(previous => previous !== null && availablePlayerIds.has(Number(previous)) ? previous : null);
+        setViceCaptainId(previous => previous !== null && availablePlayerIds.has(Number(previous)) ? previous : null);
+        setSavedViceCaptainId(previous => previous !== null && availablePlayerIds.has(Number(previous)) ? previous : null);
+      }
+      const playerIds = (playersData || []).map(player => player.id);
+      const { data: leaguePlayerData } = playerIds.length > 0
+        ? await supabase
+            .from('player_league_data')
+            .select('player_id, price, total_points')
+            .eq('league', leagueConfig.slug)
+            .in('player_id', playerIds)
+        : { data: [] };
+      const leagueDataMap = new Map(
+        (leaguePlayerData || []).map(data => [Number(data.player_id), data]),
+      );
+      const { data: seasonStats } = seasonFixtureIds.length > 0 && playerIds.length > 0
+        ? await supabase
+            .from('player_match_stats')
+            .select('player_id, points_earned')
+            .in('fixture_id', seasonFixtureIds)
+            .in('player_id', playerIds)
+        : { data: [] };
+      const seasonPoints = new Map<number, number>();
+      (seasonStats || []).forEach(stat => {
+        const playerId = Number(stat.player_id);
+        seasonPoints.set(playerId, (seasonPoints.get(playerId) || 0) + Number(stat.points_earned || 0));
+      });
+
+      setPlayers((playersData || []).map(player => ({
+        ...player,
+        price: leagueDataMap.get(player.id)?.price ?? player.price ?? 5,
+        total_points: leagueDataMap.has(player.id)
+          ? Number(leagueDataMap.get(player.id)?.total_points || 0)
+          : seasonPoints.get(player.id) || 0,
+      })).map(player => player.teams ? {
         ...player,
         teams: {
           ...player.teams,
@@ -604,7 +675,7 @@ export default function SquadPage() {
       setLoading(false);
     }
     initData();
-  }, [router]);
+  }, [router, league, leagueConfig]);
 
   useEffect(() => {
     if (!infoPlayer) {
@@ -650,7 +721,7 @@ export default function SquadPage() {
       const { data: fixtures } = await supabase
         .from('fixtures')
         .select('id, home_team_id, away_team_id, home_score, away_score')
-        .eq('season_id', 96668)
+        .eq('season_id', leagueConfig.seasonId)
         .in('id', fixtureIds);
       const fixturesMap = new Map((fixtures || []).map(fixture => [Number(fixture.id), fixture]));
 
@@ -695,6 +766,7 @@ export default function SquadPage() {
             assists: Number(stat.assists || 0),
             points: Number(stat.points_earned || 0),
             minutes_played: Number(stat.minutes_played || 0),
+            minutes: Number(stat.minutes_played || 0),
             pointsBreakdown: ScoringEngine.buildBreakdown(infoPlayer!.position, matchStats),
           };
         })
@@ -718,6 +790,7 @@ export default function SquadPage() {
             goals: match!.goals,
             assists: match!.assists,
             points: match!.points,
+            minutes: match!.minutes,
             pointsBreakdown: match!.pointsBreakdown || [],
           })),
         });
@@ -849,6 +922,7 @@ export default function SquadPage() {
       .from('user_teams')
       .upsert({ 
         user_id: user.id, 
+        league,
         team_name: teamName,
         starters: starters,
         bench: bench,
@@ -857,7 +931,7 @@ export default function SquadPage() {
         budget_spent: currentSpent,
         transfers_used: nextTransfersUsed,
         transfers_gameweek_id: currentGameweekId,
-      }, { onConflict: 'user_id' }); 
+      }, { onConflict: 'user_id,league' });
 
     if (error) {
       alert('Ошибка при сохранении команды: ' + error.message);
@@ -889,7 +963,8 @@ export default function SquadPage() {
     const { error } = await supabase
       .from('user_teams')
       .update({ team_name: tempTeamName.trim() })
-      .eq('user_id', user.id);
+      .eq('user_id', user.id)
+      .eq('league', league);
 
     if (!error) {
       setUserTeamName(tempTeamName.trim());
@@ -1826,11 +1901,18 @@ export default function SquadPage() {
                 firstName: infoPlayer.name.split(' ')[0] || '',
                 lastName: infoPlayer.name.split(' ').slice(1).join(' ') || '',
                 team: infoPlayer.teams?.name || 'Клуб не указан',
+                position: infoPlayer.position,
                 jerseyNumber: String(infoPlayer.jersey_number || '10'),
                 imageUrl: `/players/${infoPlayer.id}.png`,
                 points: playerCardData?.points ?? (infoPlayer.total_points || 0),
                 games: playerCardData?.games || 0,
                 wins: playerCardData?.wins || 0,
+                price: typeof infoPlayer.price === 'number' ? infoPlayer.price : undefined,
+                minutes: playerCardData?.recentMatches.reduce((sum, match) => sum + match.minutes, 0) ?? 0,
+                form: playerCardData && playerCardData.recentMatches.length > 0
+                  ? Number((playerCardData.recentMatches.reduce((sum, match) => sum + match.points, 0) / playerCardData.recentMatches.length).toFixed(1))
+                  : undefined,
+                nextMatch: upcomingFixtures[0]?.homeTeamId === infoPlayer.team_id ? upcomingFixtures[0].awayTeam : upcomingFixtures[0]?.homeTeam,
                 recentMatches: playerCardData?.recentMatches || [],
                 injury: isPlayerInjured(infoPlayer) ? {
                   status: infoPlayer.injury_status || 'unavailable',

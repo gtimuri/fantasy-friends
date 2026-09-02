@@ -1,6 +1,7 @@
 import { config } from 'dotenv';
 import { createClient } from '@supabase/supabase-js';
 import { ScoringEngine, type Position } from '../src/lib/scoring';
+import { getLeagueConfig } from '../src/lib/league-config';
 
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
 config({ path: '.env.local' });
@@ -16,7 +17,12 @@ if (!supabaseUrl || !serviceRoleKey || !rapidApiKey) {
 }
 
 const supabase = createClient(supabaseUrl, serviceRoleKey);
-const SEASON_ID = 96668;
+const argumentsList = process.argv.slice(2);
+const leagueArgumentIndex = argumentsList.indexOf('--league');
+const league = leagueArgumentIndex >= 0 ? argumentsList[leagueArgumentIndex + 1] || 'epl' : 'epl';
+const leagueConfig = getLeagueConfig(league);
+const SEASON_ID = leagueConfig.seasonId;
+const TOURNAMENT_ID = leagueConfig.slug === 'ucl' ? 7 : 17;
 const API_OPTIONS = {
   headers: {
     'x-rapidapi-key': rapidApiKey,
@@ -32,7 +38,8 @@ async function syncFantasyPoints(roundNumber: number) {
 
     const { data: fixtures, error } = await supabase
       .from('fixtures')
-      .select('id, round, home_team_id, away_team_id');
+      .select('id, round, home_team_id, away_team_id')
+      .eq('season_id', SEASON_ID);
 
     if (error || !fixtures) {
       throw error || new Error('Не удалось загрузить матчи');
@@ -45,7 +52,7 @@ async function syncFantasyPoints(roundNumber: number) {
     console.log(`Найдено матчей тура в базе: ${roundFixtures.length}`);
 
     const eventsRes = await fetch(
-      `https://sportapi7.p.rapidapi.com/api/v1/unique-tournament/17/season/${SEASON_ID}/events/round/${roundNumber}`,
+      `https://sportapi7.p.rapidapi.com/api/v1/unique-tournament/${TOURNAMENT_ID}/season/${SEASON_ID}/events/round/${roundNumber}`,
       API_OPTIONS,
     );
     if (!eventsRes.ok) {
@@ -251,7 +258,8 @@ const ownGoals = playerIncidents.filter(
       // This keeps reruns and corrected match statistics idempotent.
       const { data: allPlayerStats, error: allStatsError } = await supabase
         .from('player_match_stats')
-        .select('player_id, points_earned');
+        .select('player_id, points_earned, fixture_id')
+        .in('fixture_id', fixtures.map(fixture => fixture.id));
 
       if (allStatsError) throw allStatsError;
 
@@ -264,13 +272,17 @@ const ownGoals = playerIncidents.filter(
         );
       }
 
-      for (const [playerId, totalPoints] of totals) {
-        const { error: playerUpdateError } = await supabase
-          .from('players')
-          .update({ total_points: totalPoints })
-          .eq('id', playerId);
-
-        if (playerUpdateError) throw playerUpdateError;
+      const leaguePoints = Array.from(totals, ([player_id, total_points]) => ({
+        player_id,
+        league: leagueConfig.slug,
+        total_points: total_points,
+        updated_at: new Date().toISOString(),
+      }));
+      if (leaguePoints.length > 0) {
+        const { error: leaguePointsError } = await supabase
+          .from('player_league_data')
+          .upsert(leaguePoints, { onConflict: 'player_id,league' });
+        if (leaguePointsError) throw leaguePointsError;
       }
 
       console.log(`📈 Пересчитаны накопительные очки игроков: ${totals.size}`);
@@ -283,13 +295,13 @@ const ownGoals = playerIncidents.filter(
   }
 }
 
-const roundArgument = process.argv
-  .slice(2)
-  .find((argument) => !argument.startsWith('--'));
+const roundArgument = argumentsList.find(
+  (argument, index) => !argument.startsWith('--') && index !== leagueArgumentIndex + 1,
+);
 const roundNumber = Number(roundArgument);
 
 if (!Number.isInteger(roundNumber) || roundNumber < 1) {
-  console.error('Использование: npx tsx scripts/sync-gameweek.ts <номер тура>');
+  console.error('Использование: npx tsx scripts/sync-gameweek.ts <номер тура> [--league epl|ucl]');
   process.exitCode = 1;
 } else {
   void syncFantasyPoints(roundNumber);

@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect, useState, useId } from 'react';
+import { useParams } from 'next/navigation';
 import { createClient } from '@supabase/supabase-js';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import Loader from '@/components/ui/loader';
 import { getRussianTeamName, getTeamLogoUrl } from '@/lib/team-names';
+import { getLeagueConfig } from '@/lib/league-config';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -111,6 +113,8 @@ const getRuPosition = (pos: string) => {
 };
 
 export default function RoundsPage() {
+  const params = useParams();
+  const leagueConfig = getLeagueConfig(params.league);
   const [gameweeks, setGameweeks] = useState<any[]>([]);
   const [selectedGwId, setSelectedGwId] = useState<number | null>(null);
   const [historicalSquad, setHistoricalSquad] = useState<any>(null);
@@ -120,11 +124,15 @@ export default function RoundsPage() {
 
   useEffect(() => {
     async function fetchGameweeks() {
-      const { data } = await supabase
+      let gameweeksQuery = supabase
         .from('gameweeks')
         .select('*')
         .order('id', { ascending: true })
         .limit(12);
+      gameweeksQuery = leagueConfig.slug === 'epl'
+        ? gameweeksQuery.or(`season_id.eq.${leagueConfig.seasonId},season_id.is.null`)
+        : gameweeksQuery.eq('season_id', leagueConfig.seasonId);
+      const { data } = await gameweeksQuery;
 
       if (data && data.length > 0) {
         setGameweeks(data);
@@ -142,10 +150,12 @@ export default function RoundsPage() {
 
       const { data: fixturesData } = await supabase
   .from('fixtures')
-  .select('status')
-  .eq('round', selectedGwId);
+  .select('id, status')
+  .eq('season_id', leagueConfig.seasonId)
+  .eq('round', gameweeks.find(gw => gw.id === selectedGwId)?.round || selectedGwId);
 
 setGameweekFixtures(fixturesData || []);
+      const fixtureIds = (fixturesData || []).map(fixture => fixture.id);
 
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
@@ -157,6 +167,7 @@ setGameweekFixtures(fixturesData || []);
         .from('user_squads')
         .select('*')
         .eq('user_id', session.user.id)
+        .eq('league', leagueConfig.slug)
         .eq('gameweek_id', selectedGwId)
         .maybeSingle();
 
@@ -181,7 +192,7 @@ if (allPlayerIds.length > 0) {
   const { data: statsData } = await supabase
     .from('player_match_stats')
     .select('player_id, points_earned')
-    .eq('gameweek_id', selectedGwId)
+    .in('fixture_id', fixtureIds)
     .in('player_id', allPlayerIds);
 
   if (statsData) {

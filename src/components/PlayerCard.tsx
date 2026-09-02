@@ -20,11 +20,16 @@ interface PlayerStats {
   firstName: string;
   lastName: string;
   team: string;
+  position?: string;
   jerseyNumber: string;
   imageUrl: string;
   points: number;
   games: number;
   wins: number;
+  price?: number;
+  minutes?: number;
+  form?: number;
+  nextMatch?: string;
   recentMatches: MatchResult[];
   injury?: {
     status: string;

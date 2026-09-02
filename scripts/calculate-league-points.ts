@@ -1,6 +1,7 @@
 import { config } from 'dotenv';
 import { createClient } from '@supabase/supabase-js';
 import { ScoringEngine, type ScoredPlayer } from '../src/lib/scoring';
+import { getLeagueConfig } from '../src/lib/league-config';
 
 config({ path: '.env.local' });
 
@@ -14,8 +15,11 @@ if (!supabaseUrl || !serviceRoleKey) {
 }
 
 const supabase = createClient(supabaseUrl, serviceRoleKey);
-const SEASON_ID = 96668;
-const LEAGUE = 'epl';
+const argumentsList = process.argv.slice(2);
+const leagueArgumentIndex = argumentsList.indexOf('--league');
+const LEAGUE = leagueArgumentIndex >= 0 ? argumentsList[leagueArgumentIndex + 1] || 'epl' : 'epl';
+const leagueConfig = getLeagueConfig(LEAGUE);
+const SEASON_ID = leagueConfig.seasonId;
 
 interface SquadRow {
   id: string;
@@ -107,10 +111,19 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
     `📊 Расчет тура ${gameweekId}${dryRun ? ' (DRY RUN)' : ''}...`,
   );
 
+  const { data: fixtures, error: fixturesError } = await supabase
+    .from('fixtures')
+    .select('id')
+    .eq('season_id', SEASON_ID)
+    .eq('round', gameweekId);
+
+  if (fixturesError) throw fixturesError;
+  const fixtureIds = (fixtures || []).map((fixture) => fixture.id);
+
   const { data: playerStats, error: statsError } = await supabase
     .from('player_match_stats')
     .select('player_id, points_earned, minutes_played')
-    .eq('gameweek_id', gameweekId);
+    .in('fixture_id', fixtureIds);
 
   if (statsError || !playerStats) {
     throw statsError || new Error('Не удалось загрузить статистику игроков');
@@ -136,7 +149,8 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
     .select(
       'id, user_id, starters, bench, captain_id, vice_captain_id, total_points, gameweek_id',
     )
-    .eq('season_id', SEASON_ID);
+    .eq('season_id', SEASON_ID)
+    .eq('league', LEAGUE);
 
   if (squadsError || !allSquadsData) {
     throw squadsError || new Error('Не удалось загрузить snapshots составов');
@@ -234,7 +248,8 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
           prediction_points: totals.predictionPoints,
           total_points: overallPoints,
         })
-        .eq('user_id', userId);
+        .eq('user_id', userId)
+        .eq('league', LEAGUE);
 
       if (teamUpdateError) throw teamUpdateError;
     }
@@ -251,16 +266,15 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
   );
 }
 
-const argumentsList = process.argv.slice(2);
 const gameweekArgument = argumentsList.find(
-  (argument) => !argument.startsWith('--'),
+  (argument, index) => !argument.startsWith('--') && index !== leagueArgumentIndex + 1,
 );
 const gameweekId = Number(gameweekArgument);
 const dryRun = argumentsList.includes('--dry-run');
 
 if (!Number.isInteger(gameweekId) || gameweekId < 1) {
   console.error(
-    'Использование: npx tsx scripts/calculate-league-points.ts <номер тура> [--dry-run]',
+    'Использование: npx tsx scripts/calculate-league-points.ts <номер тура> [--league epl|ucl] [--dry-run]',
   );
   process.exitCode = 1;
 } else {

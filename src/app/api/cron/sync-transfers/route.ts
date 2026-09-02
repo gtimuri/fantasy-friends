@@ -92,13 +92,18 @@ export async function GET() {
 
                     // 4. Обновляем команду тем, кто уже есть в базе
                     if (existingIds.length > 0) {
+                        const refreshedNames = playersArray
+                            .filter((p: any) => p.player?.id && existingIds.includes(p.player.id))
+                            .map((p: any) => ({
+                                id: p.player.id,
+                                name: p.player.fieldTranslations?.nameTranslation?.ru || p.player.name,
+                                short_name: p.player.fieldTranslations?.shortNameTranslation?.ru || p.player.shortName || p.player.name,
+                                team_id: team.id,
+                                last_synced_at: new Date().toISOString(),
+                            }));
                         const { data: updatedData } = await supabase
                             .from('players')
-                            .update({ 
-                                team_id: team.id, 
-                                last_synced_at: new Date().toISOString() 
-                            })
-                            .in('id', existingIds)
+                            .upsert(refreshedNames, { onConflict: 'id' })
                             .select('id');
                         
                         if (updatedData) totalUpdated += updatedData.length;

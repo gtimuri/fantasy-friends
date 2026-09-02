@@ -4,6 +4,8 @@ import { useEffect, useState, useMemo } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import Loader from '@/components/ui/loader'; 
 import { getRussianTeamName, getTeamLogoUrl } from '@/lib/team-names';
+import { useParams } from 'next/navigation';
+import { getLeagueConfig } from '@/lib/league-config';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -71,6 +73,8 @@ const normalizeMatchStats = (rawStats: any): MatchStats | null => {
 };
 
 export default function MatchesPage() {
+  const params = useParams();
+  const leagueConfig = getLeagueConfig(params.league);
   const [allFixtures, setAllFixtures] = useState<Fixture[]>([]);
   const [rounds, setRounds] = useState<number[]>([]);
   const [selectedRound, setSelectedRound] = useState<number | null>(null);
@@ -83,6 +87,7 @@ export default function MatchesPage() {
       const { data: fixData, error: fixturesError } = await supabase
         .from('fixtures')
         .select('id, round, start_time, home_score, away_score, status, is_top_match, stats, home_team_id, away_team_id, lineup, summary')
+        .eq('season_id', leagueConfig.seasonId)
         .order('start_time', { ascending: true });
 
       if (fixturesError) {
@@ -194,7 +199,7 @@ export default function MatchesPage() {
               <div className="flex justify-between items-center mb-4">
                 <div className="flex items-center gap-2">
                   <span className={`w-2.5 h-2.5 rounded-full ${isLive ? 'bg-red-500 animate-pulse' : 'bg-[#00e676]'}`} />
-                  <span className="text-xs font-black uppercase tracking-wider text-zinc-400">Премьер-лига • Тур {featuredMatch.round}</span>
+                  <span className="text-xs font-black uppercase tracking-wider text-zinc-400">{leagueConfig.label} • Тур {featuredMatch.round}</span>
                 </div>
                 <span className="bg-white/[0.08] text-zinc-300 text-[10px] font-extrabold px-3 py-1 rounded-xl uppercase border border-white/[0.06]">
                   Центральный матч
@@ -335,7 +340,7 @@ export default function MatchesPage() {
                   </svg>
                 </button>
 
-                <h2 className="text-sm font-black uppercase tracking-wider text-white">Премьер-лига</h2>
+                <h2 className="text-sm font-black uppercase tracking-wider text-white">{leagueConfig.label}</h2>
                 <p className="text-[10px] text-zinc-400 mt-0.5 font-bold">Тур {selectedMatch.round}</p>
 
                 <div className="flex items-center justify-between mt-6 px-4">
