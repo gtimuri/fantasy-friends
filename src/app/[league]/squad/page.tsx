@@ -944,18 +944,38 @@ export default function SquadPage() {
       setSavedCaptainId(cap);
       setSavedViceCaptainId(vice);
       setTransfersUsed(nextTransfersUsed);
-      setTransferWindowBaseline({
-        starters: [...starters],
-        bench: [...bench.map(id => id ?? null)],
-        captainId: cap ?? null,
-        viceCaptainId: vice ?? null,
-      });
       setUserTeamName(teamName);
       setIsTransferMode(false);
       setSwapSourceId(null);
       setTargetBenchIndex(null);
       setShowTeamNameModal(false);
     }
+  };
+
+  const handleExitTransferMode = async () => {
+    if (hasUnsavedChanges) {
+      if (!canSave || transferLimitExceeded) {
+        alert(`Нужно собрать полную команду из ${MAX_PLAYERS} игроков и не превысить лимит замен.`);
+        return;
+      }
+
+      const finalCap = captainId && starterIds.includes(captainId) ? captainId : starterIds[0] || null;
+      const finalVice = viceCaptainId && starterIds.includes(viceCaptainId) && viceCaptainId !== finalCap
+        ? viceCaptainId
+        : starterIds.find(id => id !== finalCap) || null;
+      await saveToDatabase(
+        userTeamName,
+        starterIds,
+        benchSlots.filter((id): id is number => id !== null),
+        finalCap,
+        finalVice,
+      );
+      return;
+    }
+
+    setIsTransferMode(false);
+    setSwapSourceId(null);
+    setTargetBenchIndex(null);
   };
 
   const handleUpdateTeamNameDirectly = async () => {
@@ -1302,21 +1322,8 @@ export default function SquadPage() {
             {isTransferMode || hasUnsavedChanges ? (
               <div className="flex gap-2">
                 <button onClick={handleSaveTeam} disabled={!canSave || isDeadlinePassed || transferLimitExceeded} className={`py-2.5 px-5 rounded-xl text-xs font-black uppercase tracking-wider transition shadow-lg ${(canSave && !isDeadlinePassed && !transferLimitExceeded) ? 'bg-[#00e676] text-black hover:bg-[#00c853] shadow-[0_0_20px_rgba(0,230,118,0.25)]' : 'bg-white/[0.05] text-zinc-500 cursor-not-allowed border border-white/[0.04]'}`}>Сохранить</button>
-                <button onClick={async () => {
-                  if (hasTransferLimit && transferWindowBaseline) {
-                    await resetTransferWindowToPreviousSquad();
-                    return;
-                  }
-
-                  setStarterIds([...savedStarterIds]);
-                  setBenchSlots([...savedBenchSlots]);
-                  setCaptainId(savedCaptainId);
-                  setViceCaptainId(savedViceCaptainId);
-                  setIsTransferMode(false);
-                  setSwapSourceId(null);
-                  setTargetBenchIndex(null);
-                }} className="py-2.5 px-4 rounded-xl text-xs font-black uppercase tracking-wider border border-white/[0.08] text-zinc-300 hover:bg-white/[0.05] transition">
-                  {hasUnsavedChanges ? 'Отменить' : 'Выйти'}
+                <button onClick={handleExitTransferMode} className="py-2.5 px-4 rounded-xl text-xs font-black uppercase tracking-wider border border-white/[0.08] text-zinc-300 hover:bg-white/[0.05] transition">
+                  Выйти
                 </button>
               </div>
             ) : (
