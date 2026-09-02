@@ -2,6 +2,7 @@
 
 import { X } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { useState } from 'react';
 
 // Типы для наших данных
 interface MatchResult {
@@ -11,6 +12,8 @@ interface MatchResult {
   score: string;
   goals: number;
   assists: number;
+  points: number;
+  pointsBreakdown: Array<{ label: string; value: number }>;
 }
 
 interface PlayerStats {
@@ -36,6 +39,8 @@ interface PlayerCardProps {
 }
 
 export default function PlayerCard({ player, onClose }: PlayerCardProps) {
+  const [expandedMatchId, setExpandedMatchId] = useState<string | null>(null);
+
   return (
     <motion.div 
       initial={{ opacity: 0, y: 20, scale: 0.95 }}
@@ -142,36 +147,73 @@ export default function PlayerCard({ player, onClose }: PlayerCardProps) {
             Последние матчи
           </h3>
           <div className="flex flex-col gap-3">
-            {player.recentMatches.map((match) => (
-              <div key={match.id} className="flex items-center justify-between p-3 rounded-2xl bg-gray-50 border border-gray-100 hover:bg-gray-100 transition-colors">
-                
-                {/* Результат и соперник */}
-                <div className="flex items-center gap-3">
-                  <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black text-white ${
-                    match.result === 'W' ? 'bg-[#00e676]' : match.result === 'L' ? 'bg-red-400' : 'bg-gray-400'
-                  }`}>
-                    {match.result}
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-black uppercase">{match.opponent}</p>
-                    <p className="text-[10px] font-bold text-gray-400 tracking-wider">{match.score}</p>
-                  </div>
-                </div>
+            {player.recentMatches.map((match) => {
+              const isExpanded = expandedMatchId === match.id;
 
-                {/* Действия игрока */}
-                <div className="flex items-center gap-4 text-right">
-                  <div className="flex flex-col items-end">
-                    <span className="text-sm font-black text-black">{match.goals}</span>
-                    <span className="text-[9px] font-bold text-gray-400 uppercase tracking-widest">Голы</span>
-                  </div>
-                  <div className="flex flex-col items-end">
-                    <span className="text-sm font-black text-black">{match.assists}</span>
-                    <span className="text-[9px] font-bold text-gray-400 uppercase tracking-widest">Пасы</span>
-                  </div>
-                </div>
+              return (
+                <div key={match.id} className="rounded-2xl bg-gray-50 border border-gray-100 overflow-hidden transition-colors hover:bg-gray-100">
+                  <button
+                    type="button"
+                    onClick={() => setExpandedMatchId(isExpanded ? null : match.id)}
+                    className="w-full flex items-center justify-between p-3 text-left"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black text-white shrink-0 ${
+                        match.result === 'W' ? 'bg-[#00e676]' : match.result === 'L' ? 'bg-red-400' : 'bg-gray-400'
+                      }`}>
+                        {match.result}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-black uppercase truncate">{match.opponent}</p>
+                        <p className="text-[10px] font-bold text-gray-400 tracking-wider">{match.score}</p>
+                      </div>
+                    </div>
 
-              </div>
-            ))}
+                    <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-4 text-right">
+                        <div className="flex flex-col items-end">
+                          <span className="text-sm font-black text-black">{match.goals}</span>
+                          <span className="text-[9px] font-bold text-gray-400 uppercase tracking-widest">Голы</span>
+                        </div>
+                        <div className="flex flex-col items-end">
+                          <span className="text-sm font-black text-black">{match.assists}</span>
+                          <span className="text-[9px] font-bold text-gray-400 uppercase tracking-widest">Пасы</span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <span className={`text-xs font-black ${match.points >= 0 ? 'text-black' : 'text-red-500'}`}>
+                          {match.points >= 0 ? '+' : ''}{match.points}
+                        </span>
+                        <span className="text-lg leading-none text-gray-400">{isExpanded ? '−' : '+'}</span>
+                      </div>
+                    </div>
+                  </button>
+
+                  {isExpanded && (
+                    <div className="border-t border-gray-200 bg-white px-3 py-2">
+                      <div className="mb-2 text-[9px] font-black uppercase tracking-widest text-gray-400">
+                        Что принесло очки
+                      </div>
+                      <div className="space-y-1.5">
+                        {match.pointsBreakdown.length > 0 ? (
+                          match.pointsBreakdown.map((item, index) => (
+                            <div key={`${match.id}-${item.label}-${index}`} className="flex items-center justify-between gap-2 text-[11px]">
+                              <span className="text-gray-600">{item.label}</span>
+                              <span className={`font-black ${item.value >= 0 ? 'text-emerald-600' : 'text-red-500'}`}>
+                                {item.value > 0 ? '+' : ''}{item.value}
+                              </span>
+                            </div>
+                          ))
+                        ) : (
+                          <div className="text-[11px] text-gray-500">Детализация по этому матчу пока недоступна.</div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>

@@ -38,7 +38,119 @@ export interface ScoredPlayer {
   minutesPlayed: number;
 }
 
+export interface ScoreBreakdownItem {
+  label: string;
+  value: number;
+}
+
 export class ScoringEngine {
+  static buildBreakdown(position: string, stats: Partial<RawPlayerStats>): ScoreBreakdownItem[] {
+    const normalizedPosition = POSITION_MAP[position] || position;
+    const s: RawPlayerStats = {
+      minutesPlayed: 0,
+      goals: 0,
+      assists: 0,
+      goalsConcededWhilePlaying: 0,
+      saves: 0,
+      penaltiesSaved: 0,
+      yellowCards: 0,
+      redCards: 0,
+      ownGoals: 0,
+      missedPenalties: 0,
+      errorLeadToAGoal: 0,
+      wonTackle: 0,
+      interceptionWon: 0,
+      totalClearance: 0,
+      outfielderBlock: 0,
+      keyPass: 0,
+      bigChanceCreated: 0,
+      ...stats,
+    };
+
+    const breakdown: ScoreBreakdownItem[] = [];
+
+    if (s.minutesPlayed > 0) {
+      breakdown.push({
+        label: 'Игровое время',
+        value: s.minutesPlayed >= 60 ? 2 : 1,
+      });
+    }
+
+    const goalPoints = { GK: 10, DEF: 6, MID: 5, FWD: 4 } as const;
+    if (s.goals > 0) {
+      breakdown.push({ label: `Голы (${s.goals})`, value: s.goals * goalPoints[normalizedPosition as keyof typeof goalPoints] });
+    }
+    if (s.assists > 0) {
+      breakdown.push({ label: `Пасы (${s.assists})`, value: s.assists * 3 });
+    }
+
+    if (s.minutesPlayed >= 60 && s.goalsConcededWhilePlaying === 0) {
+      const cleanSheetPoints = { GK: 4, DEF: 4, MID: 1, FWD: 0 } as const;
+      const cleanSheetValue = cleanSheetPoints[normalizedPosition as keyof typeof cleanSheetPoints] ?? 0;
+      if (cleanSheetValue > 0) {
+        breakdown.push({ label: 'Сухой матч', value: cleanSheetValue });
+      }
+    }
+
+    if (normalizedPosition === 'GK') {
+      if (s.saves > 0) {
+        breakdown.push({ label: `Сэйвы (${s.saves})`, value: Math.floor(s.saves / 3) });
+      }
+      if (s.penaltiesSaved > 0) {
+        breakdown.push({ label: `Пенальти вратаря (${s.penaltiesSaved})`, value: s.penaltiesSaved * 5 });
+      }
+      if (s.goalsConcededWhilePlaying > 0) {
+        breakdown.push({ label: `Пропущенные (${s.goalsConcededWhilePlaying})`, value: -Math.floor(s.goalsConcededWhilePlaying / 2) });
+      }
+    }
+
+    if (s.redCards > 0) {
+      breakdown.push({ label: 'Красная карточка', value: -3 });
+    } else if (s.yellowCards > 0) {
+      breakdown.push({ label: `Жёлтая карточка (${s.yellowCards})`, value: -s.yellowCards });
+    }
+
+    if (s.ownGoals > 0) {
+      breakdown.push({ label: `Автогол (${s.ownGoals})`, value: -s.ownGoals * 2 });
+    }
+    if (s.missedPenalties > 0) {
+      breakdown.push({ label: `Промах с пенальти (${s.missedPenalties})`, value: -s.missedPenalties * 2 });
+    }
+    if (s.errorLeadToAGoal > 0) {
+      breakdown.push({ label: `Ошибка, приведшая к голу (${s.errorLeadToAGoal})`, value: -s.errorLeadToAGoal * 2 });
+    }
+
+    let defBonus = 0;
+    if (normalizedPosition !== 'GK') {
+      const defScore = s.wonTackle + s.interceptionWon + s.totalClearance + s.outfielderBlock;
+
+      if (normalizedPosition === 'DEF') {
+        if (defScore >= 14) defBonus = 3;
+        else if (defScore >= 10) defBonus = 2;
+        else if (defScore >= 6) defBonus = 1;
+      } else {
+        if (defScore >= 10) defBonus = 3;
+        else if (defScore >= 7) defBonus = 2;
+        else if (defScore >= 4) defBonus = 1;
+      }
+    }
+
+    let creBonus = 0;
+    if (normalizedPosition !== 'GK') {
+      const creScore = s.keyPass + 2 * s.bigChanceCreated;
+      if (creScore >= 7) creBonus = 3;
+      else if (creScore >= 5) creBonus = 2;
+      else if (creScore >= 3) creBonus = 1;
+    }
+
+    const bonusValue = defBonus + creBonus;
+    if (bonusValue > 0) {
+      breakdown.push({ label: 'Защита / создание', value: bonusValue });
+    }
+
+    return breakdown.filter(item => item.value !== 0);
+  }
+
   static calculatePlayerPoints(position: Position, stats: Partial<RawPlayerStats>): number {
     const normalizedPosition = POSITION_MAP[position] || position;
     const s: RawPlayerStats = {

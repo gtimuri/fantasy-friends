@@ -11,6 +11,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 // Добавляем импорт иконок lucide-react для дизайна в стиле предиктов
 import { Info, X, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { getRussianTeamName, getTeamLogoUrl } from '@/lib/team-names';
+import { ScoringEngine } from '@/lib/scoring';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -315,6 +316,8 @@ export default function SquadPage() {
   const [transferWindowBaseline, setTransferWindowBaseline] = useState<{
     starters: number[];
     bench: Array<number | null>;
+    captainId: number | null;
+    viceCaptainId: number | null;
   } | null>(null);
 
   const router = useRouter();
@@ -365,6 +368,8 @@ export default function SquadPage() {
       score: string;
       goals: number;
       assists: number;
+      points: number;
+      pointsBreakdown: Array<{ label: string; value: number }>;
     }>;
   } | null>(null);
   
@@ -496,6 +501,8 @@ export default function SquadPage() {
             setTransferWindowBaseline({
               starters: baselineStarters,
               bench: Array.from({ length: 4 }, (_, index) => baselineBench[index] ?? null),
+              captainId: Number(previousSquad.captain_id) || null,
+              viceCaptainId: Number(previousSquad.vice_captain_id) || null,
             });
           }
         }
@@ -611,7 +618,27 @@ export default function SquadPage() {
 
       const { data: playerStats, error: statsError } = await supabase
         .from('player_match_stats')
-        .select('fixture_id, minutes_played, goals, assists, points_earned')
+        .select(`
+          fixture_id,
+          minutes_played,
+          goals,
+          assists,
+          goals_conceded,
+          saves,
+          penalties_saved,
+          yellow_cards,
+          red_cards,
+          own_goals,
+          missed_penalties,
+          error_lead_to_goal,
+          won_tackle,
+          interception_won,
+          total_clearance,
+          outfielder_block,
+          key_pass,
+          big_chance_created,
+          points_earned
+        `)
         .eq('player_id', infoPlayer!.id);
 
       if (statsError || !playerStats || playerStats.length === 0) {
@@ -639,6 +666,26 @@ export default function SquadPage() {
           const opponent = getRussianTeamName(opponentId, 'Соперник');
           const result: 'W' | 'L' | 'D' = teamScore > opponentScore ? 'W' : teamScore < opponentScore ? 'L' : 'D';
 
+          const matchStats = {
+            minutesPlayed: Number(stat.minutes_played || 0),
+            goals: Number(stat.goals || 0),
+            assists: Number(stat.assists || 0),
+            goalsConcededWhilePlaying: Number(stat.goals_conceded || 0),
+            saves: Number(stat.saves || 0),
+            penaltiesSaved: Number(stat.penalties_saved || 0),
+            yellowCards: Number(stat.yellow_cards || 0),
+            redCards: Number(stat.red_cards || 0),
+            ownGoals: Number(stat.own_goals || 0),
+            missedPenalties: Number(stat.missed_penalties || 0),
+            errorLeadToAGoal: Number(stat.error_lead_to_goal || 0),
+            wonTackle: Number(stat.won_tackle || 0),
+            interceptionWon: Number(stat.interception_won || 0),
+            totalClearance: Number(stat.total_clearance || 0),
+            outfielderBlock: Number(stat.outfielder_block || 0),
+            keyPass: Number(stat.key_pass || 0),
+            bigChanceCreated: Number(stat.big_chance_created || 0),
+          };
+
           return {
             id: String(stat.fixture_id),
             opponent,
@@ -648,6 +695,7 @@ export default function SquadPage() {
             assists: Number(stat.assists || 0),
             points: Number(stat.points_earned || 0),
             minutes_played: Number(stat.minutes_played || 0),
+            pointsBreakdown: ScoringEngine.buildBreakdown(infoPlayer!.position, matchStats),
           };
         })
         .filter(Boolean)
@@ -669,6 +717,8 @@ export default function SquadPage() {
             score: match!.score,
             goals: match!.goals,
             assists: match!.assists,
+            points: match!.points,
+            pointsBreakdown: match!.pointsBreakdown || [],
           })),
         });
       }
@@ -742,14 +792,16 @@ export default function SquadPage() {
     const baselineStarters = [...transferWindowBaseline.starters];
     const baselineBench = [null, null, null, null].map((_, i) => transferWindowBaseline.bench[i] ?? null);
     const baselineBenchIds = baselineBench.filter((id): id is number => id !== null);
+    const baselineCaptainId = transferWindowBaseline.captainId ?? null;
+    const baselineViceCaptainId = transferWindowBaseline.viceCaptainId ?? null;
 
     setStarterIds(baselineStarters);
     setBenchSlots(baselineBench);
-    setCaptainId(null);
-    setViceCaptainId(null);
+    setCaptainId(baselineCaptainId);
+    setViceCaptainId(baselineViceCaptainId);
     setTransfersUsed(0);
 
-    await saveToDatabase(userTeamName, baselineStarters, baselineBenchIds, null, null);
+    await saveToDatabase(userTeamName, baselineStarters, baselineBenchIds, baselineCaptainId, baselineViceCaptainId, 0);
   };
 
   const handleSaveTeam = () => {
@@ -783,8 +835,15 @@ export default function SquadPage() {
     saveToDatabase(userTeamName, starterIds, validBenchIds, finalCap, finalVice);
   };
 
-  const saveToDatabase = async (teamName: string, starters: number[], bench: number[], cap: number | null, vice: number | null) => {
-    const nextTransfersUsed = hasTransferLimit ? Math.max(transfersUsed, transferCount) : 0;
+  const saveToDatabase = async (
+    teamName: string,
+    starters: number[],
+    bench: number[],
+    cap: number | null,
+    vice: number | null,
+    transfersOverride?: number,
+  ) => {
+    const nextTransfersUsed = transfersOverride ?? (hasTransferLimit ? Math.max(transfersUsed, transferCount) : 0);
 
     const { error } = await supabase
       .from('user_teams')
@@ -814,6 +873,8 @@ export default function SquadPage() {
       setTransferWindowBaseline({
         starters: [...starters],
         bench: [...bench.map(id => id ?? null)],
+        captainId: cap ?? null,
+        viceCaptainId: vice ?? null,
       });
       setUserTeamName(teamName);
       setIsTransferMode(false);
