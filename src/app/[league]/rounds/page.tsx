@@ -30,6 +30,19 @@ interface Player {
   teams?: Team;
 }
 
+interface OtherSquad {
+  id: string;
+  userId: string;
+  nickname: string;
+  starters: Player[];
+  bench: Player[];
+  captainId: number | null;
+  viceCaptainId: number | null;
+  playerPoints: Record<number, number>;
+  points: number;
+  predictionPoints: number;
+}
+
 const JerseyIcon = ({
   primary = "#3b82f6",
   secondary = "#ffffff",
@@ -120,6 +133,9 @@ export default function RoundsPage() {
   const [historicalSquad, setHistoricalSquad] = useState<any>(null);
   const [gameweekPoints, setGameweekPoints] = useState<Record<number, number>>({});
   const [gameweekFixtures, setGameweekFixtures] = useState<Array<{ status: string | null }>>([]);
+  const [otherSquads, setOtherSquads] = useState<OtherSquad[]>([]);
+  const [showOtherSquads, setShowOtherSquads] = useState(false);
+  const [selectedOtherSquad, setSelectedOtherSquad] = useState<OtherSquad | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -172,6 +188,8 @@ setGameweekFixtures(fixturesData || []);
         .maybeSingle();
 
       const sourceData = snapshotData;
+
+      setOtherSquads([]);
 
       if (sourceData) {
         const normalizePlayerIds = (ids: unknown): number[] => {
@@ -242,10 +260,71 @@ if (allPlayerIds.length > 0) {
       } else {
         setHistoricalSquad(null);
       }
+
+      const snapshotTourFinished = Boolean(currentGwObj?.is_finished) || (
+        (fixturesData || []).length > 0 && (fixturesData || []).every(fixture => fixture.status === 'finished')
+      );
+      if (snapshotTourFinished) {
+        const { data: snapshots } = await supabase
+          .from('user_squads')
+          .select('id, user_id, starters, bench, captain_id, vice_captain_id, total_points, prediction_points')
+          .eq('league', leagueConfig.slug)
+          .eq('gameweek_id', selectedGwId)
+          .neq('user_id', session.user.id);
+
+        if (snapshots && snapshots.length > 0) {
+          const allIds = Array.from(new Set(
+            snapshots.flatMap(snapshot => [
+              ...(Array.isArray(snapshot.starters) ? snapshot.starters : []),
+              ...(Array.isArray(snapshot.bench) ? snapshot.bench : []),
+            ]).map(Number),
+          ));
+          const [{ data: playersData }, { data: profilesData }] = await Promise.all([
+            supabase.from('players').select('*, teams(id, name, logo_url)').in('id', allIds),
+            supabase.from('profiles').select('id, nickname').in('id', snapshots.map(snapshot => snapshot.user_id)),
+          ]);
+          const { data: pointsData } = fixtureIds.length > 0 && allIds.length > 0
+            ? await supabase
+                .from('player_match_stats')
+                .select('player_id, points_earned')
+                .in('fixture_id', fixtureIds)
+                .in('player_id', allIds)
+            : { data: [] };
+          const pointsMap: Record<number, number> = {};
+          (pointsData || []).forEach(stat => {
+            const playerId = Number(stat.player_id);
+            pointsMap[playerId] = (pointsMap[playerId] || 0) + Number(stat.points_earned || 0);
+          });
+          const playerMap = new Map((playersData || []).map(player => [
+            Number(player.id),
+            {
+              ...player,
+              teams: player.teams ? {
+                ...player.teams,
+                name: getRussianTeamName(player.teams.id, player.teams.name),
+                logo_url: getTeamLogoUrl(player.teams.id),
+              } : player.teams,
+            } as Player,
+          ]));
+          const profileMap = new Map((profilesData || []).map(profile => [profile.id, profile.nickname || 'Менеджер']));
+          setOtherSquads(snapshots.map(snapshot => ({
+            id: snapshot.id,
+            userId: snapshot.user_id,
+            nickname: profileMap.get(snapshot.user_id) || 'Менеджер',
+            starters: (Array.isArray(snapshot.starters) ? snapshot.starters : []).map(Number).map(id => playerMap.get(id)).filter((player): player is Player => Boolean(player)),
+            bench: (Array.isArray(snapshot.bench) ? snapshot.bench : []).map(Number).map(id => playerMap.get(id)).filter((player): player is Player => Boolean(player)),
+            captainId: snapshot.captain_id ? Number(snapshot.captain_id) : null,
+            viceCaptainId: snapshot.vice_captain_id ? Number(snapshot.vice_captain_id) : null,
+            playerPoints: pointsMap,
+            points: Number(snapshot.total_points || 0),
+            predictionPoints: Number(snapshot.prediction_points || 0),
+          })));
+        }
+      }
       setLoading(false);
     }
     fetchSquadSnapshot();
-  }, [selectedGwId]);
+  }, [selectedGwId, leagueConfig.slug]);
 
   const handlePrevGw = () => {
     if (!gameweeks.length || !selectedGwId) return;
@@ -279,6 +358,8 @@ if (allMatchesFinished) {
 } else if (deadlineTime && now >= deadlineTime) {
   statusText = 'Идет';
 }
+
+const tourFinished = isFinished || allMatchesFinished;
 
   const starterPlayers: Player[] = historicalSquad?.starters || [];
   const benchPlayers: Player[] = historicalSquad?.bench || [];
@@ -393,7 +474,7 @@ const pointsDisplay = isTourStarted && hasGameweekPoints
       <div className="w-full max-w-7xl px-4 space-y-6 relative z-10">
 
         <div className="flex justify-center">
-          <div className="bg-[#12141a]/80 backdrop-blur-xl px-6 py-3.5 rounded-2xl flex items-center gap-6 shadow-2xl border border-white/[0.06] w-full max-w-xl justify-between">
+          <div className="relative mb-12 bg-[#12141a]/80 backdrop-blur-xl px-6 py-3.5 rounded-2xl flex items-center gap-6 shadow-2xl border border-white/[0.06] w-full max-w-xl justify-between">
             <button onClick={handlePrevGw} className="p-2 hover:bg-white/[0.05] rounded-xl transition text-zinc-400 hover:text-white cursor-pointer">
               <ChevronLeft className="w-5 h-5" />
             </button>
@@ -406,6 +487,18 @@ const pointsDisplay = isTourStarted && hasGameweekPoints
                 {statusText}
               </p>
             </div>
+
+            {tourFinished && (
+              <button
+                onClick={() => {
+                  if (otherSquads.length > 0) setShowOtherSquads(true);
+                  else alert('За этот тур пока нет зафиксированных составов участников.');
+                }}
+                className="absolute left-1/2 top-full mt-2 -translate-x-1/2 whitespace-nowrap rounded-xl border border-[#00e676]/30 bg-[#00e676]/10 px-3 py-2 text-[10px] font-black uppercase tracking-wider text-[#00e676] hover:bg-[#00e676] hover:text-black transition"
+              >
+                Составы участников
+              </button>
+            )}
 
             <button onClick={handleNextGw} className="p-2 hover:bg-white/[0.05] rounded-xl transition text-zinc-400 hover:text-white cursor-pointer">
               <ChevronRight className="w-5 h-5" />
@@ -493,6 +586,30 @@ const pointsDisplay = isTourStarted && hasGameweekPoints
                   </p>
                 </div>
               </div>
+
+                {otherSquads.length > 0 && (
+                  <div className="mt-6 bg-[#12141a]/80 backdrop-blur-xl p-5 rounded-2xl border border-white/[0.06] shadow-2xl">
+                    <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
+                      <div>
+                        <h3 className="text-sm font-black uppercase tracking-wider text-white">Составы участников</h3>
+                        <p className="text-[10px] text-zinc-500 mt-1">Зафиксированные команды этого тура</p>
+                      </div>
+                      <span className="text-[10px] font-black uppercase text-[#00e676]">{otherSquads.length} команд</span>
+                    </div>
+                    <div className="mt-3 space-y-2">
+                      {otherSquads.map(squad => (
+                        <button
+                          key={squad.id}
+                          onClick={() => setSelectedOtherSquad(squad)}
+                          className="w-full flex items-center justify-between gap-3 rounded-xl border border-white/[0.05] bg-black/25 px-3 py-3 text-left hover:border-[#00e676]/40 hover:bg-[#00e676]/[0.04] transition"
+                        >
+                          <span className="truncate text-xs font-bold text-white">{squad.nickname}</span>
+                          <span className="shrink-0 text-xs font-black text-[#00e676]">{squad.points + squad.predictionPoints} очков</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
             </div>
 
           </div>
@@ -503,6 +620,76 @@ const pointsDisplay = isTourStarted && hasGameweekPoints
         )}
 
       </div>
+
+      {selectedOtherSquad && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md px-4 py-8 animate-fade-in">
+          <div className="bg-[#12141a] w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl border border-white/[0.08] shadow-2xl p-5">
+            <div className="flex items-center justify-between border-b border-white/[0.06] pb-4">
+              <div>
+                <h2 className="text-lg font-black uppercase tracking-wider text-white">{selectedOtherSquad.nickname}</h2>
+                <p className="text-xs text-zinc-500 mt-1">Состав за {currentGwObj?.name || `${selectedGwId} тур`}</p>
+              </div>
+              <button onClick={() => setSelectedOtherSquad(null)} className="p-2 rounded-xl bg-white/[0.04] text-zinc-400 hover:text-white transition">Закрыть</button>
+            </div>
+            <div className="mt-4 rounded-2xl border border-[#00e676]/20 bg-[#00e676]/[0.05] p-4 text-center">
+              <span className="text-[10px] font-black uppercase tracking-widest text-zinc-500">Итого за тур</span>
+              <div className="mt-1 text-3xl font-black text-[#00e676]">{selectedOtherSquad.points + selectedOtherSquad.predictionPoints}</div>
+              <div className="text-[11px] text-zinc-400">Состав: {selectedOtherSquad.points} • Предикты: +{selectedOtherSquad.predictionPoints}</div>
+            </div>
+            <div className="mt-5">
+              <h3 className="text-xs font-black uppercase tracking-widest text-zinc-400 mb-3">Стартовый состав</h3>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {selectedOtherSquad.starters.map(player => (
+                  <div key={player.id} className="rounded-xl border border-white/[0.06] bg-black/25 px-3 py-2">
+                    <div className="truncate text-xs font-bold text-white">{player.name}</div>
+                    <div className="mt-1 text-[10px] text-zinc-500">{getRuPosition(player.position)}{player.id === selectedOtherSquad.captainId ? ' • C' : player.id === selectedOtherSquad.viceCaptainId ? ' • V' : ''}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="mt-5">
+              <h3 className="text-xs font-black uppercase tracking-widest text-zinc-400 mb-3">Скамейка</h3>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {selectedOtherSquad.bench.map(player => (
+                  <div key={player.id} className="rounded-xl border border-white/[0.06] bg-black/20 px-3 py-2">
+                    <div className="truncate text-xs font-bold text-white">{player.name}</div>
+                    <div className="mt-1 text-[10px] text-zinc-500">{getRuPosition(player.position)}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showOtherSquads && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md px-4 py-8 animate-fade-in">
+          <div className="bg-[#12141a] w-full max-w-md max-h-[80vh] overflow-y-auto rounded-3xl border border-white/[0.08] shadow-2xl p-5">
+            <div className="flex items-center justify-between border-b border-white/[0.06] pb-4">
+              <div>
+                <h2 className="text-lg font-black uppercase tracking-wider text-white">Составы участников</h2>
+                <p className="text-xs text-zinc-500 mt-1">{currentGwObj?.name || `${selectedGwId} тур`}</p>
+              </div>
+              <button onClick={() => setShowOtherSquads(false)} className="p-2 rounded-xl bg-white/[0.04] text-zinc-400 hover:text-white transition">Закрыть</button>
+            </div>
+            <div className="mt-4 space-y-2">
+              {otherSquads.map(squad => (
+                <button
+                  key={squad.id}
+                  onClick={() => {
+                    setShowOtherSquads(false);
+                    setSelectedOtherSquad(squad);
+                  }}
+                  className="w-full flex items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-black/25 px-3 py-3 text-left hover:border-[#00e676]/40 hover:bg-[#00e676]/[0.04] transition"
+                >
+                  <span className="truncate text-sm font-bold text-white">{squad.nickname}</span>
+                  <span className="shrink-0 text-xs font-black text-[#00e676]">{squad.points + squad.predictionPoints} очков</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
