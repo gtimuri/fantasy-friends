@@ -2,6 +2,7 @@
 
 import PlayerAvatar from '@/components/PlayerAvatar';
 import PlayerCard from '@/components/PlayerCard';
+import UclPlayerCardV1 from '@/components/UclPlayerCardV1';
 import { useEffect, useState, useMemo, useId } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { useRouter, useParams } from 'next/navigation';
@@ -312,6 +313,7 @@ export default function SquadPage() {
   const params = useParams();
   const league = params.league as string;
   const leagueConfig = getLeagueConfig(league);
+  const isUclPlayerCardV1 = league === 'ucl' && process.env.NEXT_PUBLIC_UCL_PLAYER_CARD_V1 === 'true';
   const [currentGameweekId, setCurrentGameweekId] = useState<number>(1);
   const [hasPreviousSquad, setHasPreviousSquad] = useState(false);
   const [transfersUsed, setTransfersUsed] = useState(0);
@@ -363,9 +365,27 @@ export default function SquadPage() {
     points: number;
     games: number;
     wins: number;
+    minutes: number;
+    averagePoints: number;
+    seasonStats: {
+      saves: number | null;
+      cleanSheets: number | null;
+      penaltiesSaved: number | null;
+      goalsConceded: number | null;
+      tackles: number | null;
+      interceptions: number | null;
+      blocks: number | null;
+      clearances: number | null;
+      goals: number | null;
+      assists: number | null;
+      defence: number | null;
+      creativity: number | null;
+    };
     recentMatches: Array<{
       id: string;
       opponent: string;
+      opponentTeamId: number;
+      date: string;
       result: 'W' | 'L' | 'D';
       score: string;
       goals: number;
@@ -678,14 +698,24 @@ export default function SquadPage() {
   }, [router, league, leagueConfig]);
 
   useEffect(() => {
-    if (!infoPlayer) {
-      setPlayerCardData(null);
-      return;
-    }
+    if (!infoPlayer) return;
 
     let cancelled = false;
     async function loadPlayerCardData() {
-      setPlayerCardData(null);
+      const emptySeasonStats = {
+        saves: null,
+        cleanSheets: null,
+        penaltiesSaved: null,
+        goalsConceded: null,
+        tackles: null,
+        interceptions: null,
+        blocks: null,
+        clearances: null,
+        goals: null,
+        assists: null,
+        defence: null,
+        creativity: null,
+      };
 
       const { data: playerStats, error: statsError } = await supabase
         .from('player_match_stats')
@@ -713,19 +743,30 @@ export default function SquadPage() {
         .eq('player_id', infoPlayer!.id);
 
       if (statsError || !playerStats || playerStats.length === 0) {
-        if (!cancelled) setPlayerCardData({ points: infoPlayer!.total_points || 0, games: 0, wins: 0, recentMatches: [] });
+        if (!cancelled) {
+          setPlayerCardData({
+            points: infoPlayer!.total_points || 0,
+            games: 0,
+            wins: 0,
+            minutes: 0,
+            averagePoints: 0,
+            seasonStats: emptySeasonStats,
+            recentMatches: [],
+          });
+        }
         return;
       }
 
       const fixtureIds = playerStats.map(stat => Number(stat.fixture_id)).filter(Number.isInteger);
       const { data: fixtures } = await supabase
         .from('fixtures')
-        .select('id, home_team_id, away_team_id, home_score, away_score')
+        .select('id, start_time, home_team_id, away_team_id, home_score, away_score')
         .eq('season_id', leagueConfig.seasonId)
         .in('id', fixtureIds);
       const fixturesMap = new Map((fixtures || []).map(fixture => [Number(fixture.id), fixture]));
+      const seasonPlayerStats = playerStats.filter(stat => fixturesMap.has(Number(stat.fixture_id)));
 
-      const matches = playerStats
+      const matches = seasonPlayerStats
         .map(stat => {
           const fixture = fixturesMap.get(Number(stat.fixture_id));
           if (!fixture) return null;
@@ -760,6 +801,8 @@ export default function SquadPage() {
           return {
             id: String(stat.fixture_id),
             opponent,
+            opponentTeamId: Number(opponentId),
+            date: fixture.start_time || '',
             result,
             score: `${teamScore ?? 0}:${opponentScore ?? 0}`,
             goals: Number(stat.goals || 0),
@@ -772,19 +815,52 @@ export default function SquadPage() {
         })
         .filter(Boolean)
         .filter(match => Number(match!.minutes_played || 0) > 0)
-        .sort((a, b) => Number(b!.id) - Number(a!.id));
+        .sort((a, b) => new Date(b!.date).getTime() - new Date(a!.date).getTime());
 
       const totalPoints = matches.reduce((sum, match) => sum + (match?.points || 0), 0);
+      const totalMinutes = matches.reduce((sum, match) => sum + (match?.minutes || 0), 0);
       const wins = matches.filter(match => match?.result === 'W').length;
+      const normalizedPosition = infoPlayer!.position === 'G' ? 'GK'
+        : infoPlayer!.position === 'D' ? 'DEF'
+          : infoPlayer!.position === 'M' ? 'MID'
+            : infoPlayer!.position === 'F' ? 'FWD'
+              : infoPlayer!.position;
+
+      const sumField = (field: keyof (typeof seasonPlayerStats)[number]) =>
+        seasonPlayerStats.reduce((sum, stat) => sum + Number(stat[field] || 0), 0);
+
+      const seasonStats = {
+        saves: normalizedPosition === 'GK' ? sumField('saves') : null,
+        cleanSheets: normalizedPosition === 'GK'
+          ? seasonPlayerStats.filter(stat => Number(stat.minutes_played || 0) >= 60 && Number(stat.goals_conceded || 0) === 0).length
+          : null,
+        penaltiesSaved: normalizedPosition === 'GK' ? sumField('penalties_saved') : null,
+        goalsConceded: normalizedPosition === 'GK' ? sumField('goals_conceded') : null,
+        tackles: normalizedPosition === 'DEF' ? sumField('won_tackle') : null,
+        interceptions: normalizedPosition === 'DEF' ? sumField('interception_won') : null,
+        blocks: normalizedPosition === 'DEF' ? sumField('outfielder_block') : null,
+        clearances: normalizedPosition === 'DEF' ? sumField('total_clearance') : null,
+        goals: normalizedPosition === 'MID' || normalizedPosition === 'FWD' ? sumField('goals') : null,
+        assists: normalizedPosition === 'MID' || normalizedPosition === 'FWD' ? sumField('assists') : null,
+        defence: null,
+        creativity: null,
+      };
 
       if (!cancelled) {
         setPlayerCardData({
           points: Math.round(totalPoints * 10) / 10,
           games: matches.length,
           wins,
-          recentMatches: matches.slice(0, 3).map(match => ({
+          minutes: totalMinutes,
+          averagePoints: matches.length > 0
+            ? Math.round((totalPoints / matches.length) * 10) / 10
+            : 0,
+          seasonStats,
+          recentMatches: matches.map(match => ({
             id: match!.id,
             opponent: match!.opponent,
+            opponentTeamId: match!.opponentTeamId,
+            date: match!.date,
             result: match!.result,
             score: match!.score,
             goals: match!.goals,
@@ -799,7 +875,7 @@ export default function SquadPage() {
 
     loadPlayerCardData();
     return () => { cancelled = true; };
-  }, [infoPlayer]);
+  }, [infoPlayer, leagueConfig.seasonId]);
 
   const wouldSwapProduceValidLineup = (benchId: number, starterId: number): boolean => {
     const newStarterIds = starterIds.map(id => id === starterId ? benchId : id);
@@ -916,6 +992,11 @@ export default function SquadPage() {
     vice: number | null,
     transfersOverride?: number,
   ) => {
+    if (isUclPlayerCardV1) {
+      alert('LOCAL UCL PLAYER CARD PREVIEW: сохранение состава отключено.');
+      return;
+    }
+
     const nextTransfersUsed = transfersOverride ?? (hasTransferLimit ? Math.max(transfersUsed, transferCount) : 0);
 
     const { error } = await supabase
@@ -980,6 +1061,11 @@ export default function SquadPage() {
 
   const handleUpdateTeamNameDirectly = async () => {
     if (!tempTeamName.trim() || !user) return;
+    if (isUclPlayerCardV1) {
+      alert('LOCAL UCL PLAYER CARD PREVIEW: изменение названия команды отключено.');
+      return;
+    }
+
     const { error } = await supabase
       .from('user_teams')
       .update({ team_name: tempTeamName.trim() })
@@ -1161,6 +1247,7 @@ export default function SquadPage() {
       
       // Клик по существующему игроку
       if (!isTransferMode) {
+        setPlayerCardData(null);
         setInfoPlayer(player);
       } else {
         setActiveTab(expectedRole);
@@ -1198,7 +1285,7 @@ export default function SquadPage() {
         )}
 
         <button 
-          onClick={(e) => { e.stopPropagation(); setInfoPlayer(player); }} 
+          onClick={(e) => { e.stopPropagation(); setPlayerCardData(null); setInfoPlayer(player); }}
           className="absolute -top-2 -left-2 bg-blue-500/90 hover:bg-blue-500 text-white rounded-full w-5 h-5 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-lg z-30 text-[10px] font-black"
           title="Информация"
         >
@@ -1900,68 +1987,127 @@ export default function SquadPage() {
 
       {/* --- КАРТОЧКА ИГРОКА ПО ЦЕНТРУ --- */}
       {infoPlayer && (
-        <div className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in overflow-y-auto">
-          <div className="relative w-full max-w-md flex flex-col gap-4 my-auto">
-
-            <PlayerCard 
+        <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-hidden bg-black/80 p-2 backdrop-blur-md animate-fade-in sm:p-4">
+          {isUclPlayerCardV1 ? (
+            <UclPlayerCardV1
+              key={infoPlayer.id}
               player={{
-                firstName: infoPlayer.name.split(' ')[0] || '',
-                lastName: infoPlayer.name.split(' ').slice(1).join(' ') || '',
+                id: infoPlayer.id,
+                name: infoPlayer.name,
                 team: infoPlayer.teams?.name || 'Клуб не указан',
+                teamId: infoPlayer.team_id,
                 position: infoPlayer.position,
-                jerseyNumber: String(infoPlayer.jersey_number || '10'),
                 imageUrl: `/players/${infoPlayer.id}.png`,
                 points: playerCardData?.points ?? (infoPlayer.total_points || 0),
-                games: playerCardData?.games || 0,
-                wins: playerCardData?.wins || 0,
                 price: typeof infoPlayer.price === 'number' ? infoPlayer.price : undefined,
-                minutes: playerCardData?.recentMatches.reduce((sum, match) => sum + match.minutes, 0) ?? 0,
-                form: playerCardData && playerCardData.recentMatches.length > 0
-                  ? Number((playerCardData.recentMatches.reduce((sum, match) => sum + match.points, 0) / playerCardData.recentMatches.length).toFixed(1))
-                  : undefined,
-                nextMatch: upcomingFixtures[0]?.homeTeamId === infoPlayer.team_id ? upcomingFixtures[0].awayTeam : upcomingFixtures[0]?.homeTeam,
+                minutes: playerCardData?.minutes ?? 0,
+                averagePoints: playerCardData?.averagePoints ?? 0,
                 recentMatches: playerCardData?.recentMatches || [],
-                injury: isPlayerInjured(infoPlayer) ? {
-                  status: infoPlayer.injury_status || 'unavailable',
-                  reason: infoPlayer.injury_reason || undefined,
-                  returnDate: infoPlayer.injury_return_date || undefined,
-                } : null,
+                seasonStats: playerCardData?.seasonStats || {
+                  saves: null,
+                  cleanSheets: null,
+                  penaltiesSaved: null,
+                  goalsConceded: null,
+                  tackles: null,
+                  interceptions: null,
+                  blocks: null,
+                  clearances: null,
+                  goals: null,
+                  assists: null,
+                  defence: null,
+                  creativity: null,
+                },
               }}
               onClose={() => setInfoPlayer(null)}
+              isCaptain={captainId === infoPlayer.id}
+              isViceCaptain={viceCaptainId === infoPlayer.id}
+              canAssignLeadership={starterIds.includes(infoPlayer.id) && !isDeadlinePassed && !isTransferMode}
+              onCaptain={() => {
+                if (!starterIds.includes(infoPlayer.id) || isDeadlinePassed || isTransferMode) return;
+                if (captainId === infoPlayer.id) {
+                  setCaptainId(null);
+                  return;
+                }
+                if (viceCaptainId === infoPlayer.id) setViceCaptainId(null);
+                setCaptainId(infoPlayer.id);
+              }}
+              onViceCaptain={() => {
+                if (!starterIds.includes(infoPlayer.id) || isDeadlinePassed || isTransferMode) return;
+                if (viceCaptainId === infoPlayer.id) {
+                  setViceCaptainId(null);
+                  return;
+                }
+                if (captainId === infoPlayer.id) setCaptainId(null);
+                setViceCaptainId(infoPlayer.id);
+              }}
+              transferAction={isTransferMode ? {
+                selected: selectedPlayerIds.includes(infoPlayer.id),
+                disabled: isDeadlinePassed,
+                onToggle: () => {
+                  togglePlayerSelection(infoPlayer);
+                  setInfoPlayer(null);
+                },
+              } : undefined}
             />
+          ) : (
+            <div className="relative my-auto flex w-full max-w-md flex-col gap-4">
+              <PlayerCard
+                player={{
+                  firstName: infoPlayer.name.split(' ')[0] || '',
+                  lastName: infoPlayer.name.split(' ').slice(1).join(' ') || '',
+                  team: infoPlayer.teams?.name || 'Клуб не указан',
+                  position: infoPlayer.position,
+                  jerseyNumber: String(infoPlayer.jersey_number || '10'),
+                  imageUrl: `/players/${infoPlayer.id}.png`,
+                  points: playerCardData?.points ?? (infoPlayer.total_points || 0),
+                  games: playerCardData?.games || 0,
+                  wins: playerCardData?.wins || 0,
+                  price: typeof infoPlayer.price === 'number' ? infoPlayer.price : undefined,
+                  minutes: playerCardData?.minutes ?? 0,
+                  form: playerCardData?.averagePoints,
+                  nextMatch: upcomingFixtures[0]?.homeTeamId === infoPlayer.team_id ? upcomingFixtures[0].awayTeam : upcomingFixtures[0]?.homeTeam,
+                  recentMatches: playerCardData?.recentMatches || [],
+                  injury: isPlayerInjured(infoPlayer) ? {
+                    status: infoPlayer.injury_status || 'unavailable',
+                    reason: infoPlayer.injury_reason || undefined,
+                    returnDate: infoPlayer.injury_return_date || undefined,
+                  } : null,
+                }}
+                onClose={() => setInfoPlayer(null)}
+              />
 
-            <div className="bg-[#12141a] p-4 rounded-3xl border border-white/[0.08] shadow-2xl shrink-0">
-              {isTransferMode ? (
-                <button 
-                  disabled={isDeadlinePassed}
-                  onClick={() => { togglePlayerSelection(infoPlayer); setInfoPlayer(null); }}
-                  className={`w-full py-3.5 rounded-xl font-black text-xs uppercase tracking-wider transition shadow-lg ${isDeadlinePassed ? 'opacity-50 cursor-not-allowed bg-zinc-800 text-zinc-500' : selectedPlayerIds.includes(infoPlayer.id) ? 'bg-red-500/10 text-red-400 border border-red-500/30 hover:bg-red-500 hover:text-white' : 'bg-[#00e676] text-black hover:bg-[#00c853] shadow-[0_0_20px_rgba(0,230,118,0.25)]'}`}
-                >
-                  {selectedPlayerIds.includes(infoPlayer.id) ? 'Убрать из состава' : 'Добавить в состав'}
-                </button>
-              ) : (
-                starterIds.includes(infoPlayer.id) && !isDeadlinePassed ? (
-                  <div className="flex gap-2">
-                    <button onClick={() => { if (viceCaptainId === infoPlayer.id) setViceCaptainId(null); setCaptainId(infoPlayer.id); setInfoPlayer(null); }} className={`flex-1 py-3.5 rounded-xl font-black text-xs uppercase tracking-wider transition border ${captainId === infoPlayer.id ? 'bg-[#00e676] text-black border-[#00e676] shadow-[0_0_15px_rgba(0,230,118,0.25)]' : 'bg-transparent text-[#00e676] border-[#00e676]/40 hover:bg-[#00e676]/10'}`}>
-                      {captainId === infoPlayer.id ? 'Капитан (C)' : 'Сделать (C)'}
-                    </button>
-                    <button onClick={() => { if (captainId === infoPlayer.id) setCaptainId(null); setViceCaptainId(infoPlayer.id); setInfoPlayer(null); }} className={`flex-1 py-3.5 rounded-xl font-black text-xs uppercase tracking-wider transition border ${viceCaptainId === infoPlayer.id ? 'bg-white text-black border-white shadow-[0_0_15px_rgba(255,255,255,0.25)]' : 'bg-transparent text-white border-white/40 hover:bg-white/10'}`}>
-                      {viceCaptainId === infoPlayer.id ? 'Вице-кап (V)' : 'Сделать (V)'}
-                    </button>
-                  </div>
+              <div className="shrink-0 rounded-3xl border border-white/[0.08] bg-[#12141a] p-4 shadow-2xl">
+                {isTransferMode ? (
+                  <button
+                    disabled={isDeadlinePassed}
+                    onClick={() => { togglePlayerSelection(infoPlayer); setInfoPlayer(null); }}
+                    className={`w-full py-3.5 rounded-xl font-black text-xs uppercase tracking-wider transition shadow-lg ${isDeadlinePassed ? 'opacity-50 cursor-not-allowed bg-zinc-800 text-zinc-500' : selectedPlayerIds.includes(infoPlayer.id) ? 'bg-red-500/10 text-red-400 border border-red-500/30 hover:bg-red-500 hover:text-white' : 'bg-[#00e676] text-black hover:bg-[#00c853] shadow-[0_0_20px_rgba(0,230,118,0.25)]'}`}
+                  >
+                    {selectedPlayerIds.includes(infoPlayer.id) ? 'Убрать из состава' : 'Добавить в состав'}
+                  </button>
                 ) : (
-                  <div className="text-center text-zinc-500 text-[10px] uppercase font-black tracking-widest pt-1">
-                    {isDeadlinePassed
-                      ? 'Дедлайн прошёл, изменения запрещены'
-                      : selectedPlayerIds.includes(infoPlayer.id)
-                        ? 'Игрок на скамейке запасных'
-                        : 'Игрок не в составе'}
-                  </div>
-                )
-              )}
+                  starterIds.includes(infoPlayer.id) && !isDeadlinePassed ? (
+                    <div className="flex gap-2">
+                      <button onClick={() => { if (viceCaptainId === infoPlayer.id) setViceCaptainId(null); setCaptainId(infoPlayer.id); setInfoPlayer(null); }} className={`flex-1 py-3.5 rounded-xl font-black text-xs uppercase tracking-wider transition border ${captainId === infoPlayer.id ? 'bg-[#00e676] text-black border-[#00e676] shadow-[0_0_15px_rgba(0,230,118,0.25)]' : 'bg-transparent text-[#00e676] border-[#00e676]/40 hover:bg-[#00e676]/10'}`}>
+                        {captainId === infoPlayer.id ? 'Капитан (C)' : 'Сделать (C)'}
+                      </button>
+                      <button onClick={() => { if (captainId === infoPlayer.id) setCaptainId(null); setViceCaptainId(infoPlayer.id); setInfoPlayer(null); }} className={`flex-1 py-3.5 rounded-xl font-black text-xs uppercase tracking-wider transition border ${viceCaptainId === infoPlayer.id ? 'bg-white text-black border-white shadow-[0_0_15px_rgba(255,255,255,0.25)]' : 'bg-transparent text-white border-white/40 hover:bg-white/10'}`}>
+                        {viceCaptainId === infoPlayer.id ? 'Вице-кап (V)' : 'Сделать (V)'}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="pt-1 text-center text-[10px] font-black uppercase tracking-widest text-zinc-500">
+                      {isDeadlinePassed
+                        ? 'Дедлайн прошёл, изменения запрещены'
+                        : selectedPlayerIds.includes(infoPlayer.id)
+                          ? 'Игрок на скамейке запасных'
+                          : 'Игрок не в составе'}
+                    </div>
+                  )
+                )}
+              </div>
             </div>
-
-          </div>
+          )}
         </div>
       )}
 
