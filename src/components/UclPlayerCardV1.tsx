@@ -411,9 +411,11 @@ export default function UclPlayerCardV1({
               className="mb-3 h-11 w-11 sm:h-12 sm:w-12"
             />
             <div className="mb-3 flex items-center gap-2 text-sm font-black tracking-wide text-white/90">
-              <PositionIcon position={position} />
-              <span>{position}</span>
-            </div>
+  <PositionIcon position={position} />
+  <span>
+    {position === 'GK' ? 'ВР' : position === 'DEF' ? 'ЗЩ' : position === 'MID' ? 'ПЗ' : 'НП'}
+  </span>
+</div>
             <div
               ref={playerNameRef}
               className="max-w-full text-[25px] font-black uppercase leading-[0.95] tracking-[-0.035em] text-white sm:text-[30px]"
@@ -435,11 +437,11 @@ export default function UclPlayerCardV1({
         <div className="relative z-30 -mt-1 px-3 pb-4 sm:px-4">
           <div className="grid grid-cols-4 overflow-hidden rounded-xl border border-[#0d6ca6]/60 bg-[#001a36]/95 shadow-[0_8px_30px_rgba(0,0,0,0.28)]">
             {[
-              { label: 'ОЧКИ', value: player.points, accent: true },
-              { label: 'СР. ЗА МАТЧ', value: player.averagePoints.toFixed(1) },
-              { label: 'ЦЕНА', value: typeof player.price === 'number' ? `£${player.price.toFixed(1)}` : '—' },
-              { label: 'МИНУТЫ', value: player.minutes },
-            ].map((item, index) => (
+  { label: 'ОЧКИ', value: player.points, accent: true },
+  { label: 'СР. ЗА МАТЧ', value: player.averagePoints.toFixed(1) },
+  { label: 'ЦЕНА', value: typeof player.price === 'number' ? player.price.toFixed(1) : '—' },
+  { label: 'МИНУТЫ', value: player.minutes },
+].map((item, index) => (
               <div key={item.label} className={`px-1.5 py-3 text-center ${index > 0 ? 'border-l border-[#0d6ca6]/45' : ''}`}>
                 <div className={`text-[20px] font-black leading-none sm:text-[23px] ${item.accent ? 'text-[#00e6a7]' : 'text-white'}`}>
                   {item.value}
