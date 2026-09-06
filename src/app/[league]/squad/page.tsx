@@ -2003,6 +2003,10 @@ export default function SquadPage() {
                 minutes: playerCardData?.minutes ?? 0,
                 averagePoints: playerCardData?.averagePoints ?? 0,
                 recentMatches: playerCardData?.recentMatches || [],
+                injury: isPlayerInjured(infoPlayer) ? {
+                  reason: infoPlayer.injury_reason || undefined,
+                  returnDate: infoPlayer.injury_return_date || undefined,
+                } : null,
                 seasonStats: playerCardData?.seasonStats || {
                   saves: null,
                   cleanSheets: null,

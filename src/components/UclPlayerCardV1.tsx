@@ -5,6 +5,7 @@ import {
   BarChart3,
   ChevronDown,
   ChevronUp,
+  Cross,
   Crosshair,
   Crown,
   Diamond,
@@ -69,6 +70,10 @@ interface UclPlayerCardV1Props {
     averagePoints: number;
     recentMatches: UclPlayerCardV1Match[];
     seasonStats: UclPlayerCardV1SeasonStats;
+    injury?: {
+      reason?: string;
+      returnDate?: string;
+    } | null;
   };
   onClose: () => void;
   isCaptain: boolean;
@@ -132,6 +137,13 @@ function formatDate(value: string) {
     month: 'short',
     year: 'numeric',
   });
+}
+
+function formatInjuryReturnDate(value?: string) {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleDateString('ru-RU');
 }
 
 function displayBreakdownLabel(label: string) {
@@ -208,6 +220,7 @@ export default function UclPlayerCardV1({
   const playerNameRef = useRef<HTMLDivElement>(null);
 
   const position = POSITION_LABELS[player.position] || 'MID';
+  const injuryReturnDate = formatInjuryReturnDate(player.injury?.returnDate);
   useLayoutEffect(() => {
     const element = playerNameRef.current;
     if (!element) return;
@@ -452,6 +465,35 @@ export default function UclPlayerCardV1({
               </div>
             ))}
           </div>
+
+          {player.injury && (
+            <div className="mt-3 overflow-hidden rounded-xl border border-[#ff6577]/20 bg-[#001a36]/72">
+              <div className="flex items-start gap-3 px-3 py-3">
+                <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#ff6577]/30 bg-[#ff6577]/10 text-[#ff7182]">
+                  <Cross className="h-4 w-4" strokeWidth={2} />
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <div className="text-[9px] font-black uppercase tracking-[0.12em] text-[#ff7182]">
+                    Травма
+                  </div>
+
+                  {player.injury.reason && (
+                    <div className="mt-0.5 text-[13px] font-bold leading-snug text-white">
+                      {player.injury.reason}
+                    </div>
+                  )}
+
+                  {injuryReturnDate && (
+                    <div className="mt-1 text-[10px] font-medium leading-snug text-[#9fb3ca]">
+                      Ожидаемое возвращение:{' '}
+                      <span className="font-bold text-[#ff93a0]">{injuryReturnDate}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="mt-3 overflow-hidden rounded-xl border border-[#0d6ca6]/50 bg-[#001a36]/72">
             <div className="flex items-center justify-between px-3 py-3">
