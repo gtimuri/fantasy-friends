@@ -140,15 +140,32 @@ export default function RoundsPage() {
 
   useEffect(() => {
     async function fetchGameweeks() {
+      // Поддерживаем фильтрацию по лиге или сезону в зависимости от того, как устроена таблица gameweeks в базе
       let gameweeksQuery = supabase
         .from('gameweeks')
         .select('*')
         .order('id', { ascending: true })
         .limit(12);
-      gameweeksQuery = leagueConfig.slug === 'epl'
-        ? gameweeksQuery.or(`season_id.eq.${leagueConfig.seasonId},season_id.is.null`)
-        : gameweeksQuery.eq('season_id', leagueConfig.seasonId);
-      const { data } = await gameweeksQuery;
+
+      // Учитываем специфику лиги для корректной выборки туров
+      if (leagueConfig.slug === 'ucl') {
+        gameweeksQuery = gameweeksQuery.eq('league', 'ucl');
+      } else {
+        gameweeksQuery = gameweeksQuery.or(`season_id.eq.${leagueConfig.seasonId},season_id.is.null`);
+      }
+
+      let { data } = await gameweeksQuery;
+
+      // Если по первому условию ничего не нашлось, пробуем сделать универсальный запрос по league
+      if (!data || data.length === 0) {
+        const fallbackQuery = await supabase
+          .from('gameweeks')
+          .select('*')
+          .eq('league', leagueConfig.slug)
+          .order('id', { ascending: true })
+          .limit(12);
+        data = fallbackQuery.data;
+      }
 
       if (data && data.length > 0) {
         setGameweeks(data);
@@ -157,18 +174,20 @@ export default function RoundsPage() {
       }
     }
     fetchGameweeks();
-  }, []);
+  }, [leagueConfig.slug, leagueConfig.seasonId]);
 
   useEffect(() => {
     async function fetchSquadSnapshot() {
       if (!selectedGwId) return;
       setLoading(true);
 
+      const currentGwObj = gameweeks.find(gw => gw.id === selectedGwId);
+
       const { data: fixturesData } = await supabase
         .from('fixtures')
         .select('id, status')
         .eq('season_id', leagueConfig.seasonId)
-        .eq('round', gameweeks.find(gw => gw.id === selectedGwId)?.round || selectedGwId);
+        .eq('round', currentGwObj?.round || selectedGwId);
 
       setGameweekFixtures(fixturesData || []);
       const fixtureIds = (fixturesData || []).map(fixture => fixture.id);
@@ -187,11 +206,9 @@ export default function RoundsPage() {
         .eq('gameweek_id', selectedGwId)
         .maybeSingle();
 
-      const sourceData = snapshotData;
-
       setOtherSquads([]);
 
-      if (sourceData) {
+      if (snapshotData) {
         const normalizePlayerIds = (ids: unknown): number[] => {
           if (!Array.isArray(ids)) return [];
           return ids
@@ -199,14 +216,14 @@ export default function RoundsPage() {
             .filter(id => Number.isInteger(id));
         };
 
-        const starterIds = normalizePlayerIds(sourceData.starters);
-        const benchIds = normalizePlayerIds(sourceData.bench);
+        const starterIds = normalizePlayerIds(snapshotData.starters);
+        const benchIds = normalizePlayerIds(snapshotData.bench);
         const allPlayerIds = [...starterIds, ...benchIds];
         const playersMap = new Map<number, Player>();
 
         setGameweekPoints({});
 
-        if (allPlayerIds.length > 0) {
+        if (allPlayerIds.length > 0 && fixtureIds.length > 0) {
           const { data: statsData } = await supabase
             .from('player_match_stats')
             .select('player_id, points_earned')
@@ -215,15 +232,11 @@ export default function RoundsPage() {
 
           if (statsData) {
             const pointsByPlayer: Record<number, number> = {};
-
             statsData.forEach((stat) => {
               const playerId = Number(stat.player_id);
               const points = Number(stat.points_earned) || 0;
-
-              pointsByPlayer[playerId] =
-                (pointsByPlayer[playerId] || 0) + points;
+              pointsByPlayer[playerId] = (pointsByPlayer[playerId] || 0) + points;
             });
-
             setGameweekPoints(pointsByPlayer);
           }
         }
@@ -252,19 +265,19 @@ export default function RoundsPage() {
         setHistoricalSquad({
           starters,
           bench,
-          captain_id: sourceData.captain_id,
-          vice_captain_id: sourceData.vice_captain_id,
-          points: Number(sourceData.total_points || 0),
-          predictionPoints: Number(sourceData.prediction_points || 0)
+          captain_id: snapshotData.captain_id,
+          vice_captain_id: snapshotData.vice_captain_id,
+          points: Number(snapshotData.total_points || 0),
+          predictionPoints: Number(snapshotData.prediction_points || 0)
         });
       } else {
         setHistoricalSquad(null);
       }
 
-      const currentGwObj = gameweeks.find(gw => gw.id === selectedGwId);
       const snapshotTourFinished = Boolean(currentGwObj?.is_finished) || (
         (fixturesData || []).length > 0 && (fixturesData || []).every(fixture => fixture.status === 'finished')
       );
+      
       if (snapshotTourFinished) {
         const { data: snapshots } = await supabase
           .from('user_squads')
@@ -325,7 +338,7 @@ export default function RoundsPage() {
       setLoading(false);
     }
     fetchSquadSnapshot();
-  }, [selectedGwId, leagueConfig.slug]);
+  }, [selectedGwId, leagueConfig.slug, leagueConfig.seasonId, gameweeks]);
 
   const handlePrevGw = () => {
     if (!gameweeks.length || !selectedGwId) return;
@@ -413,7 +426,6 @@ export default function RoundsPage() {
           className="w-14 h-14 z-10"
         />
 
-        {/* --- ОБНОВЛЕННЫЙ ДИЗАЙН КАПИТАНА И ВИЦЕ-КАПИТАНА --- */}
         {isCaptain && !isBench && (
           <div className="absolute -top-1 right-1 bg-gradient-to-br from-[#00e676] to-[#00b35c] text-black text-[11px] font-black w-6 h-6 rounded-full flex items-center justify-center shadow-[0_0_15px_rgba(0,230,118,0.9)] z-30 ring-2 ring-black">
             C
@@ -453,7 +465,7 @@ export default function RoundsPage() {
 
   if (loading) return (
     <div className="min-h-screen bg-transparent flex items-center justify-center relative overflow-hidden">
-      <div className="fixed inset-0 bg-cover pointer-events-none z-0" style={{ backgroundImage: params?.league === 'ucl' ? "url('/ucl-bg-squad.png')" : "url('/wallpaper-team-epl.png')", backgroundPosition: 'center 15%' }} />
+      <div className="fixed inset-0 bg-cover pointer-events-none z-0" style={{ backgroundImage: leagueConfig.slug === 'ucl' ? "url('/ucl-bg-squad.png')" : "url('/wallpaper-team-epl.png')", backgroundPosition: 'center 15%' }} />
       <div className="fixed inset-0 bg-black/75 pointer-events-none z-0" />
       <div className="relative z-10">
         <Loader title="Загрузка тура" subtitle="Смотрим состав на поле..." size="lg" />
@@ -464,10 +476,11 @@ export default function RoundsPage() {
   return (
     <div className="min-h-screen bg-transparent font-sans text-gray-200 flex flex-col items-center pt-6 pb-20 overflow-x-hidden relative">
 
+      {/* Динамическая фоновая картинка для Лиги Чемпионов и АПЛ */}
       <div
         className="fixed inset-0 bg-cover pointer-events-none z-0"
         style={{
-          backgroundImage: params?.league === 'ucl' ? "url('/ucl-bg-squad.png')" : "url('/wallpaper-team-epl.png')",
+          backgroundImage: leagueConfig.slug === 'ucl' ? "url('/ucl-bg-squad.png')" : "url('/wallpaper-team-epl.png')",
           backgroundPosition: 'center 15%'
         }}
       />

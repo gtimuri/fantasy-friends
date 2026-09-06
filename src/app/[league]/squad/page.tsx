@@ -997,10 +997,7 @@ export default function SquadPage() {
     vice: number | null,
     transfersOverride?: number,
   ) => {
-    if (isUclPlayerCardV1) {
-      alert('LOCAL UCL PLAYER CARD PREVIEW: сохранение состава отключено.');
-      return;
-    }
+    // Убираем блокировку сохранения для UCL, чтобы состав успешно сохранялся в базу
 
     const nextTransfersUsed = transfersOverride ?? (hasTransferLimit ? Math.max(transfersUsed, transferCount) : 0);
 
@@ -1066,10 +1063,6 @@ export default function SquadPage() {
 
   const handleUpdateTeamNameDirectly = async () => {
     if (!tempTeamName.trim() || !user) return;
-    if (isUclPlayerCardV1) {
-      alert('LOCAL UCL PLAYER CARD PREVIEW: изменение названия команды отключено.');
-      return;
-    }
 
     const { error } = await supabase
       .from('user_teams')
