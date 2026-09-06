@@ -1,280 +1,539 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState, useRef } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { useEffect, useRef, useState, Suspense } from 'react';
 import { createClient } from '@supabase/supabase-js';
-import { motion, useScroll, useMotionValueEvent, Variants } from 'framer-motion';
-import { Shield, Swords, CalendarDays, Zap, Trophy, User, ArrowLeft } from 'lucide-react';
-import { Menu } from 'lucide-react';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 );
 
-const EXPAND_SCROLL_THRESHOLD = 80;
+type LeagueKey = 'epl' | 'ucl';
+type SectionKey = 'squad' | 'predictions' | 'rounds' | 'matches' | 'leagues';
 
-const containerVariants: Variants = {
-  expanded: {
-    y: 0,
-    opacity: 1,
-    width: '100%',
-    transition: {
-      width: { type: 'spring', damping: 20, stiffness: 250 },
-      y: { type: 'spring', damping: 18, stiffness: 250 },
-      opacity: { duration: 0.3 },
-      staggerChildren: 0.05,
-      delayChildren: 0.1,
-    },
+const ICON_ROOT = '/icons/navigation';
+
+const COMPETITIONS: Record<LeagueKey, {
+  label: string;
+  mobileLabel: string;
+  icon: string;
+  accent: string;
+}> = {
+  epl: {
+    label: 'АПЛ 26/27',
+    mobileLabel: 'АПЛ 26/27',
+    icon: `${ICON_ROOT}/competition-epl.png`,
+    accent: '#00e676',
   },
-  collapsed: {
-    y: 0,
-    opacity: 1,
-    width: '3.5rem',
-    transition: {
-      width: { type: 'spring', damping: 20, stiffness: 300 },
-      when: 'afterChildren',
-      staggerChildren: 0.05,
-      staggerDirection: -1,
-    },
+  ucl: {
+    label: 'Лига чемпионов 26/27',
+    mobileLabel: 'ЛЧ 26/27',
+    icon: `${ICON_ROOT}/competition-ucl.png`,
+    accent: '#1597ff',
   },
 };
 
-const itemVariants: Variants = {
-  expanded: { opacity: 1, x: 0, scale: 1, transition: { type: 'spring', damping: 15 } },
-  collapsed: { opacity: 0, x: -15, scale: 0.9, transition: { duration: 0.2 } },
-};
+const COMPETITION_LINKS: Array<{
+  section: SectionKey | 'leagues';
+  name: string;
+  icon: string;
+}> = [
+  { section: 'squad', name: 'Состав', icon: `${ICON_ROOT}/nav-squad.svg` },
+  { section: 'predictions', name: 'Предикты', icon: `${ICON_ROOT}/nav-predictions.svg` },
+  { section: 'rounds', name: 'Итоги', icon: `${ICON_ROOT}/nav-results.svg` },
+  { section: 'matches', name: 'Матчи', icon: `${ICON_ROOT}/nav-matches.png` },
+  { section: 'leagues', name: 'Лиги', icon: `${ICON_ROOT}/nav-leagues.svg` },
+];
 
-const collapsedIconVariants: Variants = {
-  expanded: { opacity: 0, scale: 0.5, transition: { duration: 0.2 } },
-  collapsed: {
-    opacity: 1,
-    scale: 1,
-    transition: { type: 'spring', damping: 15, stiffness: 300, delay: 0.2 },
-  },
-};
+function LockedIcon({
+  src,
+  className = 'h-5 w-5',
+}: {
+  src: string;
+  className?: string;
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`inline-block shrink-0 bg-current ${className}`}
+      style={{
+        WebkitMaskImage: `url("${src}")`,
+        maskImage: `url("${src}")`,
+        WebkitMaskRepeat: 'no-repeat',
+        maskRepeat: 'no-repeat',
+        WebkitMaskPosition: 'center',
+        maskPosition: 'center',
+        WebkitMaskSize: 'contain',
+        maskSize: 'contain',
+      }}
+    />
+  );
+}
 
-export default function Navbar() {
-  const pathname = usePathname();
-  const router = useRouter();
-  const [nickname, setNickname] = useState<string | null>(null);
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
-  const [isExpanded, setExpanded] = useState(true);
+function Brand() {
+  return (
+    <Link
+      href="/main"
+      className="group flex shrink-0 items-center gap-2 rounded-xl px-1.5 py-1 text-white transition hover:bg-white/[0.035]"
+      aria-label="Fantasy & Friends — на главную"
+    >
+      <img src="/logo.png" alt="" className="h-9 w-9 object-contain" />
+      <div className="hidden min-w-0 xl:block">
+        <div className="whitespace-nowrap text-[13px] font-black tracking-tight text-white">
+          Fantasy <span className="font-light text-[#00e676]">&</span> Friends
+        </div>
+        <div className="mt-[-1px] text-[7px] font-black uppercase tracking-[0.18em] text-zinc-500">
+          Fantasy Football
+        </div>
+      </div>
+    </Link>
+  );
+}
 
-  const { scrollY } = useScroll();
-  const lastScrollY = useRef(0);
-  const scrollPositionOnCollapse = useRef(0);
+function MobileBrand() {
+  return (
+    <Link
+      href="/main"
+      className="flex shrink-0 items-center gap-1.5 rounded-lg px-1 py-1 text-white"
+      aria-label="Fantasy & Friends — на главную"
+    >
+      <img src="/logo.png" alt="" className="h-8 w-8 object-contain" />
+      <span className="hidden text-[13px] font-black tracking-tight min-[380px]:inline">F&F</span>
+    </Link>
+  );
+}
 
-  useEffect(() => {
-    async function getSession() {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session?.user?.id) {
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('nickname, avatar_url')
-          .eq('id', session.user.id)
-          .single();
-        
-        setNickname(profile?.nickname || null);
-        setAvatarUrl(profile?.avatar_url || null);
-      }
+function ProfileAvatar({
+  avatarUrl,
+  nickname,
+  accent,
+}: {
+  avatarUrl: string | null;
+  nickname: string | null;
+  accent: string;
+}) {
+  return (
+    <span
+      className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-[#111827] text-[11px] font-black"
+      style={{ borderColor: `${accent}66`, color: accent }}
+    >
+      {avatarUrl ? (
+        <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
+      ) : (
+        nickname?.slice(0, 1).toUpperCase() || 'П'
+      )}
+    </span>
+  );
+}
+
+function Selector({
+  league,
+  dropdownOpen,
+  setDropdownOpen,
+  currentSection,
+  compact = false,
+  selectorRef,
+}: {
+  league: LeagueKey;
+  dropdownOpen: boolean;
+  setDropdownOpen: (open: boolean) => void;
+  currentSection: SectionKey;
+  compact?: boolean;
+  selectorRef: React.RefObject<HTMLDivElement | null>;
+}) {
+  const competition = COMPETITIONS[league];
+
+  const switchHref = (target: LeagueKey) => {
+    if (currentSection === 'leagues') {
+      return `/leagues?league=${target}`;
     }
-    getSession();
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
-      if (session?.user?.id) {
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('nickname, avatar_url')
-          .eq('id', session.user.id)
-          .single();
-        
-        setNickname(profile?.nickname || null);
-        setAvatarUrl(profile?.avatar_url || null);
-      } else {
-        setNickname(null);
-        setAvatarUrl(null);
-      }
-    });
+    const section: Exclude<SectionKey, 'leagues'> =
+      currentSection === 'squad' ||
+      currentSection === 'predictions' ||
+      currentSection === 'rounds' ||
+      currentSection === 'matches'
+        ? currentSection
+        : 'squad';
 
-    return () => { subscription.unsubscribe(); };
-  }, []);
-
-  useMotionValueEvent(scrollY, 'change', (latest) => {
-    const previous = lastScrollY.current;
-
-    if (isExpanded && latest > previous && latest > 120) {
-      setExpanded(false);
-      scrollPositionOnCollapse.current = latest;
-    } else if (!isExpanded && latest < previous && (scrollPositionOnCollapse.current - latest > EXPAND_SCROLL_THRESHOLD)) {
-      setExpanded(true);
-    }
-
-    lastScrollY.current = latest;
-  });
-
-  const handleNavClick = (e: React.MouseEvent) => {
-    if (!isExpanded) {
-      e.preventDefault();
-      e.stopPropagation();
-      setExpanded(true);
-    }
+    return `/${target}/${section}`;
   };
 
-  // 1. Скрываем навбар на лендинге и странице авторизации
+  return (
+    <div ref={selectorRef} className="relative min-w-0">
+      <button
+        type="button"
+        onClick={() => setDropdownOpen(!dropdownOpen)}
+        className={`flex min-w-0 items-center gap-2 rounded-xl border border-transparent text-left text-zinc-100 transition hover:border-white/[0.06] hover:bg-white/[0.04] ${
+          compact ? 'max-w-[190px] px-2 py-2' : 'px-3 py-2'
+        }`}
+        aria-haspopup="menu"
+        aria-expanded={dropdownOpen}
+      >
+        <LockedIcon
+          src={competition.icon}
+          className={compact ? 'h-[22px] w-[22px]' : 'h-[23px] w-[23px]'}
+        />
+        <span className={`min-w-0 truncate font-bold ${compact ? 'text-[11px] min-[380px]:text-xs' : 'text-[11px] xl:text-xs'}`}>
+          {compact ? competition.mobileLabel : competition.label}
+        </span>
+        <LockedIcon
+          src={`${ICON_ROOT}/nav-chevron-down.svg`}
+          className={`h-4 w-4 shrink-0 text-zinc-400 transition-transform duration-200 ${dropdownOpen ? 'rotate-180' : ''}`}
+        />
+      </button>
+
+      {dropdownOpen && (
+        <div
+          role="menu"
+          className={`absolute top-[calc(100%+10px)] z-[80] overflow-hidden rounded-2xl border border-white/[0.09] bg-[#061225]/[0.98] p-1.5 shadow-[0_20px_55px_rgba(0,0,0,0.6)] backdrop-blur-2xl ${
+            compact
+              ? 'left-1/2 w-[min(92vw,340px)] -translate-x-1/2'
+              : 'left-0 w-[310px]'
+          }`}
+        >
+          {(['ucl', 'epl'] as LeagueKey[]).map((target) => {
+            const item = COMPETITIONS[target];
+            const active = target === league;
+
+            return (
+              <a
+                key={target}
+                href={switchHref(target)}
+                role="menuitem"
+                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold text-zinc-200 transition hover:bg-white/[0.055]"
+              >
+                <span style={{ color: item.accent }}>
+                  <LockedIcon src={item.icon} className="h-6 w-6" />
+                </span>
+                <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                {active && (
+                  <span className="text-sm font-black" style={{ color: item.accent }}>
+                    ✓
+                  </span>
+                )}
+              </a>
+            );
+          })}
+
+          <div className="my-1 border-t border-white/[0.07]" />
+
+          <a
+            href="/main"
+            role="menuitem"
+            className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold text-zinc-300 transition hover:bg-white/[0.055] hover:text-white"
+          >
+            <LockedIcon src={`${ICON_ROOT}/nav-home.svg`} className="h-6 w-6" />
+            <span>Главная</span>
+          </a>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function NavbarContent() {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const [nickname, setNickname] = useState<string | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const selectorRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadProfile() {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (!active) return;
+
+      if (!session?.user?.id) {
+        setNickname(null);
+        setAvatarUrl(null);
+        return;
+      }
+
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('nickname, avatar_url')
+        .eq('id', session.user.id)
+        .single();
+
+      if (!active) return;
+      setNickname(profile?.nickname || null);
+      setAvatarUrl(profile?.avatar_url || null);
+    }
+
+    loadProfile();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session?.user?.id) {
+        setNickname(null);
+        setAvatarUrl(null);
+        return;
+      }
+
+      void supabase
+        .from('profiles')
+        .select('nickname, avatar_url')
+        .eq('id', session.user.id)
+        .single()
+        .then(({ data: profile }) => {
+          if (!active) return;
+          setNickname(profile?.nickname || null);
+          setAvatarUrl(profile?.avatar_url || null);
+        });
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    setDropdownOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setDropdownOpen(false);
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
+
   if (pathname === '/' || pathname === '/auth') return null;
 
-  // 2. Логика контекстных меню
-  const isGlobalContext = pathname === '/main' || pathname === '/leagues' || pathname === '/rating';
-  const pathSegments = pathname.split('/').filter(Boolean);
-  const currentLeague = !isGlobalContext && pathSegments.length > 0 && pathSegments[0] !== 'profile' ? pathSegments[0] : null;
+  const segments = pathname.split('/').filter(Boolean);
+  const routeLeague: LeagueKey | null =
+    segments[0] === 'epl' || segments[0] === 'ucl' ? (segments[0] as LeagueKey) : null;
 
-  const globalLinks = [
-    { name: 'Турниры', path: '/main', icon: Zap },
-    { name: 'Рейтинг', path: '/leagues', icon: Trophy },
-  ];
+  const queryLeague = searchParams.get('league');
+  const contextualLeague: LeagueKey | null =
+    pathname === '/leagues' && (queryLeague === 'epl' || queryLeague === 'ucl')
+      ? queryLeague
+      : null;
 
-  const tournamentLinks = currentLeague ? [
-    { name: 'Команда', path: `/${currentLeague}/squad`, icon: Shield },
-    { name: 'Туры', path: `/${currentLeague}/rounds`, icon: Swords },        // Иконка мечей для Туров
-    { name: 'Матчи', path: `/${currentLeague}/matches`, icon: CalendarDays }, // Иконка календаря для Матчей
-  ] : [];
+  const league: LeagueKey | null = routeLeague || contextualLeague;
 
-  const activeLinks = (isGlobalContext || !currentLeague) ? globalLinks : tournamentLinks;
+  const currentSection: SectionKey =
+    pathname === '/leagues' && contextualLeague
+      ? 'leagues'
+      : routeLeague &&
+          (segments[1] === 'squad' ||
+            segments[1] === 'predictions' ||
+            segments[1] === 'rounds' ||
+            segments[1] === 'matches')
+        ? (segments[1] as SectionKey)
+        : 'squad';
+
+  const accent = league ? COMPETITIONS[league].accent : '#00e676';
+
+  const globalActive =
+    pathname === '/main'
+      ? 'main'
+      : pathname === '/leagues'
+        ? 'leagues'
+        : pathname === '/profile'
+          ? 'profile'
+          : null;
+
+  const competitionHref = (section: SectionKey | 'leagues') =>
+    section === 'leagues' ? `/leagues?league=${league}` : `/${league}/${section}`;
 
   return (
-    <div className="fixed top-5 left-0 w-full z-50 flex justify-center px-4 md:px-8 pointer-events-none">
-      <motion.nav
-        initial={{ y: -80, opacity: 0 }}
-        animate={isExpanded ? 'expanded' : 'collapsed'}
-        variants={containerVariants}
-        whileHover={!isExpanded ? { scale: 1.05 } : {}}
-        whileTap={!isExpanded ? { scale: 0.95 } : {}}
-        onClick={handleNavClick}
-        className={`pointer-events-auto relative flex items-center overflow-hidden rounded-full h-[56px] max-w-7xl bg-[#0a0a0a]/90 backdrop-blur-xl border border-white/[0.08] shadow-[0_8px_32px_rgba(0,0,0,0.5),0_0_0_1px_rgba(255,255,255,0.04)] ${
-          !isExpanded ? 'cursor-pointer' : ''
-        }`}
-      >
-        <motion.div
-          className={`flex items-center justify-between w-full h-full px-3 ${!isExpanded ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
-        >
-          {/* 1. ЛЕВЫЙ КРАЙ */}
-          <motion.div 
-            variants={itemVariants} 
-            className="flex-1 flex justify-start pl-1"
-          >
-            {currentLeague ? (
-              <motion.button
-                onClick={() => router.push('/main')}
-                whileHover={{ scale: 1.05, y: -1 }}
-                whileTap={{ scale: 0.95 }}
-                className="group flex items-center gap-2 px-3 py-2 rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] text-zinc-300 hover:text-white transition-all duration-300 border border-white/[0.06] cursor-pointer"
-                title="На главную страницу"
-              >
-                <div className="w-7 h-7 rounded-lg bg-[#00e676]/10 border border-[#00e676]/30 flex items-center justify-center text-[#00e676] transition-transform duration-300 group-hover:scale-110">
-                  <ArrowLeft className="w-4 h-4" />
-                </div>
-                <span className="text-xs font-extrabold uppercase tracking-wider pr-1">Главная</span>
-              </motion.button>
-            ) : (
-              <motion.div 
-                whileHover={{ scale: 1.05, y: -1 }}
-                whileTap={{ scale: 0.95 }}
-              >
-                <Link href="/main" className="flex items-center gap-2.5 group w-fit p-1.5 rounded-2xl hover:bg-white/[0.04] transition-all duration-300">
-                  <div className="w-8 h-8 flex items-center justify-center transition-all duration-300 ease-out group-hover:scale-110 group-hover:-rotate-6 group-hover:drop-shadow-[0_0_12px_rgba(0,230,118,0.4)]">
-                    <img src="/logo.png" alt="Logo" className="w-full h-full object-contain" />
-                  </div>
-                  <span className="text-white font-bold text-sm tracking-tight whitespace-nowrap transition-all duration-300 group-hover:drop-shadow-[0_0_8px_rgba(255,255,255,0.4)]">
-                    Fantasy <span className="text-[#00e676] font-light group-hover:drop-shadow-[0_0_8px_rgba(0,230,118,0.6)]">&</span> Friends
-                  </span>
-                </Link>
-              </motion.div>
-            )}
-          </motion.div>
+    <>
+      <header className="fixed left-0 top-4 z-50 hidden w-full px-4 lg:block">
+        <nav className="mx-auto flex h-16 w-full max-w-[1440px] items-center rounded-[20px] border border-white/[0.08] bg-[#050b14]/[0.91] px-3 shadow-[0_12px_40px_rgba(0,0,0,0.42)] backdrop-blur-2xl">
+          <Brand />
 
-          {/* 2. ЦЕНТР (Меню - Динамическое) */}
-          <motion.div className="flex items-center justify-center gap-1 flex-shrink-0">
-            {activeLinks.map((item) => {
-              const isActive = pathname === item.path || pathname.startsWith(item.path);
-              const Icon = item.icon;
-              return (
-                <motion.div 
-                  key={item.path} 
-                  variants={itemVariants}
-                  whileHover={{ scale: 1.05, y: -1 }}
-                  whileTap={{ scale: 0.95 }}
-                >
-                  <Link
-                    href={item.path}
-                    className={`group relative flex items-center gap-2 px-4 py-2 rounded-full text-xs font-extrabold uppercase tracking-wider transition-all duration-300 whitespace-nowrap overflow-hidden ${
-                      isActive
-                        ? 'bg-[#00e676] text-black shadow-[0_0_20px_rgba(0,230,118,0.4)]'
-                        : 'text-zinc-400 hover:text-white hover:bg-white/[0.08] hover:shadow-[0_4px_15px_rgba(0,0,0,0.4)]'
-                    }`}
-                  >
-                    <Icon 
-                      className={`w-4 h-4 transition-all duration-300 ease-out ${
-                        isActive 
-                          ? '' 
-                          : 'group-hover:scale-125 group-hover:-rotate-6 group-hover:text-[#00e676] group-hover:drop-shadow-[0_0_8px_rgba(0,230,118,0.5)]'
-                      }`} 
-                      strokeWidth={2.5} 
-                    />
-                    <span className="relative z-10 transition-colors duration-300">
-                      {item.name}
-                    </span>
-                  </Link>
-                </motion.div>
-              );
-            })}
-          </motion.div>
+          <div className="mx-3 h-8 w-px shrink-0 bg-white/[0.09]" />
 
-          {/* 3. ПРАВЫЙ КРАЙ (Профиль) */}
-          <motion.div 
-            variants={itemVariants} 
-            className="flex-1 flex justify-end pr-1"
-            whileHover={{ scale: 1.05, y: -1 }}
-            whileTap={{ scale: 0.95 }}
-          >
-            <Link
-              href="/profile"
-              className={`group relative flex items-center gap-2.5 px-3 py-1.5 rounded-full transition-all duration-300 w-fit ${
-                pathname === '/profile'
-                  ? 'bg-white/[0.1] text-white shadow-[0_0_12px_rgba(0,230,118,0.15)]'
-                  : 'text-zinc-400 hover:text-white hover:bg-white/[0.08] hover:shadow-[0_4px_15px_rgba(0,0,0,0.4)]'
-              }`}
-            >
-              <div className="w-8 h-8 flex items-center justify-center flex-shrink-0 transition-all duration-300 ease-out group-hover:scale-110 group-hover:rotate-6">
-                {avatarUrl ? (
-                  <img
-                    src={avatarUrl}
-                    alt="avatar"
-                    className={`w-full h-full object-contain rounded-full transition-all duration-300 ${pathname !== '/profile' ? 'group-hover:drop-shadow-[0_0_10px_rgba(0,230,118,0.4)] group-hover:border group-hover:border-[#00e676]/50' : ''}`}
-                  />
-                ) : (
-                  <div className={`w-full h-full rounded-full overflow-hidden border border-white/[0.06] bg-gradient-to-tr from-zinc-800 to-zinc-700 flex items-center justify-center text-[10px] font-bold text-[#00e676] transition-all duration-300 ${pathname !== '/profile' ? 'group-hover:border-[#00e676]/60 group-hover:shadow-[0_0_15px_rgba(0,230,118,0.3)]' : ''}`}>
-                    {nickname ? nickname[0].toUpperCase() : <User className={`w-3.5 h-3.5 transition-all duration-300 ${pathname !== '/profile' ? 'group-hover:text-[#00e676] group-hover:scale-125' : ''}`} />}
-                  </div>
-                )}
+          {league ? (
+            <>
+              <Selector
+                league={league}
+                dropdownOpen={dropdownOpen}
+                setDropdownOpen={setDropdownOpen}
+                currentSection={currentSection}
+                selectorRef={selectorRef}
+              />
+
+              <div className="ml-3 flex min-w-0 flex-1 items-stretch justify-center">
+                {COMPETITION_LINKS.map((item) => {
+                  const active = currentSection === item.section;
+
+                  return (
+                    <Link
+                      key={item.section}
+                      href={competitionHref(item.section)}
+                      className="group relative flex min-w-0 flex-1 items-center justify-center gap-2 px-2 text-[11px] font-bold text-zinc-400 transition-colors hover:text-white xl:px-3 xl:text-xs"
+                      style={{ color: active ? accent : undefined }}
+                    >
+                      <LockedIcon src={item.icon} className="h-5 w-5" />
+                      <span className="truncate">{item.name}</span>
+                      <span
+                        className="absolute bottom-0 left-1/2 h-[2.5px] -translate-x-1/2 rounded-full transition-all duration-200"
+                        style={{
+                          width: active ? '72%' : '0%',
+                          backgroundColor: accent,
+                          boxShadow: active ? `0 0 12px ${accent}88` : undefined,
+                        }}
+                      />
+                    </Link>
+                  );
+                })}
               </div>
-              <span className={`text-xs font-bold hidden sm:inline max-w-[100px] truncate transition-colors duration-300 ${pathname === '/profile' ? 'text-white' : 'group-hover:text-white'}`}>
-                {nickname || 'Профиль'}
-              </span>
-            </Link>
-          </motion.div>
-        </motion.div>
 
-        {/* Гамбургер для свернутого состояния */}
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <motion.div variants={collapsedIconVariants} animate={isExpanded ? 'expanded' : 'collapsed'}>
-            <div className="w-9 h-9 rounded-full bg-[#00e676]/10 border border-[#00e676]/25 flex items-center justify-center shadow-[0_0_15px_rgba(0,230,118,0.15)] pointer-events-auto">
-              <Menu className="w-4 h-4 text-[#00e676]" />
-            </div>
-          </motion.div>
-        </div>
-      </motion.nav>
-    </div>
+              <div className="mx-3 h-8 w-px shrink-0 bg-white/[0.09]" />
+            </>
+          ) : (
+            <>
+              <div className="flex min-w-0 flex-1 items-stretch justify-center">
+                {[
+                  { key: 'main', label: 'Турниры', href: '/main', icon: `${ICON_ROOT}/nav-home.svg` },
+                  { key: 'leagues', label: 'Лиги', href: '/leagues', icon: `${ICON_ROOT}/nav-leagues.svg` },
+                ].map((item) => {
+                  const active = globalActive === item.key;
+
+                  return (
+                    <Link
+                      key={item.key}
+                      href={item.href}
+                      className="group relative flex min-w-[140px] items-center justify-center gap-2 px-5 text-xs font-bold text-zinc-400 transition-colors hover:text-white"
+                      style={{ color: active ? accent : undefined }}
+                    >
+                      <LockedIcon src={item.icon} className="h-5 w-5" />
+                      <span>{item.label}</span>
+                      <span
+                        className="absolute bottom-0 left-1/2 h-[2.5px] -translate-x-1/2 rounded-full transition-all duration-200"
+                        style={{
+                          width: active ? '72%' : '0%',
+                          backgroundColor: accent,
+                          boxShadow: active ? `0 0 12px ${accent}88` : undefined,
+                        }}
+                      />
+                    </Link>
+                  );
+                })}
+              </div>
+
+              <div className="mx-3 h-8 w-px shrink-0 bg-white/[0.09]" />
+            </>
+          )}
+
+          <Link
+            href="/profile"
+            className="group flex shrink-0 items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-zinc-300 transition hover:bg-white/[0.04] hover:text-white"
+            style={{ color: globalActive === 'profile' ? accent : undefined }}
+          >
+            <ProfileAvatar avatarUrl={avatarUrl} nickname={nickname} accent={accent} />
+            <span className="hidden max-w-[100px] truncate text-xs font-bold xl:inline">
+              {nickname || 'Профиль'}
+            </span>
+            <LockedIcon src={`${ICON_ROOT}/nav-chevron-down.svg`} className="hidden h-4 w-4 text-zinc-500 xl:inline-block" />
+          </Link>
+        </nav>
+      </header>
+
+      <header className="fixed left-0 top-3 z-50 w-full px-3 lg:hidden">
+        <nav className="mx-auto flex h-[58px] w-full max-w-[720px] items-center rounded-[18px] border border-white/[0.08] bg-[#050b14]/[0.94] px-2.5 shadow-[0_10px_34px_rgba(0,0,0,0.42)] backdrop-blur-2xl">
+          <MobileBrand />
+
+          <div className="mx-2 h-7 w-px shrink-0 bg-white/[0.08]" />
+
+          <div className="flex min-w-0 flex-1 justify-center">
+            {league ? (
+              <Selector
+                league={league}
+                dropdownOpen={dropdownOpen}
+                setDropdownOpen={setDropdownOpen}
+                currentSection={currentSection}
+                compact
+                selectorRef={selectorRef}
+              />
+            ) : (
+              <div className="flex min-w-0 items-center justify-center gap-1">
+                <Link
+                  href="/main"
+                  className="relative rounded-lg px-2.5 py-2 text-[11px] font-bold text-zinc-400"
+                  style={{ color: globalActive === 'main' ? accent : undefined }}
+                >
+                  Турниры
+                </Link>
+                <Link
+                  href="/leagues"
+                  className="relative rounded-lg px-2.5 py-2 text-[11px] font-bold text-zinc-400"
+                  style={{ color: globalActive === 'leagues' ? accent : undefined }}
+                >
+                  Лиги
+                </Link>
+              </div>
+            )}
+          </div>
+
+          <Link
+            href="/profile"
+            className="ml-2 shrink-0 rounded-full"
+            aria-label="Профиль"
+          >
+            <ProfileAvatar avatarUrl={avatarUrl} nickname={nickname} accent={accent} />
+          </Link>
+        </nav>
+      </header>
+
+      {league && (
+        <nav
+          className="fixed bottom-[max(8px,env(safe-area-inset-bottom))] left-1/2 z-50 flex h-[66px] w-[calc(100%-16px)] max-w-[560px] -translate-x-1/2 items-stretch overflow-hidden rounded-[22px] border border-white/[0.09] bg-[#050b14]/[0.96] px-1 shadow-[0_14px_42px_rgba(0,0,0,0.55)] backdrop-blur-2xl lg:hidden"
+          aria-label="Навигация турнира"
+        >
+          {COMPETITION_LINKS.map((item) => {
+            const active = currentSection === item.section;
+
+            return (
+              <Link
+                key={item.section}
+                href={competitionHref(item.section)}
+                className="relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-zinc-400 transition-colors"
+                style={{ color: active ? accent : undefined }}
+              >
+                <LockedIcon src={item.icon} className="h-[22px] w-[22px]" />
+                <span className="max-w-full truncate text-[9px] font-bold min-[380px]:text-[10px]">
+                  {item.name}
+                </span>
+                <span
+                  className="absolute bottom-0 left-1/2 h-[2.5px] -translate-x-1/2 rounded-full transition-all duration-200"
+                  style={{
+                    width: active ? '68%' : '0%',
+                    backgroundColor: accent,
+                    boxShadow: active ? `0 0 12px ${accent}88` : undefined,
+                  }}
+                />
+              </Link>
+            );
+          })}
+        </nav>
+      )}
+    </>
+  );
+}
+
+export default function Navbar() {
+  return (
+    <Suspense fallback={null}>
+      <NavbarContent />
+    </Suspense>
   );
 }

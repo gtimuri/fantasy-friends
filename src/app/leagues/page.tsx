@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, Suspense } from 'react';
 import { createClient } from '@supabase/supabase-js';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Loader from '@/components/ui/loader'; 
 import { LeaderboardPodium, type LeaderboardRanking as LeaderboardPodiumRanking } from '@/components/ui/leaderboard-podium';
 import { LeaderboardRankings, type LeaderboardRankingItem } from '@/components/ui/leaderboard-rankings';
@@ -27,13 +27,21 @@ interface League {
   owner_id: string;
 }
 
-export default function LeaguesPage() {
+function LeaguesPageContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
   const [activeTab, setActiveTab] = useState<'global' | 'private'>('global');
   const [rankingLeague, setRankingLeague] = useState<'epl' | 'ucl'>('epl');
+
+  useEffect(() => {
+    const requestedLeague = searchParams.get('league');
+    if (requestedLeague === 'epl' || requestedLeague === 'ucl') {
+      setRankingLeague(requestedLeague);
+    }
+  }, [searchParams]);
   const [globalLeaderboard, setGlobalLeaderboard] = useState<TeamRank[]>([]);
 
   // Состояния для приватных лиг
@@ -46,6 +54,9 @@ export default function LeaguesPage() {
   const [showJoinModal, setShowJoinModal] = useState(false);
   const [newLeagueName, setNewLeagueName] = useState('');
   const [joinCode, setJoinCode] = useState('');
+
+  // Динамический фон в зависимости от выбранного турнира
+  const backgroundImage = rankingLeague === 'ucl' ? "url('/ucl-bg-squad.png')" : "url('/wallpaper-rating-epl.png')";
 
   useEffect(() => {
     async function initData() {
@@ -279,7 +290,7 @@ export default function LeaguesPage() {
   if (loading) return (
     <div className="min-h-screen bg-transparent flex items-center justify-center relative overflow-hidden">
       {/* ФОНОВАЯ КАРТИНКА ПРИ ЗАГРУЗКЕ */}
-      <div className="fixed inset-0 bg-cover pointer-events-none z-0" style={{ backgroundImage: "url('/wallpaper-rating-epl.png')", backgroundPosition: 'center 15%' }} />
+      <div className="fixed inset-0 bg-cover pointer-events-none z-0" style={{ backgroundImage: backgroundImage, backgroundPosition: 'center 15%' }} />
       <div className="fixed inset-0 bg-black/65 pointer-events-none z-0" />
       <div className="relative z-10">
         <Loader title="Турнирные таблицы" subtitle="Подсчитываем очки участников..." size="lg" />
@@ -292,9 +303,9 @@ export default function LeaguesPage() {
 
       {/* ФОНОВАЯ КАРТИНКА РЕЙТИНГА */}
       <div 
-        className="fixed inset-0 bg-cover pointer-events-none z-0"
+        className="fixed inset-0 bg-cover pointer-events-none z-0 transition-all duration-500 ease-in-out"
         style={{ 
-          backgroundImage: "url('/wallpaper-rating-epl.png')",
+          backgroundImage: backgroundImage,
           backgroundPosition: 'center 15%' 
         }}
       />
@@ -374,5 +385,14 @@ export default function LeaguesPage() {
         .animate-fade-in { animation: fadeIn 0.2s ease-out forwards; }
       `}} />
     </div>
+  );
+}
+
+// Техническая обертка Suspense для решения ошибки билда в Next.js
+export default function LeaguesPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-[#050b14]" />}>
+      <LeaguesPageContent />
+    </Suspense>
   );
 }
