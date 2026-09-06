@@ -205,7 +205,38 @@ const TEAM_STYLES: Record<number, { primary: string; secondary: string; pattern:
   39: { primary: '#ffffff', secondary: '#1a1a1a', pattern: 'stripes' },
   14: { primary: '#dd1021', secondary: '#dd1021', pattern: 'plain' },
   41: { primary: '#eb172b', secondary: '#ffffff', pattern: 'stripes' },
-  33: { primary: '#ffffff', secondary: '#132257', pattern: 'plain' }
+  33: { primary: '#ffffff', secondary: '#132257', pattern: 'plain' },
+  656:    { primary: '#ffcc33', secondary: '#1a1a1a', pattern: 'plain' },   // Буде-Глимт
+  1164:   { primary: '#002b49', secondary: '#ffffff', pattern: 'stripes' }, // Викинг
+  1643:   { primary: '#24216a', secondary: '#e31b23', pattern: 'plain' },   // Лилль
+  1644:   { primary: '#004170', secondary: '#da291c', pattern: 'plain' },   // Пари Сен-Жермен
+  1648:   { primary: '#a71a1b', secondary: '#ffce00', pattern: 'stripes' }, // Ланс
+  2058:   { primary: '#000000', secondary: '#ffffff', pattern: 'stripes' }, // ЛАСК
+  2216:   { primary: '#e31b23', secondary: '#ffffff', pattern: 'halves' },  // Славия Прага
+  2404:   { primary: '#1d4189', secondary: '#ffffff', pattern: 'stripes' }, // Слован Братислава
+  2672:   { primary: '#dc052d', secondary: '#ffffff', pattern: 'plain' },   // Бавария
+  2673:   { primary: '#fde100', secondary: '#000000', pattern: 'stripes' }, // Боруссия Дортмунд
+  2677:   { primary: '#ffffff', secondary: '#e31b23', pattern: 'sleeves' }, // Штутгарт
+  2697:   { primary: '#006699', secondary: '#000000', pattern: 'stripes' }, // Интер
+  2702:   { primary: '#8e1f2f', secondary: '#f4a900', pattern: 'plain' },   // Рома
+  2704:   { primary: '#094368', secondary: '#ffffff', pattern: 'plain' },   // Комо
+  2714:   { primary: '#08ceea', secondary: '#ffffff', pattern: 'plain' },   // Наполи
+  2816:   { primary: '#009543', secondary: '#ffffff', pattern: 'stripes' }, // Бетис
+  2817:   { primary: '#a50044', secondary: '#004d98', pattern: 'stripes' }, // Барселона
+  2819:   { primary: '#f7e103', secondary: '#00539f', pattern: 'plain' },   // Вильярреал
+  2829:   { primary: '#ffffff', secondary: '#1a1a1a', pattern: 'plain' },   // Реал Мадрид
+  2836:   { primary: '#cb3524', secondary: '#ffffff', pattern: 'stripes' }, // Атлетико Мадрид
+  2888:   { primary: '#000000', secondary: '#2164f4', pattern: 'stripes' }, // Брюгге
+  2952:   { primary: '#ee2737', secondary: '#ffffff', pattern: 'stripes' }, // ПСВ
+  2959:   { primary: '#ed1c24', secondary: '#ffffff', pattern: 'halves' },  // Фейеноорд
+  3001:   { primary: '#008000', secondary: '#ffffff', pattern: 'stripes' }, // Спортинг
+  3002:   { primary: '#004080', secondary: '#ffffff', pattern: 'stripes' }, // Порту
+  3052:   { primary: '#ffed00', secondary: '#002b49', pattern: 'stripes' }, // Фенербахче
+  3061:   { primary: '#a31d24', secondary: '#f7b500', pattern: 'halves' },  // Галатасарай
+  3250:   { primary: '#ffcc00', secondary: '#000000', pattern: 'stripes' }, // АЕК
+  3313:   { primary: '#f94e10', secondary: '#000000', pattern: 'stripes' }, // Шахтёр
+  36360:  { primary: '#da291c', secondary: '#ffffff', pattern: 'plain' },   // РБ Лейпциг
+  267828: { primary: '#034ea2', secondary: '#ffffff', pattern: 'plain' }    // Сабах
 };
 
 const getJerseyStyle = (player: Player) => {
