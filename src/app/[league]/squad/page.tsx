@@ -1326,7 +1326,7 @@ export default function SquadPage() {
 
   if (loading) return (
     <div className="min-h-screen bg-transparent flex items-center justify-center relative overflow-hidden">
-      <div className="fixed inset-0 bg-cover pointer-events-none z-0" style={{ backgroundImage: "url('/wallpaper-team-epl.png')", backgroundPosition: 'center 15%' }} />
+      <div className="fixed inset-0 bg-cover pointer-events-none z-0" style={{ backgroundImage: params.league === 'ucl' ? "url('/ucl-bg-squad.png')" : "url('/wallpaper-team-epl.png')", backgroundPosition: 'center 15%' }} />
       <div className="fixed inset-0 bg-black/75 pointer-events-none z-0" />
       <div className="relative z-10">
         <Loader title="Загрузка дашборда" subtitle="Готовим ваше футбольное поле..." size="lg" />
@@ -1337,13 +1337,14 @@ export default function SquadPage() {
   return (
     <div className="min-h-screen bg-transparent font-sans text-gray-200 flex flex-col items-center pt-6 pb-20 overflow-x-hidden relative">
 
-      <div 
-        className="fixed inset-0 bg-cover pointer-events-none z-0"
-        style={{ 
-          backgroundImage: "url('/wallpaper-team-epl.png')",
-          backgroundPosition: 'center 15%' 
-        }}
-      />
+      {/* ФОНОВАЯ КАРТИНКА СТРАНИЦЫ КОМАНДЫ */}
+<div
+  className="fixed inset-0 bg-cover pointer-events-none z-0"
+  style={{
+    backgroundImage: params.league === 'ucl' ? "url('/ucl-bg-squad.png')" : "url('/wallpaper-team-epl.png')",
+    backgroundPosition: 'center 15%'
+  }}
+/>
       <div className="fixed inset-0 bg-black/75 pointer-events-none z-0" />
 
       <div className="w-full max-w-7xl px-4 space-y-6 relative z-10">

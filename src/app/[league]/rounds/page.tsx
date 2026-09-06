@@ -165,12 +165,12 @@ export default function RoundsPage() {
       setLoading(true);
 
       const { data: fixturesData } = await supabase
-  .from('fixtures')
-  .select('id, status')
-  .eq('season_id', leagueConfig.seasonId)
-  .eq('round', gameweeks.find(gw => gw.id === selectedGwId)?.round || selectedGwId);
+        .from('fixtures')
+        .select('id, status')
+        .eq('season_id', leagueConfig.seasonId)
+        .eq('round', gameweeks.find(gw => gw.id === selectedGwId)?.round || selectedGwId);
 
-setGameweekFixtures(fixturesData || []);
+      setGameweekFixtures(fixturesData || []);
       const fixtureIds = (fixturesData || []).map(fixture => fixture.id);
 
       const { data: { session } } = await supabase.auth.getSession();
@@ -206,27 +206,27 @@ setGameweekFixtures(fixturesData || []);
 
         setGameweekPoints({});
 
-if (allPlayerIds.length > 0) {
-  const { data: statsData } = await supabase
-    .from('player_match_stats')
-    .select('player_id, points_earned')
-    .in('fixture_id', fixtureIds)
-    .in('player_id', allPlayerIds);
+        if (allPlayerIds.length > 0) {
+          const { data: statsData } = await supabase
+            .from('player_match_stats')
+            .select('player_id, points_earned')
+            .in('fixture_id', fixtureIds)
+            .in('player_id', allPlayerIds);
 
-  if (statsData) {
-    const pointsByPlayer: Record<number, number> = {};
+          if (statsData) {
+            const pointsByPlayer: Record<number, number> = {};
 
-    statsData.forEach((stat) => {
-      const playerId = Number(stat.player_id);
-      const points = Number(stat.points_earned) || 0;
+            statsData.forEach((stat) => {
+              const playerId = Number(stat.player_id);
+              const points = Number(stat.points_earned) || 0;
 
-      pointsByPlayer[playerId] =
-        (pointsByPlayer[playerId] || 0) + points;
-    });
+              pointsByPlayer[playerId] =
+                (pointsByPlayer[playerId] || 0) + points;
+            });
 
-    setGameweekPoints(pointsByPlayer);
-  }
-}
+            setGameweekPoints(pointsByPlayer);
+          }
+        }
 
         if (allPlayerIds.length > 0) {
           const { data: playersData } = await supabase
@@ -261,6 +261,7 @@ if (allPlayerIds.length > 0) {
         setHistoricalSquad(null);
       }
 
+      const currentGwObj = gameweeks.find(gw => gw.id === selectedGwId);
       const snapshotTourFinished = Boolean(currentGwObj?.is_finished) || (
         (fixturesData || []).length > 0 && (fixturesData || []).every(fixture => fixture.status === 'finished')
       );
@@ -345,21 +346,21 @@ if (allPlayerIds.length > 0) {
   const isFinished = currentGwObj?.is_finished || false;
   const isCurrent = currentGwObj?.is_current || false;
 
-const allMatchesFinished =
-  gameweekFixtures.length > 0 &&
-  gameweekFixtures.every(fixture => fixture.status === 'finished');
+  const allMatchesFinished =
+    gameweekFixtures.length > 0 &&
+    gameweekFixtures.every(fixture => fixture.status === 'finished');
 
-let statusText = 'Идет';
+  let statusText = 'Идет';
 
-if (allMatchesFinished) {
-  statusText = 'Завершен';
-} else if (deadlineTime && now < deadlineTime) {
-  statusText = 'Не начался. Доступны замены';
-} else if (deadlineTime && now >= deadlineTime) {
-  statusText = 'Идет';
-}
+  if (allMatchesFinished) {
+    statusText = 'Завершен';
+  } else if (deadlineTime && now < deadlineTime) {
+    statusText = 'Не начался. Доступны замены';
+  } else if (deadlineTime && now >= deadlineTime) {
+    statusText = 'Идет';
+  }
 
-const tourFinished = isFinished || allMatchesFinished;
+  const tourFinished = isFinished || allMatchesFinished;
 
   const starterPlayers: Player[] = historicalSquad?.starters || [];
   const benchPlayers: Player[] = historicalSquad?.bench || [];
@@ -382,10 +383,11 @@ const tourFinished = isFinished || allMatchesFinished;
     const shortName = player.name.split(' ').pop() || '';
 
     const isTourStarted = deadlineTime ? now >= deadlineTime : isCurrent || isFinished;
-const hasGameweekPoints = Object.prototype.hasOwnProperty.call(gameweekPoints, player.id);
-const pointsDisplay = isTourStarted && hasGameweekPoints
-  ? gameweekPoints[player.id]
-  : '-';
+    const hasGameweekPoints = Object.prototype.hasOwnProperty.call(gameweekPoints, player.id);
+    const pointsDisplay = isTourStarted && hasGameweekPoints
+      ? gameweekPoints[player.id]
+      : '-';
+    
     let pointsBadgeClass = 'bg-[#12141a]/95 text-white border border-white/20';
     let isEpicPoints = false;
 
@@ -451,7 +453,7 @@ const pointsDisplay = isTourStarted && hasGameweekPoints
 
   if (loading) return (
     <div className="min-h-screen bg-transparent flex items-center justify-center relative overflow-hidden">
-      <div className="fixed inset-0 bg-cover pointer-events-none z-0" style={{ backgroundImage: "url('/wallpaper-team-epl.png')", backgroundPosition: 'center 15%' }} />
+      <div className="fixed inset-0 bg-cover pointer-events-none z-0" style={{ backgroundImage: params?.league === 'ucl' ? "url('/ucl-bg-squad.png')" : "url('/wallpaper-team-epl.png')", backgroundPosition: 'center 15%' }} />
       <div className="fixed inset-0 bg-black/75 pointer-events-none z-0" />
       <div className="relative z-10">
         <Loader title="Загрузка тура" subtitle="Смотрим состав на поле..." size="lg" />
@@ -465,7 +467,7 @@ const pointsDisplay = isTourStarted && hasGameweekPoints
       <div
         className="fixed inset-0 bg-cover pointer-events-none z-0"
         style={{
-          backgroundImage: "url('/wallpaper-team-epl.png')",
+          backgroundImage: params?.league === 'ucl' ? "url('/ucl-bg-squad.png')" : "url('/wallpaper-team-epl.png')",
           backgroundPosition: 'center 15%'
         }}
       />
