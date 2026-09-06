@@ -1810,41 +1810,50 @@ export default function SquadPage() {
                   Смотреть полный рейтинг <span className="text-lg leading-none">&rsaquo;</span>
                 </button>
 
-                {upcomingFixtures.length > 0 && (
-                  <div className="relative z-10 mt-5 pt-4 border-t border-white/[0.05]">
-                    <div className="flex items-center justify-between mb-3">
-                      <div>
-                        <h3 className="text-sm font-black uppercase tracking-wider text-white">Матчи тура {upcomingFixtures[0].round}</h3>
-                        <p className="text-[10px] text-zinc-500 mt-1">Ближайшие матчи АПЛ</p>
-                      </div>
-                      <button onClick={() => setShowAllUpcomingFixtures(prev => !prev)} className="text-[10px] font-black uppercase text-[#00e676] hover:text-white transition">
-                        {showAllUpcomingFixtures ? 'Скрыть' : `Все ${upcomingFixtures.length}`}
-                      </button>
-                    </div>
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      {(showAllUpcomingFixtures ? upcomingFixtures : upcomingFixtures.slice(0, 6)).map(fixture => (
-                        <div key={fixture.id} className="flex items-center justify-between gap-2 rounded-xl bg-black/30 border border-white/[0.04] px-3 py-2">
-                          <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
-                            <span className="truncate text-right text-[11px] font-bold text-white">{fixture.homeTeam}</span>
-                            <CompactTeamLogo teamId={fixture.homeTeamId} teamName={fixture.homeTeam} />
-                          </div>
-                          <div className="flex shrink-0 flex-col items-center leading-none">
-                            <span className="text-[10px] font-black text-[#00e676]">
-                              {new Date(fixture.startTime).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}
-                            </span>
-                            <span className="mt-1 text-[8px] font-bold text-zinc-500">
-                              {new Date(fixture.startTime).toLocaleDateString('ru-RU', { day: '2-digit', month: 'short' })}
-                            </span>
-                          </div>
-                          <div className="flex min-w-0 flex-1 items-center gap-2">
-                            <CompactTeamLogo teamId={fixture.awayTeamId} teamName={fixture.awayTeam} />
-                            <span className="truncate text-[11px] font-bold text-white">{fixture.awayTeam}</span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                {/* --- БЛОК БЛИЖАЙШИХ МАТЧЕЙ --- */}
+{upcomingFixtures.length > 0 && (
+  <div className="relative z-10 mt-8 pt-6 border-t border-white/[0.05]">
+    <div className="flex items-center justify-between mb-4">
+      <div>
+        <h3 className="text-sm font-black uppercase tracking-wider text-white">
+          Матчи тура {upcomingFixtures[0].round}
+        </h3>
+        <p className="text-[10px] text-zinc-500 mt-1">
+          Ближайшие матчи {params.league === 'ucl' ? 'Лиги Чемпионов' : 'АПЛ'}
+        </p>
+      </div>
+      <button 
+        onClick={() => setShowAllUpcomingFixtures(prev => !prev)} 
+        className={`text-[10px] font-black uppercase transition ${params.league === 'ucl' ? 'text-[#2182ff] hover:text-white' : 'text-[#00e676] hover:text-white'}`}
+      >
+        {showAllUpcomingFixtures ? 'Скрыть' : `Все ${upcomingFixtures.length}`}
+      </button>
+    </div>
+    
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {(showAllUpcomingFixtures ? upcomingFixtures : upcomingFixtures.slice(0, 6)).map(fixture => (
+        <div key={fixture.id} className="flex items-center justify-between gap-2 rounded-xl bg-black/30 border border-white/[0.04] px-4 py-3 hover:border-white/10 transition-colors">
+          <div className="flex min-w-0 flex-1 items-center justify-end gap-3">
+            <span className="truncate text-right text-xs font-bold text-white">{fixture.homeTeam}</span>
+            <CompactTeamLogo teamId={fixture.homeTeamId} teamName={fixture.homeTeam} />
+          </div>
+          <div className="flex shrink-0 flex-col items-center leading-none px-2">
+            <span className={`text-[11px] font-black ${params.league === 'ucl' ? 'text-[#2182ff]' : 'text-[#00e676]'}`}>
+              {new Date(fixture.startTime).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}
+            </span>
+            <span className="mt-1 text-[9px] font-bold text-zinc-500">
+              {new Date(fixture.startTime).toLocaleDateString('ru-RU', { day: '2-digit', month: 'short' })}
+            </span>
+          </div>
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <CompactTeamLogo teamId={fixture.awayTeamId} teamName={fixture.awayTeam} />
+            <span className="truncate text-xs font-bold text-white">{fixture.awayTeam}</span>
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+)}
 
                 {predictionsGameweek && (
                   <div className="relative z-10 mt-5 pt-4 border-t border-white/[0.05]">
