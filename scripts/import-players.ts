@@ -17,6 +17,47 @@ const headers = {
   'x-rapidapi-host': 'sportapi7.p.rapidapi.com',
 };
 
+// === 1. ДОБАВЛЯЕМ СЛОВАРЬ ТРАВМ ===
+const translateInjuryReason = (reason: string | null): string | null => {
+  if (!reason) return null;
+  
+  const dict: Record<string, string> = {
+    'muscle injury': 'Мышечная травма',
+    'knee injury': 'Травма колена',
+    'cruciate ligament injury': 'Разрыв крестообразных связок',
+    'knock injury': 'Микротравма',
+    'thigh injury': 'Травма бедра',
+    'hamstring injury': 'Травма задней поверхности бедра',
+    'ankle injury': 'Травма голеностопа',
+    'physical discomfort': 'Физический дискомфорт',
+    'groin injury': 'Травма паха',
+    'calf injury': 'Травма икроножной мышцы',
+    'meniscus injury': 'Травма мениска',
+    'shoulder injury': 'Травма плеча',
+    'back injury': 'Травма спины',
+    'achilles tendon injury': 'Травма ахилла',
+    'foot injury': 'Травма стопы',
+    'unknown': 'Причина неизвестна',
+    'leg injury': 'Травма ноги',
+    'ligament injury': 'Травма связок',
+    'shin injury': 'Травма голени',
+    'hip injury': 'Травма тазобедренного сустава',
+    'strain injury': 'Растяжение',
+    'rib injury': 'Травма ребер',
+    'wrist injury': 'Травма запястья',
+    'broken foot': 'Перелом стопы',
+    'elbow injury': 'Травма локтя',
+    'illness': 'Болезнь',
+    'heart problems': 'Проблемы с сердцем',
+    'contusion': 'Ушиб',
+    'concussion': 'Сотрясение',
+    'virus': 'Вирус'
+  };
+
+  const lower = reason.toLowerCase().trim();
+  return dict[lower] || reason; 
+};
+
 async function importPlayers() {
   console.log(`📥 Получаем команды турнира ${leagueConfig.label} из сезона ${leagueConfig.seasonId}...`);
   const { data: seasonFixtures, error: fixturesError } = await supabase
@@ -66,18 +107,35 @@ async function importPlayers() {
         continue;
       }
 
+      // === 2. ДОСТАЕМ СУЩЕСТВУЮЩИХ ИГРОКОВ (ДЛЯ ЗАЩИТЫ ИМЕН) ===
+      const apiPlayerIds = list.map((item: any) => item.player.id);
+      const { data: existingPlayers } = await supabase
+        .from('players')
+        .select('id, name, name_locked')
+        .in('id', apiPlayerIds);
+
+      const existingMap = new Map(existingPlayers?.map(p => [p.id, p]));
+      // ========================================================
+
       const playersToUpsert = list.map((item: any) => {
         const p = item.player;
+        
+        // === 3. ПРОВЕРЯЕМ ФЛАГ БЛОКИРОВКИ ===
+        const existing = existingMap.get(p.id);
+        const isLocked = existing?.name_locked === true;
+
         return {
           id: p.id,
           team_id: team.id,
-          name: p.fieldTranslations?.nameTranslation?.ru || p.name,
+          // Сохраняем имя, если оно заблокировано
+          name: isLocked ? existing.name : (p.fieldTranslations?.nameTranslation?.ru || p.name),
           slug: p.slug || null,
           short_name: p.fieldTranslations?.shortNameTranslation?.ru || p.shortName || null,
           position: p.position || 'M', // G, D, M, F
           jersey_number: p.jerseyNumber ? parseInt(p.jerseyNumber, 10) : (p.shirtNumber || null),
           injury_status: p.injury?.status || null,
-          injury_reason: p.injury?.reason || null,
+          // === 4. ПЕРЕВОДИМ ТРАВМЫ ===
+          injury_reason: translateInjuryReason(p.injury?.reason),
           injury_return_date: p.injury?.endDateTimestamp ? new Date(p.injury.endDateTimestamp * 1000).toISOString() : null,
           injury_updated_at: p.injury?.updateDateTimestamp ? new Date(p.injury.updateDateTimestamp * 1000).toISOString() : null,
         };
@@ -103,5 +161,4 @@ async function importPlayers() {
 
   console.log('\n🎉 Импорт всех игроков завершен!');
 }
-
 importPlayers();

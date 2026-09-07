@@ -19,6 +19,47 @@ const headers = {
 const TOURNAMENT_ID = 7;
 const SEASON_ID = 96518;
 
+// === ДОБАВЛЯЕМ СЛОВАРЬ ТРАВМ ДЛЯ ЛЧ ===
+const translateInjuryReason = (reason: string | null): string | null => {
+  if (!reason) return null;
+  
+  const dict: Record<string, string> = {
+    'muscle injury': 'Мышечная травма',
+    'knee injury': 'Травма колена',
+    'cruciate ligament injury': 'Разрыв крестообразных связок',
+    'knock injury': 'Микротравма',
+    'thigh injury': 'Травма бедра',
+    'hamstring injury': 'Травма задней поверхности бедра',
+    'ankle injury': 'Травма голеностопа',
+    'physical discomfort': 'Физический дискомфорт',
+    'groin injury': 'Травма паха',
+    'calf injury': 'Травма икроножной мышцы',
+    'meniscus injury': 'Травма мениска',
+    'shoulder injury': 'Травма плеча',
+    'back injury': 'Травма спины',
+    'achilles tendon injury': 'Травма ахилла',
+    'foot injury': 'Травма стопы',
+    'unknown': 'Причина неизвестна',
+    'leg injury': 'Травма ноги',
+    'ligament injury': 'Травма связок',
+    'shin injury': 'Травма голени',
+    'hip injury': 'Травма тазобедренного сустава',
+    'strain injury': 'Растяжение',
+    'rib injury': 'Травма ребер',
+    'wrist injury': 'Травма запястья',
+    'broken foot': 'Перелом стопы',
+    'elbow injury': 'Травма локтя',
+    'illness': 'Болезнь',
+    'heart problems': 'Проблемы с сердцем',
+    'contusion': 'Ушиб',
+    'concussion': 'Сотрясение',
+    'virus': 'Вирус'
+  };
+
+  const lower = reason.toLowerCase().trim();
+  return dict[lower] || reason; 
+};
+
 async function fetchJson<T>(url: string): Promise<T> {
   const res = await fetch(url, { headers });
   if (!res.ok) {
@@ -81,10 +122,9 @@ async function importUclPlayers() {
     const apiPlayerIds = list.map((item: any) => item.player.id);
     const { data: existingPlayers } = await supabase
       .from('players')
-      .select('id, name, name_locked') // Нам нужен только ID, само имя и статус блокировки
+      .select('id, name, name_locked')
       .in('id', apiPlayerIds);
 
-    // Создаем Map для быстрого поиска игрока по ID
     const existingMap = new Map(existingPlayers?.map(p => [p.id, p]));
     // ==========================================
 
@@ -101,13 +141,13 @@ async function importUclPlayers() {
         // === 3. ФИКСИРУЕМ ТОЛЬКО КОЛОНКУ NAME ===
         name: isLocked ? existing.name : (p.fieldTranslations?.nameTranslation?.ru || p.name),
         slug: p.slug || null,
-        // Всё остальное (включая short_name) продолжает свободно обновляться из API
         short_name: p.fieldTranslations?.shortNameTranslation?.ru || p.shortName || null,
         position: p.position || 'M',
         jersey_number: p.jerseyNumber ? Number.parseInt(String(p.jerseyNumber), 10) : (p.shirtNumber ?? null),
         price: 5.0,
         injury_status: p.injury?.status || null,
-        injury_reason: p.injury?.reason || null,
+        // === 4. ПЕРЕВОДИМ ТРАВМЫ НА ЛЕТУ ===
+        injury_reason: translateInjuryReason(p.injury?.reason),
         injury_return_date: p.injury?.endDateTimestamp ? new Date(p.injury.endDateTimestamp * 1000).toISOString() : null,
         injury_updated_at: p.injury?.updateDateTimestamp ? new Date(p.injury.updateDateTimestamp * 1000).toISOString() : null,
       };
