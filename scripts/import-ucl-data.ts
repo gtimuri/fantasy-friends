@@ -75,14 +75,33 @@ async function importUclPlayers() {
     }
 
     const list = playersResponse?.players ?? [];
+    if (list.length === 0) continue;
+
+    // === 1. ДОСТАЕМ СУЩЕСТВУЮЩИХ ИГРОКОВ ===
+    const apiPlayerIds = list.map((item: any) => item.player.id);
+    const { data: existingPlayers } = await supabase
+      .from('players')
+      .select('id, name, name_locked') // Нам нужен только ID, само имя и статус блокировки
+      .in('id', apiPlayerIds);
+
+    // Создаем Map для быстрого поиска игрока по ID
+    const existingMap = new Map(existingPlayers?.map(p => [p.id, p]));
+    // ==========================================
 
     const playersToUpsert = list.map((item: any) => {
       const p = item.player;
+      
+      // === 2. ПРОВЕРЯЕМ ФЛАГ ===
+      const existing = existingMap.get(p.id);
+      const isLocked = existing?.name_locked === true;
+
       return {
         id: p.id,
         team_id: team.id,
-        name: p.fieldTranslations?.nameTranslation?.ru || p.name,
+        // === 3. ФИКСИРУЕМ ТОЛЬКО КОЛОНКУ NAME ===
+        name: isLocked ? existing.name : (p.fieldTranslations?.nameTranslation?.ru || p.name),
         slug: p.slug || null,
+        // Всё остальное (включая short_name) продолжает свободно обновляться из API
         short_name: p.fieldTranslations?.shortNameTranslation?.ru || p.shortName || null,
         position: p.position || 'M',
         jersey_number: p.jerseyNumber ? Number.parseInt(String(p.jerseyNumber), 10) : (p.shirtNumber ?? null),
