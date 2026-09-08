@@ -149,7 +149,7 @@ function formatInjuryReturnDate(value?: string) {
 function displayBreakdownLabel(label: string) {
   return label
     .replace(/^Пасы/, 'Ассист')
-    .replace('Защита / создание', 'Защита / созидание');
+    .replace('Защита / создание', 'Защита / Создание');
 }
 
 function measureVisibleBounds(image: HTMLImageElement): {
