@@ -529,7 +529,31 @@ export default function SquadPage() {
       gameweekQuery = leagueConfig.slug === 'epl'
         ? gameweekQuery.or(`season_id.eq.${leagueConfig.seasonId},season_id.is.null`)
         : gameweekQuery.eq('season_id', leagueConfig.seasonId);
-      const { data: gwData } = await gameweekQuery.maybeSingle();
+        
+      const { data: currentGwData } = await gameweekQuery.maybeSingle();
+      let gwData = currentGwData;
+
+      // АВТОМАТИЧЕСКИЙ ПЕРЕХОД НА СЛЕДУЮЩИЙ ТУР
+      // Если дедлайн текущего тура уже прошел, автоматически берем следующий тур для сбора состава
+      if (currentGwData && new Date() > new Date(currentGwData.deadline_time)) {
+        let nextGwQuery = supabase
+          .from('gameweeks')
+          .select('*')
+          .eq('league', leagueConfig.slug)
+          .gt('deadline_time', currentGwData.deadline_time) // ищем следующий по времени
+          .order('deadline_time', { ascending: true })
+          .limit(1);
+          
+        nextGwQuery = leagueConfig.slug === 'epl'
+          ? nextGwQuery.or(`season_id.eq.${leagueConfig.seasonId},season_id.is.null`)
+          : nextGwQuery.eq('season_id', leagueConfig.seasonId);
+
+        const { data: nextGwData } = await nextGwQuery.maybeSingle();
+        
+        if (nextGwData) {
+          gwData = nextGwData;
+        }
+      }
 
       const activeGameweekId = gwData?.id || 1;
       if (gwData) {
@@ -603,22 +627,29 @@ export default function SquadPage() {
           awayTeam: getRussianTeamName(fixture.away_team_id, fixtureTeamsMap.get(fixture.away_team_id)?.name || 'Гости'),
         })));
 
+        // Используем логический номер тура (round) вместо системного ID (101)
+        const logicalRound = gwData.round || activeGameweekId;
+
         const { data: questions } = await supabase
           .from('prediction_questions')
           .select('id, question_text')
           .eq('league', league)
-          .eq('gameweek', activeGameweekId)
+          .eq('gameweek', logicalRound) 
           .order('id', { ascending: true });
+          
         const questionIds = (questions || []).map(question => question.id);
+        
         const { data: savedPredictions } = questionIds.length > 0
           ? await supabase
               .from('user_predictions')
               .select('question_id, predicted_answer')
               .eq('user_id', session.user.id)
               .eq('league', league)
-              .eq('gameweek', activeGameweekId)
+              .eq('gameweek', logicalRound)
           : { data: [] };
+          
         const savedMap = new Map((savedPredictions || []).map(prediction => [prediction.question_id, prediction.predicted_answer]));
+        
         setUserPredictions((questions || [])
           .filter(question => savedMap.has(question.id))
           .map(question => ({
@@ -626,7 +657,8 @@ export default function SquadPage() {
             question: question.question_text,
             answer: Boolean(savedMap.get(question.id)),
           })));
-        setPredictionsGameweek(activeGameweekId);
+          
+        setPredictionsGameweek(logicalRound);
       }
 
       const { data: teamData } = await supabase

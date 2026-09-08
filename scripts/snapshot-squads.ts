@@ -53,4 +53,4 @@ async function createSquadSnapshots(gameweekId: number) {
 
 // Пример вызова для фиксации составов 1-го тура
 // В идеале этот скрипт должен запускаться по Cron ровно за минуту до первого матча тура
-createSquadSnapshots(3);
+createSquadSnapshots(101);
