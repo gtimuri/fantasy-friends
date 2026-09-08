@@ -53,11 +53,14 @@ export default function PredictionsPage() {
       setIsAlreadySaved(false); 
       setIsInfoOpen(false); 
       
+      // Вычисляем правильный ID тура для базы данных
+      const dbGameweek = isUcl ? currentGw + 100 : currentGw;
+      
       const { data: qData } = await supabase
         .from('prediction_questions')
         .select('id, question_text, deadline, correct_answer')
         .eq('league', league)
-        .eq('gameweek', currentGw)
+        .eq('gameweek', dbGameweek) // Используем dbGameweek вместо currentGw
         .order('id', { ascending: true });
 
       if (qData) {
@@ -75,7 +78,7 @@ export default function PredictionsPage() {
           .select('question_id, predicted_answer')
           .eq('user_id', user.id)
           .eq('league', league)
-          .eq('gameweek', currentGw);
+          .eq('gameweek', dbGameweek); // Используем dbGameweek вместо currentGw
 
         if (pError) console.error("Ошибка загрузки предиктов:", pError);
 
@@ -97,7 +100,7 @@ export default function PredictionsPage() {
     }
 
     loadData();
-  }, [currentGw, league]);
+  }, [currentGw, league, isUcl]);
 
   const handleSelect = (id: string, answer: boolean | null) => {
     if (isCardsDisabled) return; 
@@ -128,10 +131,13 @@ export default function PredictionsPage() {
         return;
       }
 
+      // Вычисляем правильный ID тура для базы данных перед сохранением
+      const dbGameweek = isUcl ? currentGw + 100 : currentGw;
+
       const upsertData = Object.entries(predictions).map(([questionId, answer]) => ({
         user_id: user.id,
         league: league,
-        gameweek: currentGw,
+        gameweek: dbGameweek, // Используем dbGameweek
         question_id: questionId,
         predicted_answer: answer
       }));
@@ -141,7 +147,7 @@ export default function PredictionsPage() {
         .delete()
         .eq('user_id', user.id)
         .eq('league', league)
-        .eq('gameweek', currentGw);
+        .eq('gameweek', dbGameweek); // Используем dbGameweek
 
       const { error } = await supabase
         .from('user_predictions')
