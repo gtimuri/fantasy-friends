@@ -107,15 +107,23 @@ async function loadPredictionPoints(
 }
 
 async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
+  // 1. Умная конвертация туров для ЛЧ
+  const isUcl = LEAGUE === 'ucl';
+  // Для поиска матчей (fixtures) берем реальный номер: 1, 2, 3
+  const fixtureRound = isUcl && gameweekId > 100 ? gameweekId - 100 : gameweekId;
+  // Для составов и предиктов берем системный ID: 101, 102, 103
+  const dbGameweekId = isUcl && gameweekId < 100 ? gameweekId + 100 : gameweekId;
+
   console.log(
-    `📊 Расчет тура ${gameweekId}${dryRun ? ' (DRY RUN)' : ''}...`,
+    `📊 Расчет тура: матчи (${fixtureRound}), составы (${dbGameweekId})${dryRun ? ' (DRY RUN)' : ''}...`,
   );
 
+  // 2. Ищем матчи по логическому номеру тура (fixtureRound)
   const { data: fixtures, error: fixturesError } = await supabase
     .from('fixtures')
     .select('id')
     .eq('season_id', SEASON_ID)
-    .eq('round', gameweekId);
+    .eq('round', fixtureRound);
 
   if (fixturesError) throw fixturesError;
   const fixtureIds = (fixtures || []).map((fixture) => fixture.id);
@@ -157,13 +165,15 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
   }
 
   const allSquads = allSquadsData as SquadRow[];
+  
+  // 3. Фильтруем зафиксированные составы по системному ID (dbGameweekId)
   const targetSquads = allSquads.filter(
-    (squad) => Number(squad.gameweek_id) === gameweekId,
+    (squad) => Number(squad.gameweek_id) === dbGameweekId,
   );
 
   if (targetSquads.length === 0) {
     throw new Error(
-      `Для тура ${gameweekId} нет snapshots в user_squads. Расчет остановлен.`,
+      `Для тура ${dbGameweekId} нет snapshots в user_squads. Расчет остановлен.`,
     );
   }
 
@@ -197,8 +207,9 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
       predictionPoints.get(`${squad.user_id}:${squad.gameweek_id}`) || 0;
 
     if (!dryRun) {
+      // 4. Обновляем данные только для целевого dbGameweekId
       const update =
-        Number(squad.gameweek_id) === gameweekId
+        Number(squad.gameweek_id) === dbGameweekId
           ? {
               total_points: roundToHalfPointPrecision(squadPoints),
               prediction_points: predictions,
@@ -221,10 +232,10 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
     currentTotal.predictionPoints += predictions;
     userTotals.set(squad.user_id, currentTotal);
 
-    if (Number(squad.gameweek_id) === gameweekId) {
+    if (Number(squad.gameweek_id) === dbGameweekId) {
       auditRows.push({
         user: `${squad.user_id.slice(0, 8)}...`,
-        gameweek: gameweekId,
+        gameweek: dbGameweekId,
         squad_points: roundToHalfPointPrecision(squadPoints),
         prediction_points: predictions,
         gameweek_total: roundToHalfPointPrecision(
