@@ -4,6 +4,7 @@ import PlayerAvatar from '@/components/PlayerAvatar';
 import PlayerCard from '@/components/PlayerCard';
 import UclPlayerCardV1 from '@/components/UclPlayerCardV1';
 import { UclPlayerRankingCompact, UclPlayerRankingModal } from '@/components/UclPlayerRankingV1';
+import SecretEventNoStarsLocal, { type SecretEventStage } from '@/components/SecretEventNoStarsLocal';
 import { useEffect, useState, useMemo, useId } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { useRouter, useParams } from 'next/navigation';
@@ -348,6 +349,9 @@ export default function SquadPage() {
   const leagueConfig = getLeagueConfig(league);
   const isUclPlayerCardV1 = league === 'ucl' && process.env.NEXT_PUBLIC_UCL_PLAYER_CARD_V1 === 'true';
   const [currentGameweekId, setCurrentGameweekId] = useState<number>(1);
+  const [secretEventStage, setSecretEventStage] = useState<SecretEventStage>('idle');
+  const [secretEventPlayerId, setSecretEventPlayerId] = useState<number | null>(null);
+  const [secretEventResolvedPoints, setSecretEventResolvedPoints] = useState<number | null>(null);
   const [hasPreviousSquad, setHasPreviousSquad] = useState(false);
   const [transfersUsed, setTransfersUsed] = useState(0);
   const [transferWindowBaseline, setTransferWindowBaseline] = useState<{
@@ -475,6 +479,26 @@ export default function SquadPage() {
     .map(id => players.find(p => p.id === id))
     .filter((p): p is Player => p !== undefined);
 
+  // LOCAL MVP — Secret Event GW4 EPL «Без звёзд».
+  const secretEventActive = league === 'epl' && currentGameweekId === 4;
+  const secretEventPriceCaps: Record<string, number> = {
+    G: 4.5,
+    D: 5.5,
+    M: 6.0,
+    F: 6.5,
+  };
+  const isSecretEventEligible = (player: Player): boolean => {
+    const cap = secretEventPriceCaps[player.position];
+    return secretEventActive && cap !== undefined && calculateAutomaticPrice(player) <= cap;
+  };
+  const secretEventSelectedPlayer = secretEventPlayerId !== null && selectedPlayerIds.includes(secretEventPlayerId)
+    ? players.find(player => player.id === secretEventPlayerId) || null
+    : null;
+  const secretEventSelectionMode =
+    secretEventActive &&
+    secretEventStage === 'selecting' &&
+    !isDeadlinePassed;
+
   const starterPlayers = useMemo(() =>
     starterIds.map(id => players.find(p => p.id === id)).filter((p): p is Player => !!p),
     [starterIds, players]
@@ -529,31 +553,7 @@ export default function SquadPage() {
       gameweekQuery = leagueConfig.slug === 'epl'
         ? gameweekQuery.or(`season_id.eq.${leagueConfig.seasonId},season_id.is.null`)
         : gameweekQuery.eq('season_id', leagueConfig.seasonId);
-        
-      const { data: currentGwData } = await gameweekQuery.maybeSingle();
-      let gwData = currentGwData;
-
-      // АВТОМАТИЧЕСКИЙ ПЕРЕХОД НА СЛЕДУЮЩИЙ ТУР
-      // Если дедлайн текущего тура уже прошел, автоматически берем следующий тур для сбора состава
-      if (currentGwData && new Date() > new Date(currentGwData.deadline_time)) {
-        let nextGwQuery = supabase
-          .from('gameweeks')
-          .select('*')
-          .eq('league', leagueConfig.slug)
-          .gt('deadline_time', currentGwData.deadline_time) // ищем следующий по времени
-          .order('deadline_time', { ascending: true })
-          .limit(1);
-          
-        nextGwQuery = leagueConfig.slug === 'epl'
-          ? nextGwQuery.or(`season_id.eq.${leagueConfig.seasonId},season_id.is.null`)
-          : nextGwQuery.eq('season_id', leagueConfig.seasonId);
-
-        const { data: nextGwData } = await nextGwQuery.maybeSingle();
-        
-        if (nextGwData) {
-          gwData = nextGwData;
-        }
-      }
+      const { data: gwData } = await gameweekQuery.maybeSingle();
 
       const activeGameweekId = gwData?.id || 1;
       if (gwData) {
@@ -627,29 +627,22 @@ export default function SquadPage() {
           awayTeam: getRussianTeamName(fixture.away_team_id, fixtureTeamsMap.get(fixture.away_team_id)?.name || 'Гости'),
         })));
 
-        // Используем логический номер тура (round) вместо системного ID (101)
-        const logicalRound = gwData.round || activeGameweekId;
-
         const { data: questions } = await supabase
           .from('prediction_questions')
           .select('id, question_text')
           .eq('league', league)
-          .eq('gameweek', logicalRound) 
+          .eq('gameweek', activeGameweekId)
           .order('id', { ascending: true });
-          
         const questionIds = (questions || []).map(question => question.id);
-        
         const { data: savedPredictions } = questionIds.length > 0
           ? await supabase
               .from('user_predictions')
               .select('question_id, predicted_answer')
               .eq('user_id', session.user.id)
               .eq('league', league)
-              .eq('gameweek', logicalRound)
+              .eq('gameweek', activeGameweekId)
           : { data: [] };
-          
         const savedMap = new Map((savedPredictions || []).map(prediction => [prediction.question_id, prediction.predicted_answer]));
-        
         setUserPredictions((questions || [])
           .filter(question => savedMap.has(question.id))
           .map(question => ({
@@ -657,8 +650,7 @@ export default function SquadPage() {
             question: question.question_text,
             answer: Boolean(savedMap.get(question.id)),
           })));
-          
-        setPredictionsGameweek(logicalRound);
+        setPredictionsGameweek(activeGameweekId);
       }
 
       const { data: teamData } = await supabase
@@ -674,6 +666,13 @@ export default function SquadPage() {
           setUserTeamName(teamData.team_name);
           setTempTeamName(teamData.team_name);
         }
+        
+        // --- STEP 2: Загрузка Secret Event из базы ---
+        if (teamData.secret_event_player_id) {
+          setSecretEventPlayerId(teamData.secret_event_player_id);
+          setSecretEventStage('confirmed');
+        }
+        // ---------------------------------------------
         
         const loadedStarters = teamData.starters || [];
         const loadedBench = teamData.bench || [];
@@ -1052,6 +1051,39 @@ export default function SquadPage() {
     saveToDatabase(userTeamName, starterIds, validBenchIds, finalCap, finalVice);
   };
 
+  // --- STEP 2: Функции для быстрого сохранения ивента Без звезд ---
+  const handleConfirmSecretEvent = async () => {
+    if (!user || !secretEventPlayerId) return;
+    
+    setSecretEventStage('confirmed');
+    
+    const { error } = await supabase
+      .from('user_teams')
+      .update({ secret_event_player_id: secretEventPlayerId })
+      .eq('user_id', user.id)
+      .eq('league', league);
+
+    if (error) {
+      alert('Ошибка при сохранении выбора ивента: ' + error.message);
+      setSecretEventStage('picked'); // Откат UI при ошибке
+    }
+  };
+
+  const handleResetSecretEvent = async () => {
+    if (!user) return;
+    
+    setSecretEventPlayerId(null);
+    setSecretEventStage('idle');
+    setSecretEventResolvedPoints(null);
+    
+    await supabase
+      .from('user_teams')
+      .update({ secret_event_player_id: null })
+      .eq('user_id', user.id)
+      .eq('league', league);
+  };
+  // ---------------------------------------------------------------
+
   const saveToDatabase = async (
     teamName: string,
     starters: number[],
@@ -1153,6 +1185,11 @@ export default function SquadPage() {
     
     // Удаление игрока
     if (selectedPlayerIds.includes(player.id)) {
+      if (secretEventPlayerId === player.id) {
+        setSecretEventPlayerId(null);
+        setSecretEventStage('idle');
+        setSecretEventResolvedPoints(null);
+      }
       setStarterIds(prev => prev.filter(id => id !== player.id));
       setBenchSlots(prev => prev.map(id => id === player.id ? null : id));
       setTargetBenchIndex(null); // Сбрасываем таргет
@@ -1273,8 +1310,18 @@ export default function SquadPage() {
     const isViceCaptain = player?.id === viceCaptainId;
     const isSwapTarget = player && !isBench ? isValidSwapTarget(player.id) : false;
     const isSwapSource = player?.id === swapSourceId;
+    const isSecretEligible = player ? isSecretEventEligible(player) : false;
+    const isSecretChosen = player?.id === secretEventPlayerId;
 
     const handleSlotClick = () => {
+      if (secretEventSelectionMode) {
+        if (player && isSecretEligible) {
+          setSecretEventPlayerId(player.id);
+          setSecretEventStage('picked');
+          setSecretEventResolvedPoints(null);
+        }
+        return;
+      }
       if (swapSourceId && player && !isBench) {
         if (isSwapTarget) {
           handleSwapTarget(player.id);
@@ -1339,6 +1386,8 @@ export default function SquadPage() {
           ${isBench ? 'opacity-90' : ''} 
           ${isSwapTarget ? 'scale-110 z-50' : ''}
           ${isSwapSource ? 'ring-2 ring-[#00e676] rounded-xl' : ''}
+          ${secretEventSelectionMode && player && !isSecretEligible ? 'opacity-45' : ''}
+          ${secretEventSelectionMode && isSecretEligible ? 'z-30' : ''}
         `}
       >
         {isTransferMode && !isDeadlinePassed && (
@@ -1355,6 +1404,20 @@ export default function SquadPage() {
 
         {isSwapTarget && (
           <div className="absolute inset-0 -inset-x-1 -inset-y-1 rounded-xl border-2 border-[#00e676] bg-[#00e676]/10 z-0 animate-pulse pointer-events-none" />
+        )}
+
+        {secretEventSelectionMode && isSecretEligible && (
+          <div
+            className={`pointer-events-none absolute left-1/2 -translate-x-1/2 rounded-full ${
+              isBench ? 'top-0 h-20 w-20 blur-2xl' : 'top-1 h-16 w-16 blur-xl'
+            } ${
+              isSecretChosen
+                ? 'bg-amber-300/45 shadow-[0_0_38px_rgba(251,191,36,.55)]'
+                : isBench
+                  ? 'bg-[#00e676]/30 shadow-[0_0_34px_rgba(0,230,118,.32)]'
+                  : 'bg-[#00e676]/35 shadow-[0_0_34px_rgba(0,230,118,.42)]'
+            }`}
+          />
         )}
 
         <JerseyIcon 
@@ -1376,13 +1439,14 @@ export default function SquadPage() {
 
   const renderRow = (role: string) => {
     const roleStarters = starterPlayers.filter(p => p.position === role);
+    const rowGap = secretEventActive ? 'gap-2 sm:gap-3' : 'gap-3 sm:gap-6';
     if (roleStarters.length === 0) {
       if (selectedPlayerIds.length < MAX_PLAYERS) {
-        return <div className="flex justify-center gap-3 sm:gap-6 w-full z-10"><PitchSlot expectedRole={role} /></div>;
+        return <div className={`flex justify-center ${rowGap} w-full z-10`}><PitchSlot expectedRole={role} /></div>;
       }
-      return <div className="flex justify-center gap-3 sm:gap-6 w-full z-10" />;
+      return <div className={`flex justify-center ${rowGap} w-full z-10`} />;
     }
-    return <div className="flex justify-center gap-3 sm:gap-6 w-full z-10">{roleStarters.map((p, i) => <PitchSlot key={`${role}-${i}`} player={p} expectedRole={role} />)}</div>;
+    return <div className={`flex justify-center ${rowGap} w-full z-10`}>{roleStarters.map((p, i) => <PitchSlot key={`${role}-${i}`} player={p} expectedRole={role} />)}</div>;
   };
 
   if (loading) return (
@@ -1462,7 +1526,7 @@ export default function SquadPage() {
 
           <div className="flex items-center gap-3 flex-wrap">
             {isTransferMode && !isDeadlinePassed && (
-              <button onClick={() => { setStarterIds([]); setBenchSlots([null, null, null, null]); setSwapSourceId(null); setTargetBenchIndex(null); }} className="text-zinc-400 hover:text-white transition text-xs font-bold border border-white/[0.08] bg-white/[0.03] px-4 py-2.5 rounded-xl">
+              <button onClick={() => { setStarterIds([]); setBenchSlots([null, null, null, null]); setSwapSourceId(null); setTargetBenchIndex(null); setSecretEventPlayerId(null); setSecretEventStage('idle'); setSecretEventResolvedPoints(null); }} className="text-zinc-400 hover:text-white transition text-xs font-bold border border-white/[0.08] bg-white/[0.03] px-4 py-2.5 rounded-xl">
                 Очистить поле
               </button>
             )}
@@ -1501,9 +1565,43 @@ export default function SquadPage() {
         </div>
 
         {/* --- ГЛАВНЫЙ СЕТКА-КОНТЕЙНЕР --- */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className={secretEventActive
+          ? "grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)_400px] gap-6 items-start"
+          : "grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
+        }>
 
-          <div className="lg:col-span-7 space-y-6 w-full">
+          {secretEventActive && (
+            <div className="w-full lg:sticky lg:top-24">
+              <SecretEventNoStarsLocal
+                stage={secretEventSelectedPlayer ? secretEventStage : (secretEventStage === 'selecting' ? 'selecting' : 'idle')}
+                resolvedPoints={secretEventSelectedPlayer ? secretEventResolvedPoints : null}
+                deadlinePassed={isDeadlinePassed}
+                selectedPlayer={secretEventSelectedPlayer ? {
+                  id: secretEventSelectedPlayer.id,
+                  name: secretEventSelectedPlayer.name,
+                  club: secretEventSelectedPlayer.teams?.name || 'Клуб',
+                  position: getRuPosition(secretEventSelectedPlayer.position),
+                  price: calculateAutomaticPrice(secretEventSelectedPlayer),
+                  imageUrl: `/players/${secretEventSelectedPlayer.id}.png`,
+                } : null}
+                onStartSelection={() => {
+                  setIsTransferMode(false);
+                  setSwapSourceId(null);
+                  setTargetBenchIndex(null);
+                  setSecretEventResolvedPoints(null);
+                  setSecretEventStage('selecting');
+                }}
+                onConfirm={handleConfirmSecretEvent} // <--- CHANGED
+                onReset={handleResetSecretEvent} // <--- CHANGED
+                onEdit={() => {
+                  setSecretEventResolvedPoints(null);
+                  setSecretEventStage('selecting');
+                }}
+              />
+            </div>
+          )}
+
+          <div className={`${secretEventActive ? '' : 'lg:col-span-7'} space-y-6 w-full`}>
 
             {squadView === 'pitch' && (
               <div className="relative w-full bg-gradient-to-b from-[#0a2614]/60 via-[#0d331b]/60 to-[#0a2614]/60 backdrop-blur-md rounded-2xl border border-[#00e676]/25 shadow-[0_0_35px_rgba(0,230,118,0.1)] py-4 px-6 overflow-hidden">
@@ -1578,21 +1676,51 @@ export default function SquadPage() {
                     const role = idx === 0 ? 'G' : '+';
                     
                     return (
-                      <div key={`bench-slot-${idx}`} className="relative flex flex-col items-center">
+                      <div
+                        key={`bench-slot-${idx}`}
+                        className={`relative flex flex-col items-center transition-all duration-200 ${
+                          secretEventSelectionMode && player && !isSecretEventEligible(player)
+                            ? 'opacity-35 grayscale'
+                            : ''
+                        }`}
+                      >
                         <div className="absolute -top-4 left-1/2 -translate-x-1/2 w-4 h-4 bg-zinc-900 border border-white/20 rounded-full flex items-center justify-center text-[9px] font-black text-white z-10 shadow pointer-events-none">{idx + 1}</div>
                         <PitchSlot player={player} expectedRole={role} isBench={true} benchIndex={idx} />
                         {player && !isDeadlinePassed && (
-                          <button
-                            onClick={(e) => { e.stopPropagation(); handleSwapSelect(player.id); }}
-                            className={`mt-1.5 w-7 h-7 flex items-center justify-center rounded-full text-sm font-black transition-all ${
-                              swapSourceId === player.id
-                                ? 'bg-[#00e676] text-black shadow-[0_0_12px_rgba(0,230,118,0.5)] scale-110'
-                                : 'bg-white/[0.08] text-zinc-400 hover:bg-[#00e676]/20 hover:text-[#00e676] border border-white/10'
-                            }`}
-                            title="Заменить"
-                          >
-                            ↑
-                          </button>
+                          secretEventSelectionMode ? (
+                            isSecretEventEligible(player) ? (
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSecretEventPlayerId(player.id);
+                                  setSecretEventStage('picked');
+                                  setSecretEventResolvedPoints(null);
+                                }}
+                                className="mt-1.5 flex h-8 w-8 items-center justify-center rounded-full border border-[#00e676]/60 bg-[#00e676]/12 text-[#00e676] shadow-[0_0_14px_rgba(0,230,118,.18)] transition-all hover:scale-110 hover:bg-[#00e676] hover:text-black hover:shadow-[0_0_18px_rgba(0,230,118,.35)]"
+                                title="Выбрать для секретного ивента"
+                                aria-label="Выбрать игрока для секретного ивента"
+                              >
+                                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.3">
+                                  <circle cx="12" cy="12" r="7" />
+                                  <path strokeLinecap="round" strokeLinejoin="round" d="m9.5 12 1.7 1.7 3.6-3.8" />
+                                </svg>
+                              </button>
+                            ) : (
+                              <div className="mt-1.5 h-8 w-8" />
+                            )
+                          ) : (
+                            <button
+                              onClick={(e) => { e.stopPropagation(); handleSwapSelect(player.id); }}
+                              className={`mt-1.5 w-7 h-7 flex items-center justify-center rounded-full text-sm font-black transition-all ${
+                                swapSourceId === player.id
+                                  ? 'bg-[#00e676] text-black shadow-[0_0_12px_rgba(0,230,118,0.5)] scale-110'
+                                  : 'bg-white/[0.08] text-zinc-400 hover:bg-[#00e676]/20 hover:text-[#00e676] border border-white/10'
+                              }`}
+                              title="Заменить"
+                            >
+                              ↑
+                            </button>
+                          )
                         )}
                         <div className="text-[9px] font-bold text-zinc-500 mt-0.5">{player ? getRuPosition(player.position) : (idx === 0 ? 'ВР' : 'ЗАП')}</div>
                       </div>
@@ -1610,7 +1738,7 @@ export default function SquadPage() {
 
           </div>
 
-          <div className="lg:col-span-5 w-full">
+          <div className={`${secretEventActive ? '' : 'lg:col-span-5'} w-full`}>
             {isTransferMode ? (
               <div id="player-market" className="bg-[#12141a]/90 backdrop-blur-xl p-4 rounded-2xl border border-white/[0.08] shadow-2xl space-y-4 animate-fade-in sticky top-6">
                 <div className="flex justify-between items-center border-b border-white/[0.06] pb-3">

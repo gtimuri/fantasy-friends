@@ -21,6 +21,10 @@ const LEAGUE = leagueArgumentIndex >= 0 ? argumentsList[leagueArgumentIndex + 1]
 const leagueConfig = getLeagueConfig(LEAGUE);
 const SEASON_ID = leagueConfig.seasonId;
 
+// Константы ивента (Серверный источник правды)
+const SECRET_EVENT_GW = 4;
+const CAPS: Record<string, number> = { G: 4.5, D: 5.5, M: 6.0, F: 6.5 };
+
 interface SquadRow {
   id: string;
   user_id: string;
@@ -30,6 +34,8 @@ interface SquadRow {
   vice_captain_id: number;
   total_points: number | string | null;
   gameweek_id: number;
+  secret_event_player_id: number | null;
+  secret_event_success: boolean | null;
 }
 
 interface PredictionQuestion {
@@ -107,18 +113,15 @@ async function loadPredictionPoints(
 }
 
 async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
-  // 1. Умная конвертация туров для ЛЧ
+  // 1. Умная конвертация туров для ЛЧ[cite: 5]
   const isUcl = LEAGUE === 'ucl';
-  // Для поиска матчей (fixtures) берем реальный номер: 1, 2, 3
   const fixtureRound = isUcl && gameweekId > 100 ? gameweekId - 100 : gameweekId;
-  // Для составов и предиктов берем системный ID: 101, 102, 103
   const dbGameweekId = isUcl && gameweekId < 100 ? gameweekId + 100 : gameweekId;
 
   console.log(
     `📊 Расчет тура: матчи (${fixtureRound}), составы (${dbGameweekId})${dryRun ? ' (DRY RUN)' : ''}...`,
   );
 
-  // 2. Ищем матчи по логическому номеру тура (fixtureRound)
   const { data: fixtures, error: fixturesError } = await supabase
     .from('fixtures')
     .select('id')
@@ -152,10 +155,22 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
     );
   }
 
+  // Загружаем игроков и их цены, если это ивентовый тур
+  let allPlayers: any[] = [];
+  let leagueDataMap = new Map<number, number>();
+
+  if (LEAGUE === 'epl' && dbGameweekId === SECRET_EVENT_GW) {
+    const { data: pData } = await supabase.from('players').select('id, name, position, price');
+    allPlayers = pData || [];
+
+    const { data: ldData } = await supabase.from('player_league_data').select('player_id, price').eq('league', 'epl');
+    (ldData || []).forEach(d => leagueDataMap.set(d.player_id, d.price));
+  }
+
   const { data: allSquadsData, error: squadsError } = await supabase
     .from('user_squads')
     .select(
-      'id, user_id, starters, bench, captain_id, vice_captain_id, total_points, gameweek_id',
+      'id, user_id, starters, bench, captain_id, vice_captain_id, total_points, gameweek_id, secret_event_player_id, secret_event_success',
     )
     .eq('season_id', SEASON_ID)
     .eq('league', LEAGUE);
@@ -166,7 +181,6 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
 
   const allSquads = allSquadsData as SquadRow[];
   
-  // 3. Фильтруем зафиксированные составы по системному ID (dbGameweekId)
   const targetSquads = allSquads.filter(
     (squad) => Number(squad.gameweek_id) === dbGameweekId,
   );
@@ -200,21 +214,62 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
   const auditRows = [];
 
   for (const squad of allSquads) {
-    const squadPoints = recalculatedSquadPoints.has(squad.id)
+    const squadBasePoints = recalculatedSquadPoints.has(squad.id)
       ? recalculatedSquadPoints.get(squad.id)!
       : Number(squad.total_points || 0);
+
     const predictions =
       predictionPoints.get(`${squad.user_id}:${squad.gameweek_id}`) || 0;
 
+    let eventBonus = 0;
+    let isNewlySuccessful = false;
+
+    // 3. Серверная логика ивента «Без звезд»
+    if (LEAGUE === 'epl' && Number(squad.gameweek_id) === SECRET_EVENT_GW) {
+      if (dbGameweekId === SECRET_EVENT_GW) {
+        // Мы считаем целевой 4-й тур, можем проверить свежие набранные очки
+        if (squad.secret_event_player_id) {
+          const eventPlayerId = squad.secret_event_player_id;
+          const earnedPoints = pointsMap.get(eventPlayerId) || 0;
+          const dbPlayer = allPlayers.find(p => p.id === eventPlayerId);
+
+          if (dbPlayer) {
+            const price = leagueDataMap.has(eventPlayerId) ? leagueDataMap.get(eventPlayerId) : (dbPlayer.price || 0);
+            const priceCap = CAPS[dbPlayer.position];
+
+            // Проверка лимитов и очков
+            if (priceCap !== undefined && price <= priceCap && earnedPoints >= 7) {
+              eventBonus = 2;
+              if (!squad.secret_event_success) {
+                isNewlySuccessful = true;
+                console.log(`✅ Ивент "Без звёзд" выполнен! Пользователь ${squad.user_id.slice(0, 8)}... получает +2 очка (Игрок ${dbPlayer.name} набрал ${earnedPoints})`);
+              }
+            }
+          }
+        }
+      } else {
+        // Если мы пересчитываем будущие туры, просто доверяем сохраненному флагу успеха
+        if (squad.secret_event_success) {
+          eventBonus = 2;
+        }
+      }
+    }
+
+    const finalSquadPoints = squadBasePoints + eventBonus;
+
     if (!dryRun) {
-      // 4. Обновляем данные только для целевого dbGameweekId
-      const update =
-        Number(squad.gameweek_id) === dbGameweekId
+      const isTargetGw = Number(squad.gameweek_id) === dbGameweekId;
+      const update: any = isTargetGw
           ? {
-              total_points: roundToHalfPointPrecision(squadPoints),
+              total_points: roundToHalfPointPrecision(finalSquadPoints),
               prediction_points: predictions,
             }
           : { prediction_points: predictions };
+
+      // Записываем успех в БД, чтобы не начислить дважды при рестартах
+      if (isTargetGw && isNewlySuccessful) {
+        update.secret_event_success = true;
+      }
 
       const { error: updateError } = await supabase
         .from('user_squads')
@@ -228,7 +283,7 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
       squadPoints: 0,
       predictionPoints: 0,
     };
-    currentTotal.squadPoints += squadPoints;
+    currentTotal.squadPoints += finalSquadPoints;
     currentTotal.predictionPoints += predictions;
     userTotals.set(squad.user_id, currentTotal);
 
@@ -236,11 +291,10 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
       auditRows.push({
         user: `${squad.user_id.slice(0, 8)}...`,
         gameweek: dbGameweekId,
-        squad_points: roundToHalfPointPrecision(squadPoints),
+        squad_points: roundToHalfPointPrecision(finalSquadPoints),
+        event_bonus: eventBonus > 0 ? '+2' : '0',
         prediction_points: predictions,
-        gameweek_total: roundToHalfPointPrecision(
-          squadPoints + predictions,
-        ),
+        gameweek_total: roundToHalfPointPrecision(finalSquadPoints + predictions),
       });
     }
   }
@@ -277,9 +331,13 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
   );
 }
 
-const gameweekArgument = argumentsList.find(
-  (argument, index) => !argument.startsWith('--') && index !== leagueArgumentIndex + 1,
-);
+// Безопасный парсинг аргумента с номером тура[cite: 6]
+const gameweekArgument = argumentsList.find((argument, index) => {
+  if (argument.startsWith('--')) return false;
+  if (leagueArgumentIndex !== -1 && index === leagueArgumentIndex + 1) return false;
+  return true;
+});
+
 const gameweekId = Number(gameweekArgument);
 const dryRun = argumentsList.includes('--dry-run');
 
