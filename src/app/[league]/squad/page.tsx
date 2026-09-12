@@ -1194,10 +1194,6 @@ export default function SquadPage() {
       setBenchSlots(prev => prev.map(id => id === player.id ? null : id));
       setTargetBenchIndex(null); // Сбрасываем таргет
     } else {
-      if (isPlayerInjured(player)) {
-        return alert(`${player.name}: ${getInjuryLabel(player.injury_status)}. Добавление в состав недоступно.`);
-      }
-
       // Добавление игрока
       if (currentSpent + calculateAutomaticPrice(player) > MAX_BUDGET) return alert('Недостаточно бюджета!');
       if (selectedPlayerIds.length >= MAX_PLAYERS) return alert('Команда полностью укомплектована!');
@@ -1312,6 +1308,7 @@ export default function SquadPage() {
     const isSwapSource = player?.id === swapSourceId;
     const isSecretEligible = player ? isSecretEventEligible(player) : false;
     const isSecretChosen = player?.id === secretEventPlayerId;
+    const showInjuryBadge = player ? isPlayerInjured(player) : false;
 
     const handleSlotClick = () => {
       if (secretEventSelectionMode) {
@@ -1427,6 +1424,15 @@ export default function SquadPage() {
           isBench={isBench}
           className="w-14 h-14 z-10 group-hover:scale-110 transition-transform" 
         />
+
+        {showInjuryBadge && (
+          <img
+            src="/icons/injury-badge.png"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 right-2.5 z-20 h-5 w-5 object-contain drop-shadow-[0_0_7px_rgba(255,45,65,0.72)]"
+          />
+        )}
 
         {isCaptain && !isBench && <div className={`absolute -top-2.5 left-6 text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center shadow-lg z-20 ring-2 ring-black ${league === 'ucl' ? 'bg-[#2182ff] text-white' : 'bg-[#00e676] text-black'}`}>C</div>}
         {isViceCaptain && !isBench && <div className="absolute -top-2.5 left-6 bg-white text-black text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center shadow-lg z-20 ring-2 ring-black">V</div>}
@@ -1834,7 +1840,7 @@ export default function SquadPage() {
                             <span className="text-[#00e676] font-black text-sm">{player.calculatedPrice.toFixed(1)}</span>
                             <span className="text-zinc-500 font-bold text-[9px] uppercase tracking-wider">{player.total_points || 0} очк</span>
                           </div>
-                          <button disabled={isDeadlinePassed || (!isSelected && isPlayerInjured(player))} onClick={() => togglePlayerSelection(player)} className={`w-8 h-8 flex items-center justify-center rounded-lg transition ${isDeadlinePassed || (!isSelected && isPlayerInjured(player)) ? 'opacity-50 bg-zinc-800 text-zinc-500 cursor-not-allowed' : isSelected ? 'bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white' : 'bg-[#00e676]/10 text-[#00e676] hover:bg-[#00e676] hover:text-black'}`}>
+                          <button disabled={isDeadlinePassed} onClick={() => togglePlayerSelection(player)} className={`w-8 h-8 flex items-center justify-center rounded-lg transition ${isDeadlinePassed ? 'opacity-50 bg-zinc-800 text-zinc-500 cursor-not-allowed' : isSelected ? 'bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white' : 'bg-[#00e676]/10 text-[#00e676] hover:bg-[#00e676] hover:text-black'}`}>
                             {isSelected ? <RemoveIcon /> : <AddIcon />}
                           </button>
                         </div>
