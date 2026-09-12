@@ -113,7 +113,6 @@ async function loadPredictionPoints(
 }
 
 async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
-  // 1. Умная конвертация туров для ЛЧ[cite: 5]
   const isUcl = LEAGUE === 'ucl';
   const fixtureRound = isUcl && gameweekId > 100 ? gameweekId - 100 : gameweekId;
   const dbGameweekId = isUcl && gameweekId < 100 ? gameweekId + 100 : gameweekId;
@@ -224,34 +223,35 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
     let eventBonus = 0;
     let isNewlySuccessful = false;
 
-    // 3. Серверная логика ивента «Без звезд»
-    if (LEAGUE === 'epl' && Number(squad.gameweek_id) === SECRET_EVENT_GW) {
-      if (dbGameweekId === SECRET_EVENT_GW) {
-        // Мы считаем целевой 4-й тур, можем проверить свежие набранные очки
-        if (squad.secret_event_player_id) {
-          const eventPlayerId = squad.secret_event_player_id;
-          const earnedPoints = pointsMap.get(eventPlayerId) || 0;
-          const dbPlayer = allPlayers.find(p => p.id === eventPlayerId);
+    // 3. Серверная логика ивента «Без звезд» (с защитой от сброса на второй день)
+    const isSecretEventActive = LEAGUE === 'epl' && dbGameweekId === SECRET_EVENT_GW && Number(squad.gameweek_id) === SECRET_EVENT_GW;
 
-          if (dbPlayer) {
-            const price = leagueDataMap.has(eventPlayerId) ? leagueDataMap.get(eventPlayerId) : (dbPlayer.price || 0);
-            const priceCap = CAPS[dbPlayer.position];
+    if (isSecretEventActive && squad.secret_event_player_id) {
+      // 1. Если ивент уже был успешно закрыт ранее, фиксируем бонус
+      if (squad.secret_event_success) {
+        eventBonus = 2;
+      } else {
+        // 2. Иначе проверяем свежие очки игрока
+        const eventPlayerId = squad.secret_event_player_id;
+        const earnedPoints = pointsMap.get(eventPlayerId) || 0;
+        const dbPlayer = allPlayers.find(p => p.id === eventPlayerId);
 
-            // Проверка лимитов и очков
-            if (priceCap !== undefined && price <= priceCap && earnedPoints >= 7) {
-              eventBonus = 2;
-              if (!squad.secret_event_success) {
-                isNewlySuccessful = true;
-                console.log(`✅ Ивент "Без звёзд" выполнен! Пользователь ${squad.user_id.slice(0, 8)}... получает +2 очка (Игрок ${dbPlayer.name} набрал ${earnedPoints})`);
-              }
-            }
+        if (dbPlayer) {
+          const price = leagueDataMap.has(eventPlayerId) ? leagueDataMap.get(eventPlayerId) : (dbPlayer.price || 0);
+          const priceCap = CAPS[dbPlayer.position];
+
+          // Проверка лимитов и очков
+          if (priceCap !== undefined && price <= priceCap && earnedPoints >= 7) {
+            eventBonus = 2;
+            isNewlySuccessful = true;
+            console.log(`✅ Ивент "Без звёзд" выполнен! Пользователь ${squad.user_id.slice(0, 8)}... получает +2 очка (Игрок ${dbPlayer.name} набрал ${earnedPoints})`);
           }
         }
-      } else {
-        // Если мы пересчитываем будущие туры, просто доверяем сохраненному флагу успеха
-        if (squad.secret_event_success) {
-          eventBonus = 2;
-        }
+      }
+    } else if (LEAGUE === 'epl' && Number(squad.gameweek_id) === SECRET_EVENT_GW && dbGameweekId !== SECRET_EVENT_GW) {
+      // Если мы пересчитываем будущие туры, просто доверяем сохраненному флагу успеха
+      if (squad.secret_event_success) {
+        eventBonus = 2;
       }
     }
 
@@ -331,7 +331,6 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
   );
 }
 
-// Безопасный парсинг аргумента с номером тура[cite: 6]
 const gameweekArgument = argumentsList.find((argument, index) => {
   if (argument.startsWith('--')) return false;
   if (leagueArgumentIndex !== -1 && index === leagueArgumentIndex + 1) return false;

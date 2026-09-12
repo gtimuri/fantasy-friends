@@ -171,14 +171,12 @@ export default function RoundsPage() {
 
   useEffect(() => {
     async function fetchGameweeks() {
-      // Поддерживаем фильтрацию по лиге или сезону в зависимости от того, как устроена таблица gameweeks в базе
       let gameweeksQuery = supabase
         .from('gameweeks')
         .select('*')
         .order('id', { ascending: true })
         .limit(12);
 
-      // Учитываем специфику лиги для корректной выборки туров
       if (leagueConfig.slug === 'ucl') {
         gameweeksQuery = gameweeksQuery.eq('league', 'ucl');
       } else {
@@ -187,7 +185,6 @@ export default function RoundsPage() {
 
       let { data } = await gameweeksQuery;
 
-      // Если по первому условию ничего не нашлось, пробуем сделать универсальный запрос по league
       if (!data || data.length === 0) {
         const fallbackQuery = await supabase
           .from('gameweeks')
@@ -299,7 +296,9 @@ export default function RoundsPage() {
           captain_id: snapshotData.captain_id,
           vice_captain_id: snapshotData.vice_captain_id,
           points: Number(snapshotData.total_points || 0),
-          predictionPoints: Number(snapshotData.prediction_points || 0)
+          predictionPoints: Number(snapshotData.prediction_points || 0),
+          secret_event_player_id: snapshotData.secret_event_player_id,
+          secret_event_success: snapshotData.secret_event_success
         });
       } else {
         setHistoricalSquad(null);
@@ -405,6 +404,10 @@ export default function RoundsPage() {
   }
 
   const tourFinished = isFinished || allMatchesFinished;
+  
+  // Флаги активности секретного ивента
+  const isSecretEventActive = leagueConfig.slug === 'epl' && selectedGwId === 4 && historicalSquad?.secret_event_player_id;
+  const isEventSuccess = Boolean(historicalSquad?.secret_event_success);
 
   const starterPlayers: Player[] = historicalSquad?.starters || [];
   const benchPlayers: Player[] = historicalSquad?.bench || [];
@@ -616,19 +619,28 @@ export default function RoundsPage() {
                     <span className="text-sm text-zinc-400 font-normal">очков</span>
                   </div>
                   {(statusText === 'Завершен' || statusText === 'Идет') && (
-                    <div className="grid grid-cols-2 gap-2 text-xs font-bold">
-                      <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] p-3">
+                    <div className={`grid gap-2 text-xs font-bold ${isSecretEventActive ? 'grid-cols-3' : 'grid-cols-2'}`}>
+                      <div className="rounded-xl border border-white/[0.06] bg-white/[0.03] p-3 flex flex-col justify-between">
                         <div className="text-zinc-500">Состав</div>
                         <div className="mt-1 text-lg text-white">{historicalSquad.points ?? 0}</div>
                       </div>
-                      <div className="rounded-xl border border-[#00e676]/20 bg-[#00e676]/[0.06] p-3">
+                      <div className="rounded-xl border border-[#00e676]/20 bg-[#00e676]/[0.06] p-3 flex flex-col justify-between">
                         <div className="text-zinc-500">Предикты</div>
                         <div className="mt-1 text-lg text-[#00e676]">+{historicalSquad.predictionPoints ?? 0}</div>
                       </div>
+                      
+                      {isSecretEventActive && (
+                        <div className={`rounded-xl border p-3 flex flex-col justify-between ${isEventSuccess ? 'border-amber-400/30 bg-amber-400/[0.08]' : 'border-white/[0.06] bg-white/[0.03]'}`}>
+                          <div className={isEventSuccess ? "text-amber-500" : "text-zinc-500"}>Без Звёзд</div>
+                          <div className={`mt-1 text-lg ${isEventSuccess ? 'text-amber-400' : 'text-zinc-500'}`}>
+                            {isEventSuccess ? '+2' : '0'}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
                   <p className="text-[11px] text-zinc-400 leading-relaxed mt-3">
-                    Итог тура состоит из очков за зафиксированный состав и верные предикты.
+                    Итог тура состоит из очков за зафиксированный состав, верные предикты{isSecretEventActive ? ' и секретный ивент' : ''}.
                   </p>
                 </div>
               </div>
