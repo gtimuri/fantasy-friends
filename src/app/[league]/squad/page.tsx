@@ -2050,7 +2050,7 @@ export default function SquadPage() {
                     <div className="flex items-center justify-between mb-3">
                       <div>
                         <h3 className="text-sm font-black uppercase tracking-wider text-white">Мои предикты</h3>
-                        <p className="text-[10px] text-zinc-500 mt-1">Тур {predictionsGameweek}</p>
+                        <p className="text-[10px] text-zinc-500 mt-1">Тур {predictionsGameweek > 100 ? predictionsGameweek % 100 : predictionsGameweek}</p>
                       </div>
                       <button onClick={() => router.push(`/${league}/predictions`)} className="text-[10px] font-black uppercase text-[#00e676] hover:text-white transition">Открыть</button>
                     </div>
