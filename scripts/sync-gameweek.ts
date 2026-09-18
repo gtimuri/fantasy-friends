@@ -110,7 +110,11 @@ async function syncFantasyPoints(roundNumber: number) {
             goals, assists, ownGoals, yellowCards, redCards,
             goalsConcededWhilePlaying: playerLineup.teamId === eventData.event.homeTeam.id ? (eventData.event.awayScore?.current || 0) : (eventData.event.homeScore?.current || 0),
             saves: playerLineup.statistics?.saves || 0,
-            penaltiesSaved: playerLineup.statistics?.penaltiesSaved || 0,
+            penaltiesSaved: Number(
+              playerLineup.statistics?.penaltySave ??
+              playerLineup.statistics?.penaltiesSaved ??
+              0
+            ),
             missedPenalties: playerLineup.statistics?.missedPenalties || 0,
             errorLeadToAGoal: playerLineup.statistics?.errorLeadToAGoal || 0,
             wonTackle: playerLineup.statistics?.wonTackle || 0,
