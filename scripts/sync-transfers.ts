@@ -1,149 +1,192 @@
+export const dynamic = 'force-dynamic';
 import { createClient } from '@supabase/supabase-js';
-import * as dotenv from 'dotenv';
-import path from 'path';
+import { NextResponse } from 'next/server';
 
-// Загружаем переменные окружения из .env в корне проекта
-dotenv.config({ path: path.resolve(process.cwd(), '.env') });
+const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!
+);
 
-const supabaseUrl = 'https://qslkygfonyhjxqfccwuz.supabase.co';
-const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFzbGt5Z2ZvbnloanhxZmNjd3V6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ2MzA2MTQsImV4cCI6MjEwMDIwNjYxNH0.buH42Q_IdZFWjSN7dzzCde6hfJ0HXi_8ws43b2jqOu4';
-const supabase = createClient(supabaseUrl, supabaseKey);
-
-const RAPIDAPI_KEY = '838cff68f2msh943854b4f7a0058p1a5ea0jsnce1bd692d69d';
+const RAPIDAPI_KEY = process.env.RAPIDAPI_KEY!;
 const RAPIDAPI_HOST = 'sportapi7.p.rapidapi.com';
 
-// Утилита для паузы (чтобы не словить Rate Limit 429)
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
-// Функция нормализации названий команд
-const normalizeTeamName = (name: string) => {
-    if (!name) return '';
-    const lower = name.toLowerCase().trim();
+// === СЛОВАРЬ ТРАВМ ===
+const translateInjuryReason = (reason: string | null): string | null => {
+    if (!reason) return null;
     
-    const aliases: Record<string, string> = {
-        'manchester utd': 'manchester united',
-        'man utd': 'manchester united',
-        'manchester': 'manchester city',
-        'spurs': 'tottenham hotspur',
-        'tottenham': 'tottenham hotspur',
-        'nottingham': 'nottingham forest',
-        'ipswich': 'ipswich town',
-        'brighton': 'brighton & hove albion',
-        'newcastle': 'newcastle united',
-        'leeds': 'leeds united',
-        'hull': 'hull city',
-        'coventry': 'coventry city',
-        'liverpool': 'liverpool fc',
-        'aston villa': 'aston villa'
+    const dict: Record<string, string> = {
+        'muscle injury': 'Мышечная травма',
+        'knee injury': 'Травма колена',
+        'cruciate ligament injury': 'Разрыв крестообразных связок',
+        'knock injury': 'Микротравма',
+        'thigh injury': 'Травма бедра',
+        'hamstring injury': 'Травма задней поверхности бедра',
+        'ankle injury': 'Травма голеностопа',
+        'physical discomfort': 'Физический дискомфорт',
+        'groin injury': 'Травма паха',
+        'calf injury': 'Травма икроножной мышцы',
+        'meniscus injury': 'Травма мениска',
+        'shoulder injury': 'Травма плеча',
+        'back injury': 'Травма спины',
+        'achilles tendon injury': 'Травма ахилла',
+        'foot injury': 'Травма стопы',
+        'unknown': 'Причина неизвестна',
+        'leg injury': 'Травма ноги',
+        'ligament injury': 'Травма связок',
+        'shin injury': 'Травма голени',
+        'hip injury': 'Травма тазобедренного сустава',
+        'strain injury': 'Растяжение',
+        'rib injury': 'Травма ребер',
+        'wrist injury': 'Травма запястья',
+        'broken foot': 'Перелом стопы',
+        'elbow injury': 'Травма локтя',
+        'illness': 'Болезнь',
+        'heart problems': 'Проблемы с сердцем',
+        'contusion': 'Ушиб',
+        'concussion': 'Сотрясение',
+        'virus': 'Вирус'
     };
-    
-    return aliases[lower] || lower;
+
+    const lower = reason.toLowerCase().trim();
+    return dict[lower] || reason; 
 };
 
-async function main() {
-    console.log('Начинаем локальную синхронизацию трансферов...\n');
+export async function GET() {
+    try {
+        const { data: teams, error: teamsError } = await supabase.from('teams').select('id, name');
+        if (teamsError || !teams) throw teamsError;
 
-    // 1. Получаем все команды из БД
-    const { data: teams, error: teamsError } = await supabase.from('teams').select('id, name');
-    if (teamsError) {
-        console.error('❌ Ошибка при загрузке команд:', teamsError.message);
-        return;
-    }
+        let totalUpdated = 0;
+        let totalInserted = 0;
+        let totalRemoved = 0;
 
-    // Создаем Map для быстрого поиска ID команды по ее нормализованному названию
-    const teamMap = new Map(teams.map(t => [normalizeTeamName(t.name), t.id]));
-    console.log(`✅ Загружено команд из БД: ${teams.length}`);
-
-    // 2. Получаем всех игроков
-    const { data: players, error: playersError } = await supabase.from('players').select('id, name, team_id');
-    if (playersError) {
-        console.error('❌ Ошибка при загрузке игроков:', playersError.message);
-        return;
-    }
-
-    console.log(`✅ Загружено игроков для проверки: ${players.length}\n`);
-    
-    const updates = [];
-    let errorCount = 0;
-
-    // 3. Сверяем каждого игрока с API
-    for (let i = 0; i < players.length; i++) {
-        const player = players[i];
-        
-        try {
-            const response = await fetch(`https://${RAPIDAPI_HOST}/api/v1/player/${player.id}`, {
+        for (const team of teams) {
+            const response = await fetch(`https://${RAPIDAPI_HOST}/api/v1/team/${team.id}/players?locale=ru`, {
                 method: 'GET',
                 headers: {
                     'x-rapidapi-key': RAPIDAPI_KEY,
-                    'x-rapidapi-host': RAPIDAPI_HOST
+                    'x-rapidapi-host': RAPIDAPI_HOST,
+                    'Accept-Language': 'ru-RU'
                 }
             });
 
-            if (!response.ok) {
-                console.warn(`[!] Ошибка API для ${player.name} (ID: ${player.id}) - Статус: ${response.status}`);
-                errorCount++;
-                continue;
-            }
+            if (response.ok) {
+                const apiData = await response.json();
+                const playersArray = apiData?.players || []; 
+                
+                const playerIds = playersArray.map((p: any) => p.player?.id).filter(Boolean);
 
-            const apiData = await response.json();
-            const apiTeamName = apiData?.player?.team?.name;
-
-            if (apiTeamName) {
-                const normalizedApiName = normalizeTeamName(apiTeamName);
-                const apiTeamId = teamMap.get(normalizedApiName);
-
-                // Фиксируем трансфер, если ID команды в базе и в API отличаются
-                if (apiTeamId && apiTeamId !== player.team_id) {
-                    console.log(`🔄 ТРАНСФЕР: ${player.name} перешел в ${apiTeamName} (Новый ID: ${apiTeamId})`);
+                if (playerIds.length > 0) {
                     
-                    updates.push({
-                        id: player.id,
-                        team_id: apiTeamId
-                    });
+                    // === 1. ОТВЯЗЫВАЕМ УШЕДШИХ ИГРОКОВ ===
+                    const { data: currentDbPlayers } = await supabase
+                        .from('players')
+                        .select('id')
+                        .eq('team_id', team.id);
+                        
+                    const currentDbPlayerIds = currentDbPlayers?.map(p => p.id) || [];
+                    const departedPlayerIds = currentDbPlayerIds.filter(id => !playerIds.includes(id));
+                    
+                    if (departedPlayerIds.length > 0) {
+                        const { data: removedData } = await supabase
+                            .from('players')
+                            .update({ 
+                                team_id: null, 
+                                last_synced_at: new Date().toISOString() 
+                            })
+                            .in('id', departedPlayerIds)
+                            .select('id');
+                            
+                        if (removedData) totalRemoved += removedData.length;
+                    }
+
+                    // === 2. УЗНАЕМ, КТО УЖЕ ЕСТЬ В БАЗЕ ===
+                    const { data: existingPlayers } = await supabase
+                        .from('players')
+                        .select('id')
+                        .in('id', playerIds);
+                        
+                    const existingIds = existingPlayers?.map(p => p.id) || [];
+                    
+                    // === 3. ОБНОВЛЯЕМ ТЕКУЩИХ ИГРОКОВ (ТРАНСФЕРЫ + ТРАВМЫ) ===
+                    if (existingIds.length > 0) {
+                        const updates = playersArray
+                            .filter((p: any) => p.player?.id && existingIds.includes(p.player.id))
+                            .map((p: any) => {
+                                const pl = p.player;
+                                return {
+                                    id: pl.id,
+                                    team_id: team.id,
+                                    injury_status: pl.injury?.status || null,
+                                    injury_reason: translateInjuryReason(pl.injury?.reason),
+                                    last_synced_at: new Date().toISOString()
+                                };
+                            });
+
+                        const { data: updatedData, error: updateError } = await supabase
+                            .from('players')
+                            .upsert(updates, { onConflict: 'id' })
+                            .select('id');
+                            
+                        if (updateError) {
+                            console.error(`Ошибка обновления игроков для команды ${team.name}:`, updateError);
+                        } else if (updatedData) {
+                            totalUpdated += updatedData.length;
+                        }
+                    }
+
+                    // === 4. ДОБАВЛЯЕМ НОВЫХ ИГРОКОВ В БАЗУ ===
+                    const newPlayersData = playersArray
+                        .filter((p: any) => p.player?.id && !existingIds.includes(p.player.id))
+                        .map((p: any) => {
+                            const pl = p.player;
+                            return {
+                                id: pl.id,
+                                team_id: team.id,
+                                name: pl.fieldTranslations?.nameTranslation?.ru || pl.name || 'Unknown',
+                                short_name: pl.fieldTranslations?.shortNameTranslation?.ru || pl.shortName || pl.name,
+                                slug: pl.slug || '',
+                                position: pl.position ? pl.position.charAt(0).toUpperCase() : 'M',
+                                jersey_number: pl.jerseyNumber || pl.shirtNumber || null,
+                                price: 5.0, 
+                                injury_status: pl.injury?.status || null,
+                                injury_reason: translateInjuryReason(pl.injury?.reason),
+                                last_synced_at: new Date().toISOString()
+                            };
+                        });
+
+                    if (newPlayersData.length > 0) {
+                        const { data: insertedData, error: insertError } = await supabase
+                            .from('players')
+                            .insert(newPlayersData)
+                            .select('id');
+                            
+                        if (insertError) {
+                            console.error(`Ошибка вставки игроков для команды ${team.name}:`, insertError);
+                        } else if (insertedData) {
+                            totalInserted += insertedData.length;
+                        }
+                    }
                 }
+            } else {
+                console.error(`Ошибка API для команды ${team.name}. Статус: ${response.status}`);
             }
-        } catch (err) {
-            console.error(`❌ Сбой при обработке игрока ${player.name}:`, err);
-            errorCount++;
+
+            await delay(300); 
         }
 
-        // Прогресс-бар в консоли (каждые 50 игроков)
-        if ((i + 1) % 50 === 0) {
-            console.log(`... Проверено ${i + 1} из ${players.length} игроков`);
-        }
+        return NextResponse.json({
+            message: 'Синхронизация составов и травм успешно завершена',
+            teams_checked: teams.length,
+            players_updated: totalUpdated,
+            players_inserted: totalInserted,
+            players_removed: totalRemoved
+        });
 
-        // Задержка 300мс перед следующим запросом
-        await delay(300); 
-    }
-
-    console.log(`\n📊 Итоги проверки:`);
-    console.log(`- Проверено успешно: ${players.length - errorCount}`);
-    console.log(`- Ошибок API: ${errorCount}`);
-    console.log(`- Найдено трансферов: ${updates.length}`);
-
-   // 4. Точечное обновление в БД
-    if (updates.length > 0) {
-        console.log(`\n⏳ Обновляем базу данных...`);
-        let hasErrors = false;
-
-        for (const update of updates) {
-            const { error: updateError } = await supabase
-                .from('players')
-                .update({ team_id: update.team_id })
-                .eq('id', update.id);
-
-            if (updateError) {
-                console.error(`❌ Ошибка при обновлении ID ${update.id}:`, updateError.message);
-                hasErrors = true;
-            }
-        }
-
-        if (!hasErrors) {
-            console.log('✅ База данных успешно обновлена! Трансферы применены.');
-        }
-    } else {
-        console.log('\n✅ Новых трансферов не найдено. База актуальна.');
+    } catch (error) {
+        console.error('Критическая ошибка:', error);
+        return NextResponse.json({ error: 'Ошибка сервера' }, { status: 500 });
     }
 }
-
-main().catch(console.error);
