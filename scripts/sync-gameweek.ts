@@ -150,16 +150,49 @@ async function syncFantasyPoints(roundNumber: number) {
     }
 
     if (processedPlayerIds.size > 0) {
-      const { data: allPlayerStats } = await supabase.from('player_match_stats').select('player_id, points_earned, fixture_id').in('fixture_id', fixtures.map(f => f.id));
+      const fixtureIds = fixtures.map(f => f.id);
       const totals = new Map<number, number>();
-      for (const stat of allPlayerStats || []) {
-        totals.set(stat.player_id, (totals.get(stat.player_id) || 0) + Number(stat.points_earned || 0));
+      
+      const PAGE_SIZE = 1000;
+      let from = 0;
+      let hasMore = true;
+
+      while (hasMore) {
+        const { data: batch, error: batchError } = await supabase
+          .from('player_match_stats')
+          .select('player_id, points_earned')
+          .in('fixture_id', fixtureIds)
+          .range(from, from + PAGE_SIZE - 1);
+
+        if (batchError || !batch || batch.length === 0) {
+          hasMore = false;
+          break;
+        }
+
+        for (const stat of batch) {
+          const pid = Number(stat.player_id);
+          totals.set(pid, (totals.get(pid) || 0) + Number(stat.points_earned || 0));
+        }
+
+        if (batch.length < PAGE_SIZE) {
+          hasMore = false;
+        } else {
+          from += PAGE_SIZE;
+        }
       }
+
       const leaguePoints = Array.from(totals, ([player_id, total_points]) => ({
-        player_id, league: leagueConfig.slug, total_points, updated_at: new Date().toISOString(),
+        player_id,
+        league: leagueConfig.slug,
+        total_points,
+        updated_at: new Date().toISOString(),
       }));
-      if (leaguePoints.length > 0) {
-        await supabase.from('player_league_data').upsert(leaguePoints, { onConflict: 'player_id,league' });
+
+      // Сохраняем пакетами по 500 записей
+      for (let i = 0; i < leaguePoints.length; i += 500) {
+        await supabase
+          .from('player_league_data')
+          .upsert(leaguePoints.slice(i, i + 500), { onConflict: 'player_id,league' });
       }
       console.log(`📈 Пересчитаны накопительные очки игроков: ${totals.size}`);
     }

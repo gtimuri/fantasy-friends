@@ -3,6 +3,7 @@
 import PlayerAvatar from '@/components/PlayerAvatar';
 import PlayerCard from '@/components/PlayerCard';
 import UclPlayerCardV1 from '@/components/UclPlayerCardV1';
+import EplPlayerCardV1 from '@/components/EplPlayerCardV1';
 import { UclPlayerRankingCompact, UclPlayerRankingModal } from '@/components/UclPlayerRankingV1';
 import SecretEventNoStarsLocal, { type SecretEventStage } from '@/components/SecretEventNoStarsLocal';
 import { useEffect, useState, useMemo, useId } from 'react';
@@ -2225,6 +2226,71 @@ export default function SquadPage() {
         <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-hidden bg-black/80 p-2 backdrop-blur-md animate-fade-in sm:p-4">
           {isUclPlayerCardV1 ? (
             <UclPlayerCardV1
+              key={infoPlayer.id}
+              player={{
+                id: infoPlayer.id,
+                name: infoPlayer.name,
+                team: infoPlayer.teams?.name || 'Клуб не указан',
+                teamId: infoPlayer.team_id,
+                position: infoPlayer.position,
+                imageUrl: `/players/${infoPlayer.id}.png`,
+                points: playerCardData?.points ?? (infoPlayer.total_points || 0),
+                price: typeof infoPlayer.price === 'number' ? infoPlayer.price : undefined,
+                minutes: playerCardData?.minutes ?? 0,
+                averagePoints: playerCardData?.averagePoints ?? 0,
+                recentMatches: playerCardData?.recentMatches || [],
+                injury: isPlayerInjured(infoPlayer) ? {
+                  reason: infoPlayer.injury_reason || undefined,
+                  returnDate: infoPlayer.injury_return_date || undefined,
+                } : null,
+                seasonStats: playerCardData?.seasonStats || {
+                  saves: null,
+                  cleanSheets: null,
+                  penaltiesSaved: null,
+                  goalsConceded: null,
+                  tackles: null,
+                  interceptions: null,
+                  blocks: null,
+                  clearances: null,
+                  goals: null,
+                  assists: null,
+                  defence: null,
+                  creativity: null,
+                },
+              }}
+              onClose={() => setInfoPlayer(null)}
+              isCaptain={captainId === infoPlayer.id}
+              isViceCaptain={viceCaptainId === infoPlayer.id}
+              canAssignLeadership={starterIds.includes(infoPlayer.id) && !isDeadlinePassed && !isTransferMode}
+              onCaptain={() => {
+                if (!starterIds.includes(infoPlayer.id) || isDeadlinePassed || isTransferMode) return;
+                if (captainId === infoPlayer.id) {
+                  setCaptainId(null);
+                  return;
+                }
+                if (viceCaptainId === infoPlayer.id) setViceCaptainId(null);
+                setCaptainId(infoPlayer.id);
+              }}
+              onViceCaptain={() => {
+                if (!starterIds.includes(infoPlayer.id) || isDeadlinePassed || isTransferMode) return;
+                if (viceCaptainId === infoPlayer.id) {
+                  setViceCaptainId(null);
+                  return;
+                }
+                if (captainId === infoPlayer.id) setCaptainId(null);
+                setViceCaptainId(infoPlayer.id);
+              }}
+              transferAction={isTransferMode ? {
+                selected: selectedPlayerIds.includes(infoPlayer.id),
+                disabled: isDeadlinePassed,
+                onToggle: () => {
+                  togglePlayerSelection(infoPlayer);
+                  setInfoPlayer(null);
+                },
+              } : undefined}
+            />
+          ) : league === 'epl' ? (
+            <EplPlayerCardV1
               key={infoPlayer.id}
               player={{
                 id: infoPlayer.id,
