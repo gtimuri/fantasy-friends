@@ -287,7 +287,8 @@ export default function RoundsPage() {
         captain: isCaptain,
         viceCaptain: isVice,
         photoUrl: (p as any).photo_url || (p as any).photo,
-        price: p.price
+        price: p.price,
+        injuryStatus: (p as any).injury_status // <-- запятая на месте, синтаксической ошибки не будет
       };
     };
 
@@ -309,7 +310,8 @@ export default function RoundsPage() {
         rawPoints: raw,
         countedPoints: raw !== null ? raw * 0.5 : null,
         photoUrl: (p as any).photo_url || (p as any).photo,
-        price: p.price
+        price: p.price,
+        injuryStatus: (p as any).injury_status // <-- Добавлено
       };
     }).filter(Boolean);
 
@@ -356,7 +358,8 @@ export default function RoundsPage() {
           rawPoints: raw, 
           countedPoints: raw !== null ? raw * 0.5 : null,
           photoUrl: (p as any).photo_url || (p as any).photo,
-          price: p.price
+          price: p.price,
+          injuryStatus: (p as any).injury_status
         };
       }).filter(Boolean);
 
@@ -428,6 +431,8 @@ export default function RoundsPage() {
         return {
           home: matchTeamsMap.get(m.home_team_id) || 'Home',
           away: matchTeamsMap.get(m.away_team_id) || 'Away',
+          homeLogo: m.home_team_id ? getTeamLogoUrl(m.home_team_id) : undefined, // <-- Добавлено
+          awayLogo: m.away_team_id ? getTeamLogoUrl(m.away_team_id) : undefined, // <-- Добавлено
           score: (m.home_score !== null && m.away_score !== null) ? `${m.home_score}–${m.away_score}` : timeStr,
           date: m.start_time ? new Date(m.start_time).toLocaleDateString('ru-RU', { month: 'short', day: 'numeric' }) : ''
         };

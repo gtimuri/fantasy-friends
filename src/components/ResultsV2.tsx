@@ -18,6 +18,7 @@ export interface ResultsPlayer {
   points: number | null;
   captain?: boolean;
   viceCaptain?: boolean;
+  injuryStatus?: string | null; // <-- Добавлено
 }
 
 export interface ResultsBenchPlayer {
@@ -28,6 +29,7 @@ export interface ResultsBenchPlayer {
   team?: string;
   rawPoints: number | null;
   countedPoints: number | null;
+  injuryStatus?: string | null; // <-- Добавлено
 }
 
 export interface ResultsSquadBreakdown {
@@ -79,6 +81,8 @@ export interface ResultsRankingRow {
 export interface ResultsPlayedMatch {
   home: string;
   away: string;
+  homeLogo?: string; 
+  awayLogo?: string; 
   score: string;
   date: string;
 }
@@ -147,6 +151,13 @@ function formatSignedPoints(value: number | null) {
   return value > 0 ? `+${formatted}` : formatted;
 }
 
+function getPointsColorClass(points: number | null) {
+  if (points === null) return 'pts-null'; // <-- Добавили класс для тех, кто еще не сыграл
+  if (points <= 0) return 'pts-negative'; 
+  if (points >= 10) return 'pts-epic';    
+  return ''; 
+}
+
 function PlayerChip({
   player,
   onClick,
@@ -168,7 +179,32 @@ function PlayerChip({
       title={player.team ? `${player.name} · ${player.team}` : player.name}
       onClick={() => onClick?.(player)}
     >
+      {/* Выносим маркеры на уровень карточки, чтобы они могли вылезать за края */}
+      {player.captain ? <span className="roleMark captain">C</span> : null}
+      {player.viceCaptain ? (
+        <span className="roleMark vice">V</span>
+      ) : null}
+{/* Выводим бейдж травмы */}
+      {player.injuryStatus === 'out' && (
+        <img
+          src="/icons/injury-badge.png"
+          alt="Травма"
+          className="injuryBadgePitch"
+        />
+      )}
       <div className="playerBadge">
+        <div className="playerPhotoWrapper">
+          <img
+            src={`/players/${player.id}.png`}
+            alt={player.name}
+            className="playerPhoto"
+            onError={(e) => {
+              e.currentTarget.src = '/players/default.png';
+            }}
+          />
+          <div className="playerPhotoGradient" />
+        </div>
+
         {player.captain ? <span className="roleMark captain">C</span> : null}
         {player.viceCaptain ? (
           <span className="roleMark vice">V</span>
@@ -179,11 +215,13 @@ function PlayerChip({
         </span>
       </div>
 
-      <div className="playerName">{player.name}</div>
+      <div className="playerName">{player.name.split(' ').pop()}</div>
 
       <div className="playerMeta">
         {player.team ? <span>{player.team}</span> : null}
-        <strong>{points}</strong>
+        <strong className={getPointsColorClass(player.points)}>
+          {points}
+        </strong>
       </div>
     </button>
   );
@@ -215,8 +253,10 @@ function PitchLine({
 
 function ResultsBench({
   bench,
+  onPlayerClick, // <-- Добавлено
 }: {
   bench: ResultsFixture['bench'];
+  onPlayerClick?: (player: ResultsBenchPlayer) => void; // <-- Добавлено
 }) {
   return (
     <section className="benchSection">
@@ -243,18 +283,26 @@ function ResultsBench({
             className="benchCard"
             key={player.id}
             title={player.team ? `${player.name} · ${player.team}` : player.name}
+            onClick={() => onPlayerClick?.(player)} // <-- Добавлено
           >
             <div className="benchPosition">
               {getRuPosition(player.position)}
             </div>
 
             <div className="benchPlayer">
-              <strong>{player.name}</strong>
+              <div className="benchPlayerNameRow">
+                <strong>{player.name.split(' ').pop()}</strong>
+                {player.injuryStatus === 'out' && (
+                  <img src="/icons/injury-badge.png" alt="Травма" className="injuryBadgeBench" />
+                )}
+              </div>
               {player.team ? <span>{player.team}</span> : null}
             </div>
 
             <div className="benchPoints">
-              <span>{formatPoints(player.rawPoints)}</span>
+              <span className={getPointsColorClass(player.rawPoints)}>
+                {formatPoints(player.rawPoints)}
+              </span>
 
               {player.countedPoints !== null &&
               player.countedPoints !== 0 ? (
@@ -352,12 +400,12 @@ function RoundMatches({
 
   return (
     <section className="matchesSection">
+      {/* ... шапка секции остается без изменений ... */}
       <div className="sectionHeading">
         <div>
           <span className="sectionEyebrow">Матчи тура</span>
           <strong>Сыгранные матчи</strong>
         </div>
-
         <span className="matchesCount">{matches.length}</span>
       </div>
 
@@ -368,8 +416,17 @@ function RoundMatches({
             key={`${match.home}-${match.away}-${match.date}-${index}`}
           >
             <div className="matchTeams">
-              <span>{match.home}</span>
-              <span>{match.away}</span>
+              {/* Выводим хозяев с логотипом */}
+              <div className="matchTeamRow">
+                {match.homeLogo && <img src={match.homeLogo} alt="" className="teamLogoMini" />}
+                <span>{match.home}</span>
+              </div>
+              
+              {/* Выводим гостей с логотипом */}
+              <div className="matchTeamRow">
+                {match.awayLogo && <img src={match.awayLogo} alt="" className="teamLogoMini" />}
+                <span>{match.away}</span>
+              </div>
             </div>
 
             <strong className="matchScore">{match.score}</strong>
@@ -723,7 +780,21 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
             players={activeStarters}
             onPlayerClick={setSelectedCardPlayer}
           />
-          <ResultsBench bench={activeBench} />
+          
+          <ResultsBench 
+            bench={activeBench} 
+            onPlayerClick={(benchPlayer) =>
+              setSelectedCardPlayer({
+                id: benchPlayer.id,
+                name: benchPlayer.name,
+                position: benchPlayer.position,
+                teamId: benchPlayer.teamId ?? 0,
+                team: benchPlayer.team,
+                points: benchPlayer.rawPoints, // В карточку передаем его "чистые" очки за матч
+              })
+            }
+          />
+          
           <RoundKeyPlayers
             starters={activeStarters}
             bench={activeBench}
@@ -799,6 +870,29 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
 
         button {
           font: inherit;
+        }
+          
+        /* ЦВЕТА И СВЕЧЕНИЕ ДЛЯ ОЧКОВ */
+        .pts-null {
+          color: #65716b !important; /* Приглушенный серый цвет */
+          font-weight: 600; /* Делаем шрифт чуть тоньше, чтобы не отвлекал внимание */
+          text-shadow: none !important; /* Убираем любые свечения */
+        }
+
+        .pts-negative {
+          color: #ff4d4d !important;
+          text-shadow: 0 0 10px rgba(255, 77, 77, 0.7);
+        }
+
+        .pts-epic {
+          color: #fbbf24 !important;
+          text-shadow: 0 0 15px rgba(251, 191, 36, 0.8);
+          animation: pulse-epic 2s infinite ease-in-out;
+        }
+
+        @keyframes pulse-epic {
+          0%, 100% { text-shadow: 0 0 10px rgba(251, 191, 36, 0.5); }
+          50% { text-shadow: 0 0 22px rgba(251, 191, 36, 1); }
         }
 
         .playerCardOverlay {
@@ -1161,6 +1255,19 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
           white-space: nowrap;
         }
 
+        .matchTeamRow {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+        }
+
+        .teamLogoMini {
+          width: 16px;
+          height: 16px;
+          object-fit: contain;
+          flex-shrink: 0;
+        }
+
         .matchScore {
           align-self: center;
           color: #00e676;
@@ -1431,6 +1538,7 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
         }
 
         .playerChip {
+          position: relative; /* Добавляем, чтобы значки позиционировались от границ самой карточки */
           width: clamp(110px, 12vw, 160px);
           padding: 0;
           border: 0;
@@ -1456,15 +1564,73 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
 
         .playerBadge {
           position: relative;
-          min-height: 58px;
+          min-height: 64px; /* Чуть увеличили высоту для фото */
           display: flex;
           align-items: center;
-          justify-content: center;
+          justify-content: flex-start; /* Сдвигаем иконку позиции влево */
+          padding-left: 10px;
           border-radius: 15px 15px 0 0;
           background: linear-gradient(
             145deg,
             rgba(0, 230, 118, 0.18),
             rgba(255, 255, 255, 0.035)
+          );
+          overflow: hidden; /* Обрезаем фото по краям карточки */
+        }
+
+        .injuryBadgePitch {
+          position: absolute;
+          top: -6px;
+          right: 18px; /* Сдвигаем левее, чтобы не перекрывало капитанскую повязку */
+          z-index: 20;
+          width: 22px;
+          height: 22px;
+          object-fit: contain;
+          filter: drop-shadow(0 0 7px rgba(255, 45, 65, 0.72));
+          pointer-events: none;
+        }
+
+        .benchPlayerNameRow {
+          display: flex;
+          align-items: center;
+          gap: 5px;
+        }
+
+        .injuryBadgeBench {
+          width: 14px;
+          height: 14px;
+          object-fit: contain;
+          filter: drop-shadow(0 0 4px rgba(255, 45, 65, 0.6));
+        }
+
+        .playerPhotoWrapper {
+          position: absolute;
+          right: 5px; /* Сдвинули левее от правого края */
+          bottom: 0;
+          width: 70%; /* Сделали фото чуть уже */
+          height: 115%; /* Немного уменьшили по высоте */
+          z-index: 1;
+          pointer-events: none;
+        }
+
+        .playerPhoto {
+          width: 100%;
+          height: 100%;
+          object-fit: contain;
+          object-position: bottom right;
+        }
+
+        .playerPhotoGradient {
+          position: absolute;
+          top: 0;
+          bottom: 0;
+          left: -100%; /* Растягиваем градиент влево, чтобы убрать границу */
+          right: -20%; /* С запасом растягиваем вправо */
+          background: linear-gradient(
+            to top,
+            rgba(7, 16, 13, 1) 0%,
+            rgba(7, 16, 13, 0.7) 30%,
+            transparent 95%
           );
         }
 
@@ -1484,25 +1650,29 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
 
         .roleMark {
           position: absolute;
-          top: 8px;
+          top: -8px; /* Выдвигаем за верхнюю рамку */
+          z-index: 10;
           display: grid;
           place-items: center;
-          width: 23px;
-          height: 23px;
+          width: 24px;
+          height: 24px;
           border-radius: 50%;
-          font-size: 10px;
+          font-size: 11px;
           font-weight: 900;
+          box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4); /* Добавляем тень, чтобы они парили над фоном */
         }
 
         .captain {
-          right: 8px;
+          right: -6px; /* Выдвигаем за правый край */
           background: #00e676;
           color: #07100d;
         }
 
         .vice {
-          left: 8px;
-          background: rgba(255, 255, 255, 0.13);
+          left: -6px; /* Выдвигаем за левый край */
+          background: rgba(255, 255, 255, 0.15);
+          backdrop-filter: blur(4px); /* Добавляем модное размытие */
+          border: 1px solid rgba(255, 255, 255, 0.1);
           color: #fff;
         }
 
@@ -1809,7 +1979,8 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
           }
 
           .playerBadge {
-            min-height: 46px;
+            min-height: 52px; /* Чуть выше для мобилок */
+            padding-left: 6px; /* Отступ слева для маленьких экранов */
             border-radius: 12px 12px 0 0;
           }
 
@@ -1821,18 +1992,18 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
           }
 
           .roleMark {
-            top: 5px;
-            width: 19px;
-            height: 19px;
-            font-size: 8px;
+            top: -5px;
+            width: 20px;
+            height: 20px;
+            font-size: 9px;
           }
 
           .captain {
-            right: 5px;
+            right: -5px;
           }
 
           .vice {
-            left: 5px;
+            left: -5px;
           }
 
           .playerName {
