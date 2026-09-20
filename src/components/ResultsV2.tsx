@@ -1,0 +1,1855 @@
+'use client';
+
+import { useState } from 'react';
+import EplPlayerCardV1 from '@/components/EplPlayerCardV1';
+import UclPlayerCardV1 from '@/components/UclPlayerCardV1';
+
+// --- ВСТРОЕННЫЕ ТИПЫ (вместо удаленного файла fixtures/types.ts) ---
+export type ResultsLeague = 'epl' | 'ucl';
+export type ResultsRoundStatus = 'finished' | 'live';
+export type ResultsPosition = 'G' | 'GK' | 'D' | 'DEF' | 'M' | 'MID' | 'F' | 'FWD';
+
+export interface ResultsPlayer {
+  id: number;
+  name: string;
+  position: ResultsPosition;
+  teamId: number;
+  team?: string;
+  points: number | null;
+  captain?: boolean;
+  viceCaptain?: boolean;
+}
+
+export interface ResultsBenchPlayer {
+  id: number;
+  name: string;
+  position: ResultsPosition;
+  teamId?: number;
+  team?: string;
+  rawPoints: number | null;
+  countedPoints: number | null;
+}
+
+export interface ResultsSquadBreakdown {
+  startersRawPoints: number;
+  captainBonus: number;
+  benchContribution: number;
+}
+
+export interface ResultsManager {
+  nickname: string;
+  rank?: number;
+  provisionalRank?: number;
+  participants: number;
+  totalPoints: number;
+  squadPoints: number;
+  predictionPoints: number;
+  eventPoints: number | null;
+  averageDelta: number | null;
+  squadBreakdown: ResultsSquadBreakdown;
+}
+
+export interface ResultsRound {
+  id: number;
+  name: string;
+  status: ResultsRoundStatus;
+  dateLabel: string;
+  matchesFinished: number;
+  matchesTotal: number;
+}
+
+export interface ResultsKeyPlayers {
+  bestPlayerId: number;
+  captainId: number;
+  captainRaw: number | null;
+  captainContribution: number | null;
+  benchContribution: number;
+}
+
+export interface ResultsRankingRow {
+  rank: number;
+  nickname: string;
+  squad: number;
+  predictions: number;
+  event: number | null;
+  total: number;
+  currentUser?: boolean;
+}
+
+export interface ResultsPlayedMatch {
+  home: string;
+  away: string;
+  score: string;
+  date: string;
+}
+
+export interface ResultsUiRules {
+  showProvisionalLabel?: boolean;
+  rankingTitle?: string;
+  unfinishedPlayerPoints?: string;
+  hideFinalAverage?: boolean;
+  hideFinalPlaceLabel?: boolean;
+}
+
+export interface ResultsSquadSnapshot {
+  nickname: string;
+  rank: number;
+  totalPoints: number;
+  squadPoints: number;
+  predictionPoints: number;
+  eventPoints: number | null;
+  starters: ResultsPlayer[];
+  bench: ResultsBenchPlayer[];
+}
+
+export interface ResultsFixture {
+  _meta: any;
+  league: ResultsLeague;
+  round: ResultsRound;
+  manager: ResultsManager;
+  starters: ResultsPlayer[];
+  bench: ResultsBenchPlayer[];
+  keyPlayers: ResultsKeyPlayers;
+  ranking: ResultsRankingRow[];
+  playedMatches: ResultsPlayedMatch[];
+  uiRules?: ResultsUiRules;
+  participantSquads?: Record<string, ResultsSquadSnapshot>;
+}
+// --- КОНЕЦ ТИПОВ ---
+
+type ResultsV2Props = {
+  fixture: ResultsFixture;
+};
+
+function normalizePosition(position: ResultsPosition) {
+  if (position === 'G' || position === 'GK') return 'GK';
+  if (position === 'D' || position === 'DEF') return 'DEF';
+  if (position === 'M' || position === 'MID') return 'MID';
+  return 'FWD';
+}
+
+function getRuPosition(position: ResultsPosition) {
+  const norm = normalizePosition(position);
+  if (norm === 'GK') return 'ВР';
+  if (norm === 'DEF') return 'ЗЩ';
+  if (norm === 'MID') return 'ПЗ';
+  return 'НП';
+}
+
+function formatPoints(value: number | null) {
+  if (value === null) return '—';
+  return Number.isInteger(value) ? String(value) : value.toFixed(1);
+}
+
+function formatSignedPoints(value: number | null) {
+  if (value === null) return '—';
+  const formatted = formatPoints(value);
+  return value > 0 ? `+${formatted}` : formatted;
+}
+
+function PlayerChip({
+  player,
+  onClick,
+}: {
+  player: ResultsPlayer;
+  onClick?: (player: ResultsPlayer) => void;
+}) {
+  const points =
+    player.points === null
+      ? '—'
+      : player.captain
+        ? `${formatPoints(player.points)} ×2`
+        : formatPoints(player.points);
+
+  return (
+    <button
+      type="button"
+      className="playerChip"
+      title={player.team ? `${player.name} · ${player.team}` : player.name}
+      onClick={() => onClick?.(player)}
+    >
+      <div className="playerBadge">
+        {player.captain ? <span className="roleMark captain">C</span> : null}
+        {player.viceCaptain ? (
+          <span className="roleMark vice">V</span>
+        ) : null}
+
+        <span className="shirtIcon" aria-hidden="true">
+          {getRuPosition(player.position)}
+        </span>
+      </div>
+
+      <div className="playerName">{player.name}</div>
+
+      <div className="playerMeta">
+        {player.team ? <span>{player.team}</span> : null}
+        <strong>{points}</strong>
+      </div>
+    </button>
+  );
+}
+
+function PitchLine({
+  players,
+  className,
+  onPlayerClick,
+}: {
+  players: ResultsPlayer[];
+  className: string;
+  onPlayerClick?: (player: ResultsPlayer) => void;
+}) {
+  if (!players.length) return null;
+
+  return (
+    <div className={`pitchLine ${className}`}>
+      {players.map((player) => (
+        <PlayerChip
+          key={player.id}
+          player={player}
+          onClick={onPlayerClick}
+        />
+      ))}
+    </div>
+  );
+}
+
+function ResultsBench({
+  bench,
+}: {
+  bench: ResultsFixture['bench'];
+}) {
+  return (
+    <section className="benchSection">
+      <div className="benchHeader">
+        <div>
+          <span className="benchEyebrow">Скамейка</span>
+          <strong>Запасные</strong>
+        </div>
+
+        <span className="benchContributionLabel">
+          В зачёт: {formatPoints(
+            bench.reduce(
+              (sum, player) => sum + (player.countedPoints ?? 0),
+              0,
+            ),
+          )}
+        </span>
+      </div>
+
+      <div className="benchGrid">
+        {bench.map((player) => (
+          <button
+            type="button"
+            className="benchCard"
+            key={player.id}
+            title={player.team ? `${player.name} · ${player.team}` : player.name}
+          >
+            <div className="benchPosition">
+              {getRuPosition(player.position)}
+            </div>
+
+            <div className="benchPlayer">
+              <strong>{player.name}</strong>
+              {player.team ? <span>{player.team}</span> : null}
+            </div>
+
+            <div className="benchPoints">
+              <span>{formatPoints(player.rawPoints)}</span>
+
+              {player.countedPoints !== null &&
+              player.countedPoints !== 0 ? (
+                <strong>
+                  {formatSignedPoints(player.countedPoints)} в зачёт
+                </strong>
+              ) : (
+                <small>не в зачёт</small>
+              )}
+            </div>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function RoundKeyPlayers({
+  starters,
+  bench,
+}: {
+  starters: ResultsPlayer[];
+  bench: ResultsFixture['bench'];
+}) {
+  const playersWithPoints = starters.filter(
+    (player) => player.points !== null,
+  );
+
+  const bestPlayer = playersWithPoints.reduce<ResultsPlayer | null>(
+    (best, player) => {
+      if (!best) return player;
+      return (player.points ?? -Infinity) > (best.points ?? -Infinity)
+        ? player
+        : best;
+    },
+    null,
+  );
+
+  const captain = starters.find((player) => player.captain);
+  const captainRaw = captain?.points ?? null;
+  const captainContribution =
+    captainRaw === null ? null : captainRaw * 2;
+
+  const benchContribution = bench.reduce(
+    (sum, player) => sum + (player.countedPoints ?? 0),
+    0,
+  );
+
+  return (
+    <section className="keyPlayersSection">
+      <div className="sectionHeading">
+        <div>
+          <span className="sectionEyebrow">Ключевые игроки</span>
+          <strong>Кто сделал тур</strong>
+        </div>
+      </div>
+
+      <div className="keyPlayersGrid">
+        <div className="keyPlayerCard">
+          <span className="keyPlayerLabel">Лучший игрок</span>
+          <strong>{bestPlayer?.name ?? '—'}</strong>
+          <span className="keyPlayerValue">
+            {formatPoints(bestPlayer?.points ?? null)} очков
+          </span>
+        </div>
+
+        <div className="keyPlayerCard">
+          <span className="keyPlayerLabel">Капитан</span>
+          <strong>{captain?.name ?? '—'}</strong>
+          <span className="keyPlayerValue">
+            {captainRaw === null
+              ? '—'
+              : `${formatPoints(captainRaw)} → ${formatPoints(
+                  captainContribution,
+                )}`}
+          </span>
+        </div>
+
+        <div className="keyPlayerCard">
+          <span className="keyPlayerLabel">Скамейка</span>
+          <strong>{formatSignedPoints(benchContribution)}</strong>
+          <span className="keyPlayerValue">в итог состава</span>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function RoundMatches({
+  matches,
+}: {
+  matches: ResultsFixture['playedMatches'];
+}) {
+  if (!matches.length) return null;
+
+  return (
+    <section className="matchesSection">
+      <div className="sectionHeading">
+        <div>
+          <span className="sectionEyebrow">Матчи тура</span>
+          <strong>Сыгранные матчи</strong>
+        </div>
+
+        <span className="matchesCount">{matches.length}</span>
+      </div>
+
+      <div className="matchesGrid">
+        {matches.map((match, index) => (
+          <div
+            className="matchCard"
+            key={`${match.home}-${match.away}-${match.date}-${index}`}
+          >
+            <div className="matchTeams">
+              <span>{match.home}</span>
+              <span>{match.away}</span>
+            </div>
+
+            <strong className="matchScore">{match.score}</strong>
+            <span className="matchDate">{match.date}</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function RoundRanking({
+  fixture,
+  selectedNickname,
+  onSelectNickname,
+}: {
+  fixture: ResultsFixture;
+  selectedNickname: string;
+  onSelectNickname: (nickname: string) => void;
+}) {
+  return (
+    <section className="rankingSection">
+      <div className="rankingSectionHeader">
+        <div>
+          <span className="sectionEyebrow">Рейтинг тура</span>
+          <strong>{fixture.uiRules?.rankingTitle ?? 'Участники'}</strong>
+        </div>
+
+        <span className="rankingCount">
+          {fixture.manager.participants}
+        </span>
+      </div>
+
+      <div className="rankingRows">
+        {fixture.ranking.map((row) => (
+          <button
+            type="button"
+            key={`${row.rank}-${row.nickname}`}
+            className={`rankingRow${row.currentUser ? ' current' : ''}${
+              selectedNickname === row.nickname ? ' selected' : ''
+            }`}
+            onClick={() => onSelectNickname(row.nickname)}
+          >
+            <span className="rankingPlace">{row.rank}</span>
+
+            <span className="rankingName">
+              <span className="rankingNameLine">
+                <strong>{row.nickname}</strong>
+                {row.currentUser ? <small>Вы</small> : null}
+              </span>
+
+              <span className="rankingMeta">
+                {formatPoints(row.squad)} состав ·{' '}
+                {formatPoints(row.predictions)} предикты
+                {row.event !== null && row.event !== 0
+                  ? ` · ${formatSignedPoints(row.event)} ивент`
+                  : ''}
+              </span>
+            </span>
+
+            <strong className="rankingTotal">
+              {formatPoints(row.total)}
+            </strong>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function ResultsPitch({
+  players,
+  onPlayerClick,
+}: {
+  players: ResultsPlayer[];
+  onPlayerClick?: (player: ResultsPlayer) => void;
+}) {
+  const goalkeepers = players.filter(
+    (player) => normalizePosition(player.position) === 'GK',
+  );
+  const defenders = players.filter(
+    (player) => normalizePosition(player.position) === 'DEF',
+  );
+  const midfielders = players.filter(
+    (player) => normalizePosition(player.position) === 'MID',
+  );
+  const forwards = players.filter(
+    (player) => normalizePosition(player.position) === 'FWD',
+  );
+
+  return (
+    <section className="pitchShell">
+      <div className="pitch">
+        <div className="pitchHalfLine" />
+        <div className="centerCircle" />
+        <div className="topBox" />
+        <div className="bottomBox" />
+
+        <div className="formation">
+          <PitchLine
+            players={forwards}
+            className="forwards"
+            onPlayerClick={onPlayerClick}
+          />
+          <PitchLine
+            players={midfielders}
+            className="midfielders"
+            onPlayerClick={onPlayerClick}
+          />
+          <PitchLine
+            players={defenders}
+            className="defenders"
+            onPlayerClick={onPlayerClick}
+          />
+          <PitchLine
+            players={goalkeepers}
+            className="goalkeepers"
+            onPlayerClick={onPlayerClick}
+          />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function RoundSummary({
+  fixture,
+  selectedSnapshot,
+}: {
+  fixture: ResultsFixture;
+  selectedSnapshot?: NonNullable<
+    ResultsFixture['participantSquads']
+  >[string];
+}) {
+  const { manager, round, uiRules } = fixture;
+  const isLive = round.status === 'live';
+
+  const isCurrentUser =
+    !selectedSnapshot ||
+    selectedSnapshot.nickname === fixture.manager.nickname;
+
+  const nickname = selectedSnapshot?.nickname ?? manager.nickname;
+  const totalPoints =
+    selectedSnapshot?.totalPoints ?? manager.totalPoints;
+  const squadPoints =
+    selectedSnapshot?.squadPoints ?? manager.squadPoints;
+  const predictionPoints =
+    selectedSnapshot?.predictionPoints ?? manager.predictionPoints;
+  const eventPoints =
+    selectedSnapshot?.eventPoints ?? manager.eventPoints;
+
+  const rank = selectedSnapshot
+    ? selectedSnapshot.rank
+    : isLive
+      ? manager.provisionalRank ?? manager.rank
+      : manager.rank ?? manager.provisionalRank;
+
+  return (
+    <aside className="summary">
+      <div className="summaryEyebrow">
+        <span>{fixture.league === 'epl' ? 'АПЛ' : 'ЛЧ'}</span>
+
+        <span className={`status ${isLive ? 'live' : 'finished'}`}>
+          {isLive ? 'LIVE' : 'ЗАВЕРШЁН'}
+        </span>
+      </div>
+
+      <div className="roundBlock">
+        <div>
+          <p className="roundName">{round.name}</p>
+          <p className="roundDate">{round.dateLabel}</p>
+        </div>
+
+        <div className="matchesProgress">
+          <strong>
+            {round.matchesFinished}/{round.matchesTotal}
+          </strong>
+          <span>матчей</span>
+        </div>
+      </div>
+
+      <div className="managerBlock">
+        <span className="muted">
+          {isCurrentUser ? 'Менеджер' : 'Участник'}
+        </span>
+        <strong className="managerName">{nickname}</strong>
+      </div>
+
+      <div className="totalBlock">
+        <span className="muted">
+          {isLive ? 'Очки сейчас' : 'Итого тура'}
+        </span>
+
+        <strong className="totalPoints">
+          {formatPoints(totalPoints)}
+        </strong>
+
+        <span className="totalBreakdown">
+          {formatPoints(squadPoints)} состав
+          {' + '}
+          {formatPoints(predictionPoints)} предикты
+          {eventPoints !== null && eventPoints !== 0
+            ? ` + ${formatPoints(eventPoints)} ивент`
+            : ''}
+        </span>
+      </div>
+
+      <div className="summaryGrid">
+        <div className="summaryStat">
+          <span>Состав</span>
+          <strong>{formatPoints(squadPoints)}</strong>
+        </div>
+
+        <div className="summaryStat">
+          <span>Предикты</span>
+          <strong>{formatPoints(predictionPoints)}</strong>
+        </div>
+
+        <div className="summaryStat">
+          <span>Ивент</span>
+          <strong>{formatPoints(eventPoints)}</strong>
+        </div>
+
+        <div className="summaryStat">
+          <span>{isLive ? 'Место сейчас' : 'Место'}</span>
+          <strong>
+            {rank ? `${rank}/${manager.participants}` : '—'}
+          </strong>
+        </div>
+      </div>
+
+      {isCurrentUser ? (
+        <div className="squadBreakdown">
+          <div className="breakdownHeader">
+            <span>Состав</span>
+            <strong>{formatPoints(manager.squadPoints)}</strong>
+          </div>
+
+          <div className="breakdownRows">
+            <div>
+              <span>Игроки</span>
+              <strong>
+                {formatPoints(
+                  manager.squadBreakdown.startersRawPoints,
+                )}
+              </strong>
+            </div>
+
+            <div>
+              <span>Капитан</span>
+              <strong>
+                {formatSignedPoints(
+                  manager.squadBreakdown.captainBonus,
+                )}
+              </strong>
+            </div>
+
+            <div>
+              <span>Скамейка</span>
+              <strong>
+                {formatSignedPoints(
+                  manager.squadBreakdown.benchContribution,
+                )}
+              </strong>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {isLive && uiRules?.showProvisionalLabel ? (
+        <div className="provisional">
+          Предварительный результат. Тур ещё продолжается.
+        </div>
+      ) : null}
+    </aside>
+  );
+}
+
+export default function ResultsV2({ fixture }: ResultsV2Props) {
+  const [selectedNickname, setSelectedNickname] = useState(
+    fixture.manager.nickname,
+  );
+  const [selectedCardPlayer, setSelectedCardPlayer] =
+    useState<ResultsPlayer | null>(null);
+
+  const selectedSnapshot = fixture.participantSquads?.[selectedNickname];
+
+  const activeStarters = selectedSnapshot?.starters ?? fixture.starters;
+  const activeBench = selectedSnapshot?.bench ?? fixture.bench;
+
+  const selectedCardData =
+    selectedCardPlayer
+      ? {
+          id: selectedCardPlayer.id,
+          name: selectedCardPlayer.name,
+          team:
+            selectedCardPlayer.team ??
+            `Команда ${selectedCardPlayer.teamId}`,
+          teamId: selectedCardPlayer.teamId,
+          position: selectedCardPlayer.position,
+          imageUrl: `/players/${selectedCardPlayer.id}.png`,
+          points: selectedCardPlayer.points ?? 0,
+          minutes: 0,
+          price: (selectedCardPlayer as any).price ?? null,
+          averagePoints: selectedCardPlayer.points ?? 0,
+          recentMatches: [],
+          seasonStats: {
+            saves: null,
+            cleanSheets: null,
+            penaltiesSaved: null,
+            goalsConceded: null,
+            tackles: null,
+            interceptions: null,
+            blocks: null,
+            clearances: null,
+            goals: null,
+            assists: null,
+            defence: null,
+            creativity: null,
+          },
+          injury: null,
+        }
+      : null;
+
+  return (
+    <main className="resultsPage">
+      <header className="pageHeader">
+        <div>
+          <p className="eyebrow">Fantasy &amp; Friends</p>
+          <h1>Итоги тура</h1>
+        </div>
+
+        <div className="headerRound">
+          <span>{fixture.round.name}</span>
+          <strong>
+            {fixture.round.status === 'live'
+              ? `${fixture.round.matchesFinished}/${fixture.round.matchesTotal}`
+              : 'Финал'}
+          </strong>
+        </div>
+      </header>
+
+      <div className="mainGrid">
+        <div className="leftColumn">
+          <div className="selectedSquadBar">
+            <span>Состав</span>
+            <strong>{selectedNickname}</strong>
+          </div>
+
+          <ResultsPitch
+            players={activeStarters}
+            onPlayerClick={setSelectedCardPlayer}
+          />
+          <ResultsBench bench={activeBench} />
+          <RoundKeyPlayers
+            starters={activeStarters}
+            bench={activeBench}
+          />
+          <RoundMatches matches={fixture.playedMatches} />
+        </div>
+
+        <div className="rightColumn">
+          <RoundSummary
+            fixture={fixture}
+            selectedSnapshot={selectedSnapshot}
+          />
+          <RoundRanking
+            fixture={fixture}
+            selectedNickname={selectedNickname}
+            onSelectNickname={setSelectedNickname}
+          />
+        </div>
+      </div>
+
+      {selectedCardData ? (
+        <div
+          className="playerCardOverlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Карточка игрока ${selectedCardData.name}`}
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setSelectedCardPlayer(null);
+            }
+          }}
+        >
+          {fixture.league === 'epl' ? (
+            <EplPlayerCardV1
+              player={selectedCardData}
+              onClose={() => setSelectedCardPlayer(null)}
+              isCaptain={Boolean(selectedCardPlayer?.captain)}
+              isViceCaptain={Boolean(selectedCardPlayer?.viceCaptain)}
+              canAssignLeadership={false}
+              onCaptain={() => {}}
+              onViceCaptain={() => {}}
+            />
+          ) : (
+            <UclPlayerCardV1
+              player={selectedCardData}
+              onClose={() => setSelectedCardPlayer(null)}
+              isCaptain={Boolean(selectedCardPlayer?.captain)}
+              isViceCaptain={Boolean(selectedCardPlayer?.viceCaptain)}
+              canAssignLeadership={false}
+              onCaptain={() => {}}
+              onViceCaptain={() => {}}
+            />
+          )}
+        </div>
+      ) : null}
+
+      <style jsx global>{`
+        * {
+          box-sizing: border-box;
+        }
+
+        body {
+          margin: 0;
+          background:
+            radial-gradient(
+              circle at 20% 0%,
+              rgba(0, 230, 118, 0.09),
+              transparent 34rem
+            ),
+            #080b0a;
+          color: #f6f7f6;
+        }
+
+        button {
+          font: inherit;
+        }
+
+        .playerCardOverlay {
+          position: fixed;
+          inset: 0;
+          z-index: 1000;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 8px;
+          background: rgba(0, 0, 0, 0.72);
+          backdrop-filter: blur(8px);
+          -webkit-backdrop-filter: blur(8px);
+        }
+
+        .resultsPage {
+          min-height: 100vh;
+          padding: 34px;
+          font-family:
+            Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+            'Segoe UI', sans-serif;
+        }
+
+        .pageHeader {
+          width: min(1500px, 100%);
+          margin: 0 auto 24px;
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-end;
+          gap: 24px;
+        }
+
+        .eyebrow {
+          margin: 0 0 7px;
+          color: #00e676;
+          font-size: 12px;
+          font-weight: 800;
+          letter-spacing: 0.16em;
+          text-transform: uppercase;
+        }
+
+        h1 {
+          margin: 0;
+          font-size: clamp(32px, 4vw, 58px);
+          line-height: 0.95;
+          letter-spacing: -0.045em;
+        }
+
+        .headerRound {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          color: #a7b0ab;
+          font-size: 14px;
+        }
+
+        .headerRound strong {
+          color: #fff;
+          font-size: 15px;
+        }
+
+        .mainGrid {
+          width: min(1500px, 100%);
+          margin: 0 auto;
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) 430px;
+          gap: 22px;
+          align-items: start;
+        }
+
+        .leftColumn {
+          min-width: 0;
+          display: flex;
+          flex-direction: column;
+          gap: 16px;
+        }
+
+        .selectedSquadBar {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 16px;
+          padding: 12px 16px;
+          border: 1px solid rgba(255, 255, 255, 0.07);
+          border-radius: 14px;
+          background: rgba(255, 255, 255, 0.025);
+        }
+
+        .selectedSquadBar span {
+          color: #7f8a84;
+          font-size: 10px;
+          font-weight: 800;
+          letter-spacing: 0.1em;
+          text-transform: uppercase;
+        }
+
+        .selectedSquadBar strong {
+          color: #00e676;
+          font-size: 13px;
+        }
+
+        .rightColumn {
+          min-width: 0;
+          display: flex;
+          flex-direction: column;
+          gap: 16px;
+        }
+
+        .benchSection {
+          padding: 18px;
+          border: 1px solid rgba(255, 255, 255, 0.08);
+          border-radius: 22px;
+          background: rgba(255, 255, 255, 0.025);
+        }
+
+        .benchHeader {
+          display: flex;
+          align-items: flex-end;
+          justify-content: space-between;
+          gap: 18px;
+          margin-bottom: 14px;
+        }
+
+        .benchHeader > div {
+          display: flex;
+          flex-direction: column;
+          gap: 3px;
+        }
+
+        .benchEyebrow {
+          color: #7f8a84;
+          font-size: 10px;
+          font-weight: 800;
+          letter-spacing: 0.12em;
+          text-transform: uppercase;
+        }
+
+        .benchHeader strong {
+          font-size: 17px;
+        }
+
+        .benchContributionLabel {
+          color: #00e676;
+          font-size: 11px;
+          font-weight: 800;
+        }
+
+        .benchGrid {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 10px;
+        }
+
+        .benchCard {
+          min-width: 0;
+          display: grid;
+          grid-template-columns: 38px minmax(0, 1fr) auto;
+          align-items: center;
+          gap: 10px;
+          padding: 12px;
+          border: 1px solid rgba(255, 255, 255, 0.07);
+          border-radius: 14px;
+          color: #fff;
+          background: rgba(7, 16, 13, 0.82);
+          text-align: left;
+          cursor: pointer;
+          transition:
+            transform 140ms ease,
+            border-color 140ms ease;
+        }
+
+        .benchCard:hover {
+          transform: translateY(-2px);
+          border-color: rgba(0, 230, 118, 0.35);
+        }
+
+        .benchPosition {
+          display: grid;
+          place-items: center;
+          width: 38px;
+          height: 38px;
+          border: 1px solid rgba(255, 255, 255, 0.12);
+          border-radius: 11px;
+          color: #8fa098;
+          background: rgba(255, 255, 255, 0.035);
+          font-size: 9px;
+          font-weight: 900;
+          letter-spacing: 0.06em;
+        }
+
+        .benchPlayer {
+          min-width: 0;
+          display: flex;
+          flex-direction: column;
+          gap: 3px;
+        }
+
+        .benchPlayer strong,
+        .benchPlayer span {
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+
+        .benchPlayer strong {
+          font-size: 12px;
+        }
+
+        .benchPlayer span {
+          color: #7f8a84;
+          font-size: 9px;
+        }
+
+        .benchPoints {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-end;
+          gap: 2px;
+        }
+
+        .benchPoints > span {
+          color: #fff;
+          font-size: 15px;
+          font-weight: 900;
+        }
+
+        .benchPoints strong {
+          color: #00e676;
+          font-size: 8px;
+          white-space: nowrap;
+        }
+
+        .benchPoints small {
+          color: #65716b;
+          font-size: 8px;
+          white-space: nowrap;
+        }
+
+        .keyPlayersSection {
+          padding: 18px;
+          border: 1px solid rgba(255, 255, 255, 0.08);
+          border-radius: 22px;
+          background: rgba(255, 255, 255, 0.025);
+        }
+
+        .sectionHeading {
+          display: flex;
+          align-items: flex-end;
+          justify-content: space-between;
+          margin-bottom: 14px;
+        }
+
+        .sectionHeading > div {
+          display: flex;
+          flex-direction: column;
+          gap: 3px;
+        }
+
+        .sectionEyebrow {
+          color: #7f8a84;
+          font-size: 10px;
+          font-weight: 800;
+          letter-spacing: 0.12em;
+          text-transform: uppercase;
+        }
+
+        .sectionHeading strong {
+          font-size: 17px;
+        }
+
+        .keyPlayersGrid {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 10px;
+        }
+
+        .keyPlayerCard {
+          min-width: 0;
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+          padding: 16px;
+          border: 1px solid rgba(255, 255, 255, 0.07);
+          border-radius: 14px;
+          background: rgba(7, 16, 13, 0.82);
+        }
+
+        .keyPlayerLabel {
+          color: #7f8a84;
+          font-size: 9px;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.08em;
+        }
+
+        .keyPlayerCard strong {
+          overflow: hidden;
+          color: #fff;
+          font-size: 15px;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+
+        .keyPlayerValue {
+          color: #00e676;
+          font-size: 11px;
+          font-weight: 800;
+        }
+
+        .matchesSection {
+          padding: 18px;
+          border: 1px solid rgba(255, 255, 255, 0.08);
+          border-radius: 22px;
+          background: rgba(255, 255, 255, 0.025);
+        }
+
+        .matchesCount {
+          display: grid;
+          place-items: center;
+          min-width: 30px;
+          height: 30px;
+          padding: 0 8px;
+          border-radius: 999px;
+          color: #a6b0ab;
+          background: rgba(255, 255, 255, 0.06);
+          font-size: 10px;
+          font-weight: 800;
+        }
+
+        .matchesGrid {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 10px;
+        }
+
+        .matchCard {
+          min-width: 0;
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto;
+          gap: 8px 14px;
+          padding: 14px;
+          border: 1px solid rgba(255, 255, 255, 0.07);
+          border-radius: 14px;
+          background: rgba(7, 16, 13, 0.82);
+        }
+
+        .matchTeams {
+          min-width: 0;
+          display: flex;
+          flex-direction: column;
+          gap: 5px;
+        }
+
+        .matchTeams span {
+          overflow: hidden;
+          color: #fff;
+          font-size: 11px;
+          font-weight: 750;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+
+        .matchScore {
+          align-self: center;
+          color: #00e676;
+          font-size: 17px;
+          white-space: nowrap;
+        }
+
+        .matchDate {
+          grid-column: 1 / -1;
+          color: #65716b;
+          font-size: 8px;
+          font-weight: 700;
+        }
+
+        .rankingSection {
+          padding: 20px;
+          border: 1px solid rgba(255, 255, 255, 0.08);
+          border-radius: 22px;
+          background:
+            linear-gradient(
+              180deg,
+              rgba(255, 255, 255, 0.035),
+              rgba(255, 255, 255, 0.012)
+            ),
+            #0b100e;
+        }
+
+        .rankingSectionHeader {
+          display: flex;
+          align-items: flex-end;
+          justify-content: space-between;
+          gap: 16px;
+          margin-bottom: 14px;
+        }
+
+        .rankingSectionHeader > div {
+          display: flex;
+          flex-direction: column;
+          gap: 3px;
+        }
+
+        .rankingSectionHeader strong {
+          font-size: 17px;
+        }
+
+        .rankingCount {
+          display: grid;
+          place-items: center;
+          min-width: 30px;
+          height: 30px;
+          padding: 0 8px;
+          border-radius: 999px;
+          color: #a6b0ab;
+          background: rgba(255, 255, 255, 0.06);
+          font-size: 10px;
+          font-weight: 800;
+        }
+
+        .rankingRows {
+          overflow: hidden;
+          border: 1px solid rgba(255, 255, 255, 0.065);
+          border-radius: 14px;
+          background: rgba(7, 16, 13, 0.72);
+        }
+
+        .rankingRow {
+          width: 100%;
+          display: grid;
+          grid-template-columns: 28px minmax(0, 1fr) auto;
+          align-items: center;
+          gap: 10px;
+          padding: 13px 12px;
+          border: 0;
+          border-top: 1px solid rgba(255, 255, 255, 0.055);
+          color: #cbd2ce;
+          background: transparent;
+          text-align: left;
+          cursor: pointer;
+          transition:
+            background 140ms ease,
+            transform 140ms ease;
+        }
+
+        .rankingRow:first-child {
+          border-top: 0;
+        }
+
+        .rankingRow:hover {
+          background: rgba(255, 255, 255, 0.035);
+        }
+
+        .rankingRow.current {
+          background: rgba(0, 230, 118, 0.065);
+          box-shadow: inset 3px 0 0 #00e676;
+        }
+
+        .rankingRow.selected {
+          background: rgba(0, 230, 118, 0.1);
+          box-shadow:
+            inset 3px 0 0 #00e676,
+            inset 0 0 0 1px rgba(0, 230, 118, 0.14);
+        }
+
+        .rankingPlace {
+          color: #7f8a84;
+          font-size: 12px;
+          font-weight: 900;
+          text-align: center;
+        }
+
+        .rankingName {
+          min-width: 0;
+          display: flex;
+          flex-direction: column;
+          gap: 3px;
+        }
+
+        .rankingNameLine {
+          min-width: 0;
+          display: flex;
+          align-items: center;
+          gap: 7px;
+        }
+
+        .rankingNameLine strong {
+          overflow: hidden;
+          color: #fff;
+          font-size: 11px;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+
+        .rankingNameLine small {
+          flex: none;
+          padding: 3px 6px;
+          border-radius: 999px;
+          color: #07100d;
+          background: #00e676;
+          font-size: 7px;
+          font-weight: 900;
+          text-transform: uppercase;
+        }
+
+        .rankingMeta {
+          overflow: hidden;
+          color: #66736c;
+          font-size: 8px;
+          font-weight: 650;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+
+        .rankingTotal {
+          color: #00e676;
+          font-size: 14px;
+          text-align: right;
+        }
+
+        .pitchShell {
+          min-width: 0;
+          padding: 12px;
+          border: 1px solid rgba(255, 255, 255, 0.08);
+          border-radius: 26px;
+          background: rgba(255, 255, 255, 0.025);
+          box-shadow: 0 24px 80px rgba(0, 0, 0, 0.3);
+        }
+
+        .pitch {
+          position: relative;
+          min-height: 720px;
+          overflow: hidden;
+          border-radius: 18px;
+          border: 2px solid rgba(255, 255, 255, 0.34);
+          background:
+            linear-gradient(
+              90deg,
+              rgba(255, 255, 255, 0.025) 50%,
+              transparent 50%
+            ),
+            linear-gradient(
+              180deg,
+              #17462c 0%,
+              #0e3924 48%,
+              #17462c 100%
+            );
+          background-size: 16.666% 100%, 100% 100%;
+        }
+
+        .pitch::before {
+          content: '';
+          position: absolute;
+          inset: 0;
+          background: repeating-linear-gradient(
+            90deg,
+            rgba(255, 255, 255, 0.028) 0,
+            rgba(255, 255, 255, 0.028) 90px,
+            transparent 90px,
+            transparent 180px
+          );
+          pointer-events: none;
+        }
+
+        .pitchHalfLine {
+          position: absolute;
+          top: 50%;
+          left: 0;
+          right: 0;
+          border-top: 2px solid rgba(255, 255, 255, 0.28);
+        }
+
+        .centerCircle {
+          position: absolute;
+          top: 50%;
+          left: 50%;
+          width: 142px;
+          height: 142px;
+          border: 2px solid rgba(255, 255, 255, 0.28);
+          border-radius: 50%;
+          transform: translate(-50%, -50%);
+        }
+
+        .centerCircle::after {
+          content: '';
+          position: absolute;
+          top: 50%;
+          left: 50%;
+          width: 7px;
+          height: 7px;
+          border-radius: 50%;
+          background: rgba(255, 255, 255, 0.42);
+          transform: translate(-50%, -50%);
+        }
+
+        .topBox,
+        .bottomBox {
+          position: absolute;
+          left: 50%;
+          width: 42%;
+          height: 16%;
+          border: 2px solid rgba(255, 255, 255, 0.28);
+          transform: translateX(-50%);
+        }
+
+        .topBox {
+          top: -2px;
+          border-top: 0;
+        }
+
+        .bottomBox {
+          bottom: -2px;
+          border-bottom: 0;
+        }
+
+        .formation {
+          position: absolute;
+          inset: 28px 34px;
+          z-index: 2;
+          display: grid;
+          grid-template-rows: repeat(4, 1fr);
+          align-items: center;
+        }
+
+        .pitchLine {
+          display: flex;
+          justify-content: space-evenly;
+          align-items: center;
+          gap: 10px;
+        }
+
+        .playerChip {
+          width: clamp(110px, 12vw, 160px);
+          padding: 0;
+          border: 0;
+          border-radius: 15px;
+          color: #fff;
+          background: rgba(7, 16, 13, 0.9);
+          box-shadow:
+            0 12px 28px rgba(0, 0, 0, 0.24),
+            0 0 0 1px rgba(255, 255, 255, 0.08);
+          cursor: pointer;
+          overflow: visible;
+          transition:
+            transform 140ms ease,
+            box-shadow 140ms ease;
+        }
+
+        .playerChip:hover {
+          transform: translateY(-3px);
+          box-shadow:
+            0 15px 34px rgba(0, 0, 0, 0.34),
+            0 0 0 1px rgba(0, 230, 118, 0.42);
+        }
+
+        .playerBadge {
+          position: relative;
+          min-height: 58px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          border-radius: 15px 15px 0 0;
+          background: linear-gradient(
+            145deg,
+            rgba(0, 230, 118, 0.18),
+            rgba(255, 255, 255, 0.035)
+          );
+        }
+
+        .shirtIcon {
+          display: grid;
+          place-items: center;
+          width: 42px;
+          height: 42px;
+          border: 1px solid rgba(255, 255, 255, 0.16);
+          border-radius: 13px;
+          background: #122019;
+          color: #8fa098;
+          font-size: 10px;
+          font-weight: 900;
+          letter-spacing: 0.08em;
+        }
+
+        .roleMark {
+          position: absolute;
+          top: 8px;
+          display: grid;
+          place-items: center;
+          width: 23px;
+          height: 23px;
+          border-radius: 50%;
+          font-size: 10px;
+          font-weight: 900;
+        }
+
+        .captain {
+          right: 8px;
+          background: #00e676;
+          color: #07100d;
+        }
+
+        .vice {
+          left: 8px;
+          background: rgba(255, 255, 255, 0.13);
+          color: #fff;
+        }
+
+        .playerName {
+          overflow: hidden;
+          padding: 8px 9px 4px;
+          font-size: 13px;
+          font-weight: 800;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+
+        .playerMeta {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 6px;
+          padding: 0 9px 9px;
+          color: #8fa098;
+          font-size: 10px;
+        }
+
+        .playerMeta span {
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+
+        .playerMeta strong {
+          flex: none;
+          color: #00e676;
+          font-size: 13px;
+        }
+
+        .summary {
+          display: flex;
+          flex-direction: column;
+          gap: 18px;
+          padding: 24px;
+          border: 1px solid rgba(255, 255, 255, 0.09);
+          border-radius: 26px;
+          background:
+            linear-gradient(
+              180deg,
+              rgba(255, 255, 255, 0.045),
+              rgba(255, 255, 255, 0.015)
+            ),
+            #0b100e;
+          box-shadow: 0 24px 80px rgba(0, 0, 0, 0.26);
+        }
+
+        .summaryEyebrow,
+        .roundBlock,
+        .breakdownHeader,
+        .breakdownRows > div {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 14px;
+        }
+
+        .summaryEyebrow {
+          color: #00e676;
+          font-size: 12px;
+          font-weight: 900;
+          letter-spacing: 0.12em;
+        }
+
+        .status {
+          padding: 7px 10px;
+          border-radius: 999px;
+          font-size: 10px;
+          letter-spacing: 0.1em;
+        }
+
+        .status.finished {
+          background: rgba(255, 255, 255, 0.08);
+          color: #c3ccc7;
+        }
+
+        .status.live {
+          background: rgba(0, 230, 118, 0.14);
+          color: #00e676;
+        }
+
+        .roundBlock {
+          padding-bottom: 18px;
+          border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .roundName {
+          margin: 0 0 4px;
+          font-size: 24px;
+          font-weight: 850;
+          letter-spacing: -0.03em;
+        }
+
+        .roundDate {
+          margin: 0;
+          color: #7f8a84;
+          font-size: 12px;
+        }
+
+        .matchesProgress {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-end;
+        }
+
+        .matchesProgress strong {
+          font-size: 18px;
+        }
+
+        .matchesProgress span,
+        .muted {
+          color: #7f8a84;
+          font-size: 11px;
+        }
+
+        .managerBlock {
+          display: flex;
+          flex-direction: column;
+          gap: 5px;
+        }
+
+        .managerName {
+          overflow: hidden;
+          font-size: 19px;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+
+        .totalBlock {
+          padding: 22px;
+          border: 1px solid rgba(0, 230, 118, 0.17);
+          border-radius: 20px;
+          background: rgba(0, 230, 118, 0.055);
+        }
+
+        .totalPoints {
+          display: block;
+          margin: 5px 0 3px;
+          color: #fff;
+          font-size: clamp(54px, 6vw, 78px);
+          line-height: 0.92;
+          letter-spacing: -0.06em;
+        }
+
+        .totalBreakdown {
+          color: #8fa098;
+          font-size: 11px;
+        }
+
+        .summaryGrid {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 10px;
+        }
+
+        .summaryStat {
+          padding: 14px;
+          border: 1px solid rgba(255, 255, 255, 0.07);
+          border-radius: 14px;
+          background: rgba(255, 255, 255, 0.025);
+        }
+
+        .summaryStat span {
+          display: block;
+          margin-bottom: 5px;
+          color: #7f8a84;
+          font-size: 10px;
+        }
+
+        .summaryStat strong {
+          font-size: 21px;
+        }
+
+        .squadBreakdown {
+          padding: 17px;
+          border-radius: 16px;
+          background: rgba(255, 255, 255, 0.025);
+        }
+
+        .breakdownHeader {
+          padding-bottom: 12px;
+          border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+        }
+
+        .breakdownHeader span {
+          color: #c3ccc7;
+          font-size: 12px;
+          font-weight: 700;
+        }
+
+        .breakdownHeader strong {
+          color: #00e676;
+          font-size: 18px;
+        }
+
+        .breakdownRows {
+          padding-top: 7px;
+        }
+
+        .breakdownRows > div {
+          padding: 7px 0;
+          color: #89958f;
+          font-size: 11px;
+        }
+
+        .breakdownRows strong {
+          color: #fff;
+          font-size: 12px;
+        }
+
+        .provisional {
+          margin-top: auto;
+          padding: 12px 14px;
+          border: 1px solid rgba(0, 230, 118, 0.12);
+          border-radius: 12px;
+          color: #91a29a;
+          background: rgba(0, 230, 118, 0.035);
+          font-size: 11px;
+          line-height: 1.5;
+        }
+
+        @media (max-width: 1200px) {
+          .benchGrid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+        }
+
+        @media (max-width: 700px) {
+          .keyPlayersGrid {
+            grid-template-columns: 1fr;
+          }
+
+          .matchesGrid {
+            grid-template-columns: 1fr;
+          }
+
+          .benchGrid {
+            grid-template-columns: 1fr;
+          }
+
+          .benchCard {
+            grid-template-columns: 38px minmax(0, 1fr) auto;
+          }
+        }
+
+        @media (max-width: 1050px) {
+          .mainGrid {
+            grid-template-columns: minmax(0, 1fr) 320px;
+          }
+
+          .pitch {
+            min-height: 660px;
+          }
+
+          .resultsPage {
+            padding: 24px;
+          }
+        }
+
+        @media (max-width: 820px) {
+          .resultsPage {
+            padding: 18px;
+          }
+
+          .mainGrid {
+            grid-template-columns: 1fr;
+          }
+
+          .rightColumn {
+            display: contents;
+          }
+
+          .summary {
+            order: -2;
+          }
+
+          .leftColumn {
+            order: 0;
+          }
+
+          .rankingSection {
+            order: 1;
+          }
+
+          .pitch {
+            min-height: 620px;
+          }
+
+          .formation {
+            inset: 18px 8px;
+          }
+
+          .pitchLine {
+            gap: 4px;
+          }
+
+          .playerChip {
+            width: clamp(64px, 18vw, 74px);
+            border-radius: 12px;
+          }
+
+          .playerBadge {
+            min-height: 46px;
+            border-radius: 12px 12px 0 0;
+          }
+
+          .shirtIcon {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            font-size: 8px;
+          }
+
+          .roleMark {
+            top: 5px;
+            width: 19px;
+            height: 19px;
+            font-size: 8px;
+          }
+
+          .captain {
+            right: 5px;
+          }
+
+          .vice {
+            left: 5px;
+          }
+
+          .playerName {
+            padding: 7px 5px 3px;
+            font-size: 10px;
+          }
+
+          .playerMeta {
+            padding: 0 5px 7px;
+            font-size: 8px;
+          }
+
+          .playerMeta strong {
+            font-size: 11px;
+          }
+        }
+      `}</style>
+    </main>
+  );
+}

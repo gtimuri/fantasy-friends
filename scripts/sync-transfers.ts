@@ -12,7 +12,6 @@ const RAPIDAPI_HOST = 'sportapi7.p.rapidapi.com';
 
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
-// === СЛОВАРЬ ТРАВМ ===
 const translateInjuryReason = (reason: string | null): string | null => {
     if (!reason) return null;
     
@@ -63,12 +62,12 @@ export async function GET() {
         let totalRemoved = 0;
 
         for (const team of teams) {
-            const response = await fetch(`https://${RAPIDAPI_HOST}/api/v1/team/${team.id}/players?locale=ru`, {
+            // УБРАЛИ параметр ?locale=ru и заголовок Accept-Language
+            const response = await fetch(`https://${RAPIDAPI_HOST}/api/v1/team/${team.id}/players`, {
                 method: 'GET',
                 headers: {
                     'x-rapidapi-key': RAPIDAPI_KEY,
-                    'x-rapidapi-host': RAPIDAPI_HOST,
-                    'Accept-Language': 'ru-RU'
+                    'x-rapidapi-host': RAPIDAPI_HOST
                 }
             });
 
@@ -80,7 +79,6 @@ export async function GET() {
 
                 if (playerIds.length > 0) {
                     
-                    // === 1. ОТВЯЗЫВАЕМ УШЕДШИХ ИГРОКОВ ===
                     const { data: currentDbPlayers } = await supabase
                         .from('players')
                         .select('id')
@@ -102,7 +100,6 @@ export async function GET() {
                         if (removedData) totalRemoved += removedData.length;
                     }
 
-                    // === 2. УЗНАЕМ, КТО УЖЕ ЕСТЬ В БАЗЕ ===
                     const { data: existingPlayers } = await supabase
                         .from('players')
                         .select('id')
@@ -110,7 +107,6 @@ export async function GET() {
                         
                     const existingIds = existingPlayers?.map(p => p.id) || [];
                     
-                    // === 3. ОБНОВЛЯЕМ ТЕКУЩИХ ИГРОКОВ (ТРАНСФЕРЫ + ТРАВМЫ) ===
                     if (existingIds.length > 0) {
                         const updates = playersArray
                             .filter((p: any) => p.player?.id && existingIds.includes(p.player.id))
@@ -121,6 +117,8 @@ export async function GET() {
                                     team_id: team.id,
                                     injury_status: pl.injury?.status || null,
                                     injury_reason: translateInjuryReason(pl.injury?.reason),
+                                    injury_return_date: pl.injury?.endDateTimestamp ? new Date(pl.injury.endDateTimestamp * 1000).toISOString() : null,
+                                    injury_updated_at: pl.injury?.updateDateTimestamp ? new Date(pl.injury.updateDateTimestamp * 1000).toISOString() : null,
                                     last_synced_at: new Date().toISOString()
                                 };
                             });
@@ -137,7 +135,6 @@ export async function GET() {
                         }
                     }
 
-                    // === 4. ДОБАВЛЯЕМ НОВЫХ ИГРОКОВ В БАЗУ ===
                     const newPlayersData = playersArray
                         .filter((p: any) => p.player?.id && !existingIds.includes(p.player.id))
                         .map((p: any) => {
@@ -153,6 +150,8 @@ export async function GET() {
                                 price: 5.0, 
                                 injury_status: pl.injury?.status || null,
                                 injury_reason: translateInjuryReason(pl.injury?.reason),
+                                injury_return_date: pl.injury?.endDateTimestamp ? new Date(pl.injury.endDateTimestamp * 1000).toISOString() : null,
+                                injury_updated_at: pl.injury?.updateDateTimestamp ? new Date(pl.injury.updateDateTimestamp * 1000).toISOString() : null,
                                 last_synced_at: new Date().toISOString()
                             };
                         });
