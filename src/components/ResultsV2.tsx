@@ -1,10 +1,19 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { createClient } from '@supabase/supabase-js';
 import EplPlayerCardV1 from '@/components/EplPlayerCardV1';
 import UclPlayerCardV1 from '@/components/UclPlayerCardV1';
+import { ScoringEngine } from '@/lib/scoring';
+import { getRussianTeamName } from '@/lib/team-names';
+import { getLeagueConfig } from '@/lib/league-config';
 
-// --- ВСТРОЕННЫЕ ТИПЫ (вместо удаленного файла fixtures/types.ts) ---
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+);
+
+// --- ВСТРОЕННЫЕ ТИПЫ ---
 export type ResultsLeague = 'epl' | 'ucl';
 export type ResultsRoundStatus = 'finished' | 'live';
 export type ResultsPosition = 'G' | 'GK' | 'D' | 'DEF' | 'M' | 'MID' | 'F' | 'FWD';
@@ -18,7 +27,7 @@ export interface ResultsPlayer {
   points: number | null;
   captain?: boolean;
   viceCaptain?: boolean;
-  injuryStatus?: string | null; // <-- Добавлено
+  injuryStatus?: string | null;
 }
 
 export interface ResultsBenchPlayer {
@@ -29,7 +38,7 @@ export interface ResultsBenchPlayer {
   team?: string;
   rawPoints: number | null;
   countedPoints: number | null;
-  injuryStatus?: string | null; // <-- Добавлено
+  injuryStatus?: string | null;
 }
 
 export interface ResultsSquadBreakdown {
@@ -152,7 +161,7 @@ function formatSignedPoints(value: number | null) {
 }
 
 function getPointsColorClass(points: number | null) {
-  if (points === null) return 'pts-null'; // <-- Добавили класс для тех, кто еще не сыграл
+  if (points === null) return 'pts-null';
   if (points <= 0) return 'pts-negative'; 
   if (points >= 10) return 'pts-epic';    
   return ''; 
@@ -179,18 +188,10 @@ function PlayerChip({
       title={player.team ? `${player.name} · ${player.team}` : player.name}
       onClick={() => onClick?.(player)}
     >
-      {/* Выносим маркеры на уровень карточки, чтобы они могли вылезать за края */}
       {player.captain ? <span className="roleMark captain">C</span> : null}
-      {player.viceCaptain ? (
-        <span className="roleMark vice">V</span>
-      ) : null}
-{/* Выводим бейдж травмы */}
+      {player.viceCaptain ? <span className="roleMark vice">V</span> : null}
       {player.injuryStatus === 'out' && (
-        <img
-          src="/icons/injury-badge.png"
-          alt="Травма"
-          className="injuryBadgePitch"
-        />
+        <img src="/icons/injury-badge.png" alt="Травма" className="injuryBadgePitch" />
       )}
       <div className="playerBadge">
         <div className="playerPhotoWrapper">
@@ -198,66 +199,40 @@ function PlayerChip({
             src={`/players/${player.id}.png`}
             alt={player.name}
             className="playerPhoto"
-            onError={(e) => {
-              e.currentTarget.src = '/players/default.png';
-            }}
+            onError={(e) => { e.currentTarget.src = '/players/default.png'; }}
           />
           <div className="playerPhotoGradient" />
         </div>
-
         {player.captain ? <span className="roleMark captain">C</span> : null}
-        {player.viceCaptain ? (
-          <span className="roleMark vice">V</span>
-        ) : null}
-
-        <span className="shirtIcon" aria-hidden="true">
-          {getRuPosition(player.position)}
-        </span>
+        {player.viceCaptain ? <span className="roleMark vice">V</span> : null}
+        <span className="shirtIcon" aria-hidden="true">{getRuPosition(player.position)}</span>
       </div>
-
       <div className="playerName">{player.name.split(' ').pop()}</div>
-
       <div className="playerMeta">
         {player.team ? <span>{player.team}</span> : null}
-        <strong className={getPointsColorClass(player.points)}>
-          {points}
-        </strong>
+        <strong className={getPointsColorClass(player.points)}>{points}</strong>
       </div>
     </button>
   );
 }
 
-function PitchLine({
-  players,
-  className,
-  onPlayerClick,
-}: {
-  players: ResultsPlayer[];
-  className: string;
-  onPlayerClick?: (player: ResultsPlayer) => void;
-}) {
+function PitchLine({ players, className, onPlayerClick, lineIndex = 0 }: { players: ResultsPlayer[]; className: string; onPlayerClick?: (player: ResultsPlayer) => void; lineIndex?: number; }) {
   if (!players.length) return null;
-
   return (
     <div className={`pitchLine ${className}`}>
-      {players.map((player) => (
-        <PlayerChip
-          key={player.id}
-          player={player}
-          onClick={onPlayerClick}
-        />
+      {players.map((player, idx) => (
+        <div 
+          key={player.id} 
+          style={{ animation: `chipFadeIn 0.4s ease-out ${(lineIndex * 0.15) + (idx * 0.05)}s both` }}
+        >
+          <PlayerChip player={player} onClick={onPlayerClick} />
+        </div>
       ))}
     </div>
   );
 }
 
-function ResultsBench({
-  bench,
-  onPlayerClick, // <-- Добавлено
-}: {
-  bench: ResultsFixture['bench'];
-  onPlayerClick?: (player: ResultsBenchPlayer) => void; // <-- Добавлено
-}) {
+function ResultsBench({ bench, onPlayerClick }: { bench: ResultsFixture['bench']; onPlayerClick?: (player: ResultsBenchPlayer) => void; }) {
   return (
     <section className="benchSection">
       <div className="benchHeader">
@@ -265,53 +240,33 @@ function ResultsBench({
           <span className="benchEyebrow">Скамейка</span>
           <strong>Запасные</strong>
         </div>
-
         <span className="benchContributionLabel">
-          В зачёт: {formatPoints(
-            bench.reduce(
-              (sum, player) => sum + (player.countedPoints ?? 0),
-              0,
-            ),
-          )}
+          В зачёт: {formatPoints(bench.reduce((sum, player) => sum + (player.countedPoints ?? 0), 0))}
         </span>
       </div>
-
       <div className="benchGrid">
-        {bench.map((player) => (
-          <button
-            type="button"
-            className="benchCard"
-            key={player.id}
-            title={player.team ? `${player.name} · ${player.team}` : player.name}
-            onClick={() => onPlayerClick?.(player)} // <-- Добавлено
+        {bench.map((player, index) => (
+          <button 
+            type="button" 
+            className="benchCard" 
+            key={player.id} 
+            title={player.team ? `${player.name} · ${player.team}` : player.name} 
+            onClick={() => onPlayerClick?.(player)}
+            style={{ animation: `chipFadeIn 0.4s ease-out ${0.5 + (index * 0.1)}s both` }}
           >
-            <div className="benchPosition">
-              {getRuPosition(player.position)}
-            </div>
-
+            <div className="benchPosition">{getRuPosition(player.position)}</div>
             <div className="benchPlayer">
               <div className="benchPlayerNameRow">
                 <strong>{player.name.split(' ').pop()}</strong>
-                {player.injuryStatus === 'out' && (
-                  <img src="/icons/injury-badge.png" alt="Травма" className="injuryBadgeBench" />
-                )}
+                {player.injuryStatus === 'out' && <img src="/icons/injury-badge.png" alt="Травма" className="injuryBadgeBench" />}
               </div>
               {player.team ? <span>{player.team}</span> : null}
             </div>
-
             <div className="benchPoints">
-              <span className={getPointsColorClass(player.rawPoints)}>
-                {formatPoints(player.rawPoints)}
-              </span>
-
-              {player.countedPoints !== null &&
-              player.countedPoints !== 0 ? (
-                <strong>
-                  {formatSignedPoints(player.countedPoints)} в зачёт
-                </strong>
-              ) : (
-                <small>не в зачёт</small>
-              )}
+              <span className={getPointsColorClass(player.rawPoints)}>{formatPoints(player.rawPoints)}</span>
+              {player.countedPoints !== null && player.countedPoints !== 0 ? (
+                <strong>{formatSignedPoints(player.countedPoints)} в зачёт</strong>
+              ) : <small>не в зачёт</small>}
             </div>
           </button>
         ))}
@@ -320,70 +275,34 @@ function ResultsBench({
   );
 }
 
-function RoundKeyPlayers({
-  starters,
-  bench,
-}: {
-  starters: ResultsPlayer[];
-  bench: ResultsFixture['bench'];
-}) {
-  const playersWithPoints = starters.filter(
-    (player) => player.points !== null,
-  );
+function RoundKeyPlayers({ starters, bench }: { starters: ResultsPlayer[]; bench: ResultsFixture['bench']; }) {
+  const playersWithPoints = starters.filter(p => p.points !== null);
+  const bestPlayer = playersWithPoints.reduce<ResultsPlayer | null>((best, player) => {
+    if (!best) return player;
+    return (player.points ?? -Infinity) > (best.points ?? -Infinity) ? player : best;
+  }, null);
 
-  const bestPlayer = playersWithPoints.reduce<ResultsPlayer | null>(
-    (best, player) => {
-      if (!best) return player;
-      return (player.points ?? -Infinity) > (best.points ?? -Infinity)
-        ? player
-        : best;
-    },
-    null,
-  );
-
-  const captain = starters.find((player) => player.captain);
+  const captain = starters.find(p => p.captain);
   const captainRaw = captain?.points ?? null;
-  const captainContribution =
-    captainRaw === null ? null : captainRaw * 2;
-
-  const benchContribution = bench.reduce(
-    (sum, player) => sum + (player.countedPoints ?? 0),
-    0,
-  );
+  const captainContribution = captainRaw === null ? null : captainRaw * 2;
+  const benchContribution = bench.reduce((sum, player) => sum + (player.countedPoints ?? 0), 0);
 
   return (
     <section className="keyPlayersSection">
       <div className="sectionHeading">
-        <div>
-          <span className="sectionEyebrow">Ключевые игроки</span>
-          <strong>Кто сделал тур</strong>
-        </div>
+        <div><span className="sectionEyebrow">Ключевые игроки</span><strong>Кто сделал тур</strong></div>
       </div>
-
       <div className="keyPlayersGrid">
         <div className="keyPlayerCard">
-          <span className="keyPlayerLabel">Лучший игрок</span>
-          <strong>{bestPlayer?.name ?? '—'}</strong>
-          <span className="keyPlayerValue">
-            {formatPoints(bestPlayer?.points ?? null)} очков
-          </span>
+          <span className="keyPlayerLabel">Лучший игрок</span><strong>{bestPlayer?.name ?? '—'}</strong>
+          <span className="keyPlayerValue">{formatPoints(bestPlayer?.points ?? null)} очков</span>
         </div>
-
         <div className="keyPlayerCard">
-          <span className="keyPlayerLabel">Капитан</span>
-          <strong>{captain?.name ?? '—'}</strong>
-          <span className="keyPlayerValue">
-            {captainRaw === null
-              ? '—'
-              : `${formatPoints(captainRaw)} → ${formatPoints(
-                  captainContribution,
-                )}`}
-          </span>
+          <span className="keyPlayerLabel">Капитан</span><strong>{captain?.name ?? '—'}</strong>
+          <span className="keyPlayerValue">{captainRaw === null ? '—' : `${formatPoints(captainRaw)} → ${formatPoints(captainContribution)}`}</span>
         </div>
-
         <div className="keyPlayerCard">
-          <span className="keyPlayerLabel">Скамейка</span>
-          <strong>{formatSignedPoints(benchContribution)}</strong>
+          <span className="keyPlayerLabel">Скамейка</span><strong>{formatSignedPoints(benchContribution)}</strong>
           <span className="keyPlayerValue">в итог состава</span>
         </div>
       </div>
@@ -391,44 +310,21 @@ function RoundKeyPlayers({
   );
 }
 
-function RoundMatches({
-  matches,
-}: {
-  matches: ResultsFixture['playedMatches'];
-}) {
+function RoundMatches({ matches }: { matches: ResultsFixture['playedMatches']; }) {
   if (!matches.length) return null;
-
   return (
     <section className="matchesSection">
-      {/* ... шапка секции остается без изменений ... */}
       <div className="sectionHeading">
-        <div>
-          <span className="sectionEyebrow">Матчи тура</span>
-          <strong>Сыгранные матчи</strong>
-        </div>
+        <div><span className="sectionEyebrow">Матчи тура</span><strong>Сыгранные матчи</strong></div>
         <span className="matchesCount">{matches.length}</span>
       </div>
-
       <div className="matchesGrid">
         {matches.map((match, index) => (
-          <div
-            className="matchCard"
-            key={`${match.home}-${match.away}-${match.date}-${index}`}
-          >
+          <div className="matchCard" key={`${match.home}-${match.away}-${match.date}-${index}`}>
             <div className="matchTeams">
-              {/* Выводим хозяев с логотипом */}
-              <div className="matchTeamRow">
-                {match.homeLogo && <img src={match.homeLogo} alt="" className="teamLogoMini" />}
-                <span>{match.home}</span>
-              </div>
-              
-              {/* Выводим гостей с логотипом */}
-              <div className="matchTeamRow">
-                {match.awayLogo && <img src={match.awayLogo} alt="" className="teamLogoMini" />}
-                <span>{match.away}</span>
-              </div>
+              <div className="matchTeamRow">{match.homeLogo && <img src={match.homeLogo} alt="" className="teamLogoMini" />}<span>{match.home}</span></div>
+              <div className="matchTeamRow">{match.awayLogo && <img src={match.awayLogo} alt="" className="teamLogoMini" />}<span>{match.away}</span></div>
             </div>
-
             <strong className="matchScore">{match.score}</strong>
             <span className="matchDate">{match.date}</span>
           </div>
@@ -438,58 +334,22 @@ function RoundMatches({
   );
 }
 
-function RoundRanking({
-  fixture,
-  selectedNickname,
-  onSelectNickname,
-}: {
-  fixture: ResultsFixture;
-  selectedNickname: string;
-  onSelectNickname: (nickname: string) => void;
-}) {
+function RoundRanking({ fixture, selectedNickname, onSelectNickname }: { fixture: ResultsFixture; selectedNickname: string; onSelectNickname: (nickname: string) => void; }) {
   return (
     <section className="rankingSection">
       <div className="rankingSectionHeader">
-        <div>
-          <span className="sectionEyebrow">Рейтинг тура</span>
-          <strong>{fixture.uiRules?.rankingTitle ?? 'Участники'}</strong>
-        </div>
-
-        <span className="rankingCount">
-          {fixture.manager.participants}
-        </span>
+        <div><span className="sectionEyebrow">Рейтинг тура</span><strong>{fixture.uiRules?.rankingTitle ?? 'Участники'}</strong></div>
+        <span className="rankingCount">{fixture.manager.participants}</span>
       </div>
-
       <div className="rankingRows">
         {fixture.ranking.map((row) => (
-          <button
-            type="button"
-            key={`${row.rank}-${row.nickname}`}
-            className={`rankingRow${row.currentUser ? ' current' : ''}${
-              selectedNickname === row.nickname ? ' selected' : ''
-            }`}
-            onClick={() => onSelectNickname(row.nickname)}
-          >
+          <button type="button" key={`${row.rank}-${row.nickname}`} className={`rankingRow${row.currentUser ? ' current' : ''}${selectedNickname === row.nickname ? ' selected' : ''}`} onClick={() => onSelectNickname(row.nickname)}>
             <span className="rankingPlace">{row.rank}</span>
-
             <span className="rankingName">
-              <span className="rankingNameLine">
-                <strong>{row.nickname}</strong>
-                {row.currentUser ? <small>Вы</small> : null}
-              </span>
-
-              <span className="rankingMeta">
-                {formatPoints(row.squad)} состав ·{' '}
-                {formatPoints(row.predictions)} предикты
-                {row.event !== null && row.event !== 0
-                  ? ` · ${formatSignedPoints(row.event)} ивент`
-                  : ''}
-              </span>
+              <span className="rankingNameLine"><strong>{row.nickname}</strong>{row.currentUser ? <small>Вы</small> : null}</span>
+              <span className="rankingMeta">{formatPoints(row.squad)} состав · {formatPoints(row.predictions)} предикты {row.event !== null && row.event !== 0 ? ` · ${formatSignedPoints(row.event)} ивент` : ''}</span>
             </span>
-
-            <strong className="rankingTotal">
-              {formatPoints(row.total)}
-            </strong>
+            <strong className="rankingTotal">{formatPoints(row.total)}</strong>
           </button>
         ))}
       </div>
@@ -497,25 +357,11 @@ function RoundRanking({
   );
 }
 
-function ResultsPitch({
-  players,
-  onPlayerClick,
-}: {
-  players: ResultsPlayer[];
-  onPlayerClick?: (player: ResultsPlayer) => void;
-}) {
-  const goalkeepers = players.filter(
-    (player) => normalizePosition(player.position) === 'GK',
-  );
-  const defenders = players.filter(
-    (player) => normalizePosition(player.position) === 'DEF',
-  );
-  const midfielders = players.filter(
-    (player) => normalizePosition(player.position) === 'MID',
-  );
-  const forwards = players.filter(
-    (player) => normalizePosition(player.position) === 'FWD',
-  );
+function ResultsPitch({ players, onPlayerClick }: { players: ResultsPlayer[]; onPlayerClick?: (player: ResultsPlayer) => void; }) {
+  const goalkeepers = players.filter(p => normalizePosition(p.position) === 'GK');
+  const defenders = players.filter(p => normalizePosition(p.position) === 'DEF');
+  const midfielders = players.filter(p => normalizePosition(p.position) === 'MID');
+  const forwards = players.filter(p => normalizePosition(p.position) === 'FWD');
 
   return (
     <section className="pitchShell">
@@ -524,232 +370,230 @@ function ResultsPitch({
         <div className="centerCircle" />
         <div className="topBox" />
         <div className="bottomBox" />
-
         <div className="formation">
-          <PitchLine
-            players={forwards}
-            className="forwards"
-            onPlayerClick={onPlayerClick}
-          />
-          <PitchLine
-            players={midfielders}
-            className="midfielders"
-            onPlayerClick={onPlayerClick}
-          />
-          <PitchLine
-            players={defenders}
-            className="defenders"
-            onPlayerClick={onPlayerClick}
-          />
-          <PitchLine
-            players={goalkeepers}
-            className="goalkeepers"
-            onPlayerClick={onPlayerClick}
-          />
+          <PitchLine players={forwards} className="forwards" onPlayerClick={onPlayerClick} lineIndex={0} />
+          <PitchLine players={midfielders} className="midfielders" onPlayerClick={onPlayerClick} lineIndex={1} />
+          <PitchLine players={defenders} className="defenders" onPlayerClick={onPlayerClick} lineIndex={2} />
+          <PitchLine players={goalkeepers} className="goalkeepers" onPlayerClick={onPlayerClick} lineIndex={3} />
         </div>
       </div>
     </section>
   );
 }
 
-function RoundSummary({
-  fixture,
-  selectedSnapshot,
-}: {
-  fixture: ResultsFixture;
-  selectedSnapshot?: NonNullable<
-    ResultsFixture['participantSquads']
-  >[string];
-}) {
+function RoundSummary({ fixture, selectedSnapshot }: { fixture: ResultsFixture; selectedSnapshot?: NonNullable<ResultsFixture['participantSquads']>[string]; }) {
   const { manager, round, uiRules } = fixture;
   const isLive = round.status === 'live';
-
-  const isCurrentUser =
-    !selectedSnapshot ||
-    selectedSnapshot.nickname === fixture.manager.nickname;
-
+  const isCurrentUser = !selectedSnapshot || selectedSnapshot.nickname === fixture.manager.nickname;
   const nickname = selectedSnapshot?.nickname ?? manager.nickname;
-  const totalPoints =
-    selectedSnapshot?.totalPoints ?? manager.totalPoints;
-  const squadPoints =
-    selectedSnapshot?.squadPoints ?? manager.squadPoints;
-  const predictionPoints =
-    selectedSnapshot?.predictionPoints ?? manager.predictionPoints;
-  const eventPoints =
-    selectedSnapshot?.eventPoints ?? manager.eventPoints;
-
-  const rank = selectedSnapshot
-    ? selectedSnapshot.rank
-    : isLive
-      ? manager.provisionalRank ?? manager.rank
-      : manager.rank ?? manager.provisionalRank;
+  const totalPoints = selectedSnapshot?.totalPoints ?? manager.totalPoints;
+  const squadPoints = selectedSnapshot?.squadPoints ?? manager.squadPoints;
+  const predictionPoints = selectedSnapshot?.predictionPoints ?? manager.predictionPoints;
+  const eventPoints = selectedSnapshot?.eventPoints ?? manager.eventPoints;
+  const rank = selectedSnapshot ? selectedSnapshot.rank : isLive ? manager.provisionalRank ?? manager.rank : manager.rank ?? manager.provisionalRank;
 
   return (
     <aside className="summary">
-      <div className="summaryEyebrow">
-        <span>{fixture.league === 'epl' ? 'АПЛ' : 'ЛЧ'}</span>
-
-        <span className={`status ${isLive ? 'live' : 'finished'}`}>
-          {isLive ? 'LIVE' : 'ЗАВЕРШЁН'}
-        </span>
-      </div>
-
+      <div className="summaryEyebrow"><span>{fixture.league === 'epl' ? 'АПЛ' : 'ЛЧ'}</span><span className={`status ${isLive ? 'live' : 'finished'}`}>{isLive ? 'LIVE' : 'ЗАВЕРШЁН'}</span></div>
       <div className="roundBlock">
-        <div>
-          <p className="roundName">{round.name}</p>
-          <p className="roundDate">{round.dateLabel}</p>
-        </div>
-
-        <div className="matchesProgress">
-          <strong>
-            {round.matchesFinished}/{round.matchesTotal}
-          </strong>
-          <span>матчей</span>
-        </div>
+        <div><p className="roundName">{round.name}</p><p className="roundDate">{round.dateLabel}</p></div>
+        <div className="matchesProgress"><strong>{round.matchesFinished}/{round.matchesTotal}</strong><span>матчей</span></div>
       </div>
-
-      <div className="managerBlock">
-        <span className="muted">
-          {isCurrentUser ? 'Менеджер' : 'Участник'}
-        </span>
-        <strong className="managerName">{nickname}</strong>
-      </div>
-
+      <div className="managerBlock"><span className="muted">{isCurrentUser ? 'Менеджер' : 'Участник'}</span><strong className="managerName">{nickname}</strong></div>
       <div className="totalBlock">
-        <span className="muted">
-          {isLive ? 'Очки сейчас' : 'Итого тура'}
-        </span>
-
-        <strong className="totalPoints">
-          {formatPoints(totalPoints)}
-        </strong>
-
-        <span className="totalBreakdown">
-          {formatPoints(squadPoints)} состав
-          {' + '}
-          {formatPoints(predictionPoints)} предикты
-          {eventPoints !== null && eventPoints !== 0
-            ? ` + ${formatPoints(eventPoints)} ивент`
-            : ''}
-        </span>
+        <span className="muted">{isLive ? 'Очки сейчас' : 'Итого тура'}</span><strong className="totalPoints">{formatPoints(totalPoints)}</strong>
+        <span className="totalBreakdown">{formatPoints(squadPoints)} состав {' + '} {formatPoints(predictionPoints)} предикты {eventPoints !== null && eventPoints !== 0 ? ` + ${formatPoints(eventPoints)} ивент` : ''}</span>
       </div>
-
       <div className="summaryGrid">
-        <div className="summaryStat">
-          <span>Состав</span>
-          <strong>{formatPoints(squadPoints)}</strong>
-        </div>
-
-        <div className="summaryStat">
-          <span>Предикты</span>
-          <strong>{formatPoints(predictionPoints)}</strong>
-        </div>
-
-        <div className="summaryStat">
-          <span>Ивент</span>
-          <strong>{formatPoints(eventPoints)}</strong>
-        </div>
-
-        <div className="summaryStat">
-          <span>{isLive ? 'Место сейчас' : 'Место'}</span>
-          <strong>
-            {rank ? `${rank}/${manager.participants}` : '—'}
-          </strong>
-        </div>
+        <div className="summaryStat"><span>Состав</span><strong>{formatPoints(squadPoints)}</strong></div>
+        <div className="summaryStat"><span>Предикты</span><strong>{formatPoints(predictionPoints)}</strong></div>
+        <div className="summaryStat"><span>Ивент</span><strong>{formatPoints(eventPoints)}</strong></div>
+        <div className="summaryStat"><span>{isLive ? 'Место сейчас' : 'Место'}</span><strong>{rank ? `${rank}/${manager.participants}` : '—'}</strong></div>
       </div>
-
       {isCurrentUser ? (
         <div className="squadBreakdown">
-          <div className="breakdownHeader">
-            <span>Состав</span>
-            <strong>{formatPoints(manager.squadPoints)}</strong>
-          </div>
-
+          <div className="breakdownHeader"><span>Состав</span><strong>{formatPoints(manager.squadPoints)}</strong></div>
           <div className="breakdownRows">
-            <div>
-              <span>Игроки</span>
-              <strong>
-                {formatPoints(
-                  manager.squadBreakdown.startersRawPoints,
-                )}
-              </strong>
-            </div>
-
-            <div>
-              <span>Капитан</span>
-              <strong>
-                {formatSignedPoints(
-                  manager.squadBreakdown.captainBonus,
-                )}
-              </strong>
-            </div>
-
-            <div>
-              <span>Скамейка</span>
-              <strong>
-                {formatSignedPoints(
-                  manager.squadBreakdown.benchContribution,
-                )}
-              </strong>
-            </div>
+            <div><span>Игроки</span><strong>{formatPoints(manager.squadBreakdown.startersRawPoints)}</strong></div>
+            <div><span>Капитан</span><strong>{formatSignedPoints(manager.squadBreakdown.captainBonus)}</strong></div>
+            <div><span>Скамейка</span><strong>{formatSignedPoints(manager.squadBreakdown.benchContribution)}</strong></div>
           </div>
         </div>
       ) : null}
-
-      {isLive && uiRules?.showProvisionalLabel ? (
-        <div className="provisional">
-          Предварительный результат. Тур ещё продолжается.
-        </div>
-      ) : null}
+      {isLive && uiRules?.showProvisionalLabel ? <div className="provisional">Предварительный результат. Тур ещё продолжается.</div> : null}
     </aside>
   );
 }
 
 export default function ResultsV2({ fixture }: ResultsV2Props) {
-  const [selectedNickname, setSelectedNickname] = useState(
-    fixture.manager.nickname,
-  );
-  const [selectedCardPlayer, setSelectedCardPlayer] =
-    useState<ResultsPlayer | null>(null);
+  const [selectedNickname, setSelectedNickname] = useState(fixture.manager.nickname);
+  const [selectedCardPlayer, setSelectedCardPlayer] = useState<ResultsPlayer | null>(null);
+  const [fullPlayerData, setFullPlayerData] = useState<any>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function fetchPlayer() {
+      if (!selectedCardPlayer) {
+        setFullPlayerData(null);
+        return;
+      }
+
+      const { data: pData } = await supabase
+        .from('players')
+        .select('*, teams(id, name)')
+        .eq('id', selectedCardPlayer.id)
+        .single();
+
+      const { data: playerStats } = await supabase
+        .from('player_match_stats')
+        .select(`
+          fixture_id, minutes_played, goals, assists, goals_conceded, saves,
+          penalties_saved, yellow_cards, red_cards, own_goals, missed_penalties,
+          error_lead_to_goal, won_tackle, interception_won, total_clearance,
+          outfielder_block, key_pass, big_chance_created, points_earned
+        `)
+        .eq('player_id', selectedCardPlayer.id);
+
+      let recentMatches: any[] = [];
+      let computedSeasonStats: Record<string, number | null> = {
+        saves: null, cleanSheets: null, penaltiesSaved: null, goalsConceded: null,
+        tackles: null, interceptions: null, blocks: null, clearances: null,
+        goals: null, assists: null, defence: null, creativity: null,
+      };
+      let computedMinutes = 0;
+      let averagePoints = pData?.average_points ?? pData?.total_points ?? 0;
+      let computedTotalPoints = pData?.total_points ?? 0;
+
+      if (playerStats && playerStats.length > 0 && pData) {
+        const fixtureIds = playerStats.map(stat => Number(stat.fixture_id)).filter(Number.isInteger);
+        const leagueConfig = getLeagueConfig(fixture.league);
+
+        const { data: fixtures } = await supabase
+          .from('fixtures')
+          .select('id, start_time, home_team_id, away_team_id, home_score, away_score')
+          .eq('season_id', leagueConfig.seasonId)
+          .in('id', fixtureIds);
+
+        const fixturesMap = new Map((fixtures || []).map(f => [Number(f.id), f]));
+        const validStats = playerStats.filter(stat => fixturesMap.has(Number(stat.fixture_id)));
+
+        recentMatches = validStats.map(stat => {
+          const f = fixturesMap.get(Number(stat.fixture_id))!;
+          const isHome = f.home_team_id === pData.team_id;
+          const teamScore = isHome ? f.home_score : f.away_score;
+          const opponentScore = isHome ? f.away_score : f.home_score;
+          const opponentId = isHome ? f.away_team_id : f.home_team_id;
+          const opponent = getRussianTeamName(opponentId, 'Соперник');
+          const result = teamScore > opponentScore ? 'W' : teamScore < opponentScore ? 'L' : 'D';
+
+          const matchStats = {
+            minutesPlayed: Number(stat.minutes_played || 0),
+            goals: Number(stat.goals || 0),
+            assists: Number(stat.assists || 0),
+            goalsConcededWhilePlaying: Number(stat.goals_conceded || 0),
+            saves: Number(stat.saves || 0),
+            penaltiesSaved: Number(stat.penalties_saved || 0),
+            yellowCards: Number(stat.yellow_cards || 0),
+            redCards: Number(stat.red_cards || 0),
+            ownGoals: Number(stat.own_goals || 0),
+            missedPenalties: Number(stat.missed_penalties || 0),
+            errorLeadToAGoal: Number(stat.error_lead_to_goal || 0),
+            wonTackle: Number(stat.won_tackle || 0),
+            interceptionWon: Number(stat.interception_won || 0),
+            totalClearance: Number(stat.total_clearance || 0),
+            outfielderBlock: Number(stat.outfielder_block || 0),
+            keyPass: Number(stat.key_pass || 0),
+            bigChanceCreated: Number(stat.big_chance_created || 0),
+          };
+
+          return {
+            id: String(stat.fixture_id),
+            opponent,
+            opponentTeamId: Number(opponentId),
+            date: f.start_time || '',
+            result,
+            score: `${teamScore ?? 0}:${opponentScore ?? 0}`,
+            goals: Number(stat.goals || 0),
+            assists: Number(stat.assists || 0),
+            points: Number(stat.points_earned || 0),
+            minutes: Number(stat.minutes_played || 0),
+            pointsBreakdown: ScoringEngine.buildBreakdown(selectedCardPlayer.position, matchStats),
+          };
+        }).filter(m => m.minutes > 0).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+        computedMinutes = recentMatches.reduce((sum, m) => sum + m.minutes, 0);
+        computedTotalPoints = recentMatches.reduce((sum, m) => sum + m.points, 0);
+        averagePoints = recentMatches.length > 0 ? Math.round((computedTotalPoints / recentMatches.length) * 10) / 10 : 0;
+
+        const normPos = normalizePosition(selectedCardPlayer.position);
+        const sumField = (field: string) => validStats.reduce((sum, s) => sum + Number((s as any)[field] || 0), 0);
+
+        computedSeasonStats = {
+          saves: normPos === 'GK' ? sumField('saves') : null,
+          cleanSheets: normPos === 'GK' ? validStats.filter(s => Number((s as any).minutes_played || 0) >= 60 && Number((s as any).goals_conceded || 0) === 0).length : null,
+          penaltiesSaved: normPos === 'GK' ? sumField('penalties_saved') : null,
+          goalsConceded: normPos === 'GK' ? sumField('goals_conceded') : null,
+          tackles: normPos === 'DEF' ? sumField('won_tackle') : null,
+          interceptions: normPos === 'DEF' ? sumField('interception_won') : null,
+          blocks: normPos === 'DEF' ? sumField('outfielder_block') : null,
+          clearances: normPos === 'DEF' ? sumField('total_clearance') : null,
+          goals: (normPos === 'MID' || normPos === 'FWD') ? sumField('goals') : null,
+          assists: (normPos === 'MID' || normPos === 'FWD') ? sumField('assists') : null,
+          defence: null,
+          creativity: null,
+        };
+      }
+
+      if (!cancelled && pData) {
+        setFullPlayerData({
+          ...pData,
+          computedRecentMatches: recentMatches,
+          computedSeasonStats,
+          computedMinutes,
+          computedAveragePoints: averagePoints,
+          computedTotalPoints
+        });
+      }
+    }
+    
+    fetchPlayer();
+    return () => { cancelled = true; };
+  }, [selectedCardPlayer, fixture.league]);
 
   const selectedSnapshot = fixture.participantSquads?.[selectedNickname];
-
   const activeStarters = selectedSnapshot?.starters ?? fixture.starters;
   const activeBench = selectedSnapshot?.bench ?? fixture.bench;
 
-  const selectedCardData =
-    selectedCardPlayer
-      ? {
-          id: selectedCardPlayer.id,
-          name: selectedCardPlayer.name,
-          team:
-            selectedCardPlayer.team ??
-            `Команда ${selectedCardPlayer.teamId}`,
-          teamId: selectedCardPlayer.teamId,
-          position: selectedCardPlayer.position,
-          imageUrl: `/players/${selectedCardPlayer.id}.png`,
-          points: selectedCardPlayer.points ?? 0,
-          minutes: 0,
-          price: (selectedCardPlayer as any).price ?? null,
-          averagePoints: selectedCardPlayer.points ?? 0,
-          recentMatches: [],
-          seasonStats: {
-            saves: null,
-            cleanSheets: null,
-            penaltiesSaved: null,
-            goalsConceded: null,
-            tackles: null,
-            interceptions: null,
-            blocks: null,
-            clearances: null,
-            goals: null,
-            assists: null,
-            defence: null,
-            creativity: null,
-          },
-          injury: null,
-        }
-      : null;
+  // Формируем флаг травмы для красивой передачи в карточку
+  const isInjured = fullPlayerData?.injury_status && !['fit', 'none', ''].includes(fullPlayerData.injury_status.toLowerCase());
+
+  const selectedCardData = selectedCardPlayer
+    ? {
+        id: selectedCardPlayer.id,
+        name: selectedCardPlayer.name,
+        team: fullPlayerData?.teams?.name ?? selectedCardPlayer.team ?? `Команда ${selectedCardPlayer.teamId}`,
+        teamId: selectedCardPlayer.teamId,
+        position: selectedCardPlayer.position,
+        imageUrl: `/players/${selectedCardPlayer.id}.png`,
+        points: fullPlayerData?.computedTotalPoints ?? fullPlayerData?.total_points ?? 0,
+        minutes: fullPlayerData?.computedMinutes ?? 0,
+        price: fullPlayerData?.price ?? (selectedCardPlayer as any).price ?? null,
+        averagePoints: fullPlayerData?.computedAveragePoints ?? selectedCardPlayer.points ?? 0,
+        recentMatches: fullPlayerData?.computedRecentMatches ?? [],
+        seasonStats: fullPlayerData?.computedSeasonStats ?? ({
+          saves: null, cleanSheets: null, penaltiesSaved: null, goalsConceded: null,
+          tackles: null, interceptions: null, blocks: null, clearances: null,
+          goals: null, assists: null, defence: null, creativity: null,
+        } as Record<string, number | null>),
+        
+        // Теперь передаем корректный ОБЪЕКТ, чтобы карточка смогла отрисовать причину
+        injury: isInjured ? {
+          reason: fullPlayerData?.injury_reason || 'Причина неизвестна',
+          returnDate: fullPlayerData?.injury_return_date || undefined,
+        } : null,
+      }
+    : null;
 
   return (
     <main className="resultsPage">
@@ -764,7 +608,7 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
           <strong>
             {fixture.round.status === 'live'
               ? `${fixture.round.matchesFinished}/${fixture.round.matchesTotal}`
-              : 'Финал'}
+              : 'Завершен'}
           </strong>
         </div>
       </header>
@@ -790,7 +634,7 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
                 position: benchPlayer.position,
                 teamId: benchPlayer.teamId ?? 0,
                 team: benchPlayer.team,
-                points: benchPlayer.rawPoints, // В карточку передаем его "чистые" очки за матч
+                points: benchPlayer.rawPoints, 
               })
             }
           />
@@ -868,15 +712,16 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
           color: #f6f7f6;
         }
 
-        button {
-          font: inherit;
-        }
+        /* 
+          УДАЛЕН вредный блок 'button { font: inherit; }', 
+          который ломал шрифты Tailwind 
+        */
           
         /* ЦВЕТА И СВЕЧЕНИЕ ДЛЯ ОЧКОВ */
         .pts-null {
-          color: #65716b !important; /* Приглушенный серый цвет */
-          font-weight: 600; /* Делаем шрифт чуть тоньше, чтобы не отвлекал внимание */
-          text-shadow: none !important; /* Убираем любые свечения */
+          color: #65716b !important; 
+          font-weight: 600; 
+          text-shadow: none !important; 
         }
 
         .pts-negative {
@@ -906,6 +751,23 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
           background: rgba(0, 0, 0, 0.72);
           backdrop-filter: blur(8px);
           -webkit-backdrop-filter: blur(8px);
+          animation: overlayFadeIn 0.2s ease-out forwards;
+        }
+
+        @keyframes overlayFadeIn {
+          from { opacity: 0; }
+          to { opacity: 1; }
+        }
+
+        @keyframes chipFadeIn {
+          from { 
+            opacity: 0; 
+            transform: translateY(15px); 
+          }
+          to { 
+            opacity: 1; 
+            transform: translateY(0); 
+          }
         }
 
         .resultsPage {
@@ -1538,7 +1400,7 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
         }
 
         .playerChip {
-          position: relative; /* Добавляем, чтобы значки позиционировались от границ самой карточки */
+          position: relative;
           width: clamp(110px, 12vw, 160px);
           padding: 0;
           border: 0;
@@ -1564,10 +1426,10 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
 
         .playerBadge {
           position: relative;
-          min-height: 64px; /* Чуть увеличили высоту для фото */
+          min-height: 64px; 
           display: flex;
           align-items: center;
-          justify-content: flex-start; /* Сдвигаем иконку позиции влево */
+          justify-content: flex-start; 
           padding-left: 10px;
           border-radius: 15px 15px 0 0;
           background: linear-gradient(
@@ -1575,13 +1437,13 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
             rgba(0, 230, 118, 0.18),
             rgba(255, 255, 255, 0.035)
           );
-          overflow: hidden; /* Обрезаем фото по краям карточки */
+          overflow: hidden; 
         }
 
         .injuryBadgePitch {
           position: absolute;
           top: -6px;
-          right: 18px; /* Сдвигаем левее, чтобы не перекрывало капитанскую повязку */
+          right: 18px; 
           z-index: 20;
           width: 22px;
           height: 22px;
@@ -1605,10 +1467,10 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
 
         .playerPhotoWrapper {
           position: absolute;
-          right: 5px; /* Сдвинули левее от правого края */
+          right: 5px; 
           bottom: 0;
-          width: 70%; /* Сделали фото чуть уже */
-          height: 115%; /* Немного уменьшили по высоте */
+          width: 70%; 
+          height: 115%; 
           z-index: 1;
           pointer-events: none;
         }
@@ -1624,8 +1486,8 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
           position: absolute;
           top: 0;
           bottom: 0;
-          left: -100%; /* Растягиваем градиент влево, чтобы убрать границу */
-          right: -20%; /* С запасом растягиваем вправо */
+          left: -100%; 
+          right: -20%; 
           background: linear-gradient(
             to top,
             rgba(7, 16, 13, 1) 0%,
@@ -1650,7 +1512,7 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
 
         .roleMark {
           position: absolute;
-          top: -8px; /* Выдвигаем за верхнюю рамку */
+          top: -8px; 
           z-index: 10;
           display: grid;
           place-items: center;
@@ -1659,19 +1521,19 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
           border-radius: 50%;
           font-size: 11px;
           font-weight: 900;
-          box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4); /* Добавляем тень, чтобы они парили над фоном */
+          box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4); 
         }
 
         .captain {
-          right: -6px; /* Выдвигаем за правый край */
+          right: -6px; 
           background: #00e676;
           color: #07100d;
         }
 
         .vice {
-          left: -6px; /* Выдвигаем за левый край */
+          left: -6px; 
           background: rgba(255, 255, 255, 0.15);
-          backdrop-filter: blur(4px); /* Добавляем модное размытие */
+          backdrop-filter: blur(4px); 
           border: 1px solid rgba(255, 255, 255, 0.1);
           color: #fff;
         }
@@ -1780,6 +1642,7 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
           display: flex;
           flex-direction: column;
           align-items: flex-end;
+          gap: 2px;
         }
 
         .matchesProgress strong {
@@ -1979,8 +1842,8 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
           }
 
           .playerBadge {
-            min-height: 52px; /* Чуть выше для мобилок */
-            padding-left: 6px; /* Отступ слева для маленьких экранов */
+            min-height: 52px; 
+            padding-left: 6px; 
             border-radius: 12px 12px 0 0;
           }
 
