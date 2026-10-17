@@ -103,7 +103,7 @@ async function syncFantasyPoints(roundNumber: number) {
           const ownGoals = playerIncidents.filter((inc: any) => inc.incidentType === 'goal' && inc.incidentClass === 'ownGoal').length;
           const assists = (incidentsData.incidents || []).filter((inc: any) => inc.assist1?.id === playerId).length;
           const yellowCards = playerIncidents.filter((inc: any) => inc.incidentType === 'card' && inc.incidentClass === 'yellow').length;
-          const redCards = playerIncidents.filter((inc: any) => inc.incidentType === 'card' && inc.incidentClass === 'red').length;
+          const redCards = playerIncidents.filter((inc: any) => inc.incidentType === 'card' && (inc.incidentClass === 'red' || inc.incidentClass === 'yellowRed' || inc.incidentClass === 'redCard')).length;
 
           const rawStats = {
             minutesPlayed: playerLineup.statistics?.minutesPlayed || 0,
