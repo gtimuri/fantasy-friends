@@ -21,7 +21,7 @@ const LEAGUE = leagueArgumentIndex >= 0 ? argumentsList[leagueArgumentIndex + 1]
 const leagueConfig = getLeagueConfig(LEAGUE);
 const SEASON_ID = leagueConfig.seasonId;
 
-// Константы ивента (Серверный источник правды)
+// Константы ивента АПЛ (Серверный источник правды)
 const SECRET_EVENT_GW = 4;
 const CAPS: Record<string, number> = { G: 4.5, D: 5.5, M: 6.0, F: 6.5 };
 
@@ -35,6 +35,7 @@ interface SquadRow {
   total_points: number | string | null;
   gameweek_id: number;
   secret_event_player_id: number | null;
+  secret_event_player_id_2: number | null; // Добавлено для ЛЧ "Двойной удар"
   secret_event_success: boolean | null;
 }
 
@@ -154,7 +155,7 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
     );
   }
 
-  // Загружаем игроков и их цены, если это ивентовый тур
+  // Загружаем игроков и их цены, если это ивентовый тур АПЛ
   let allPlayers: any[] = [];
   let leagueDataMap = new Map<number, number>();
 
@@ -169,7 +170,7 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
   const { data: allSquadsData, error: squadsError } = await supabase
     .from('user_squads')
     .select(
-      'id, user_id, starters, bench, captain_id, vice_captain_id, total_points, gameweek_id, secret_event_player_id, secret_event_success',
+      'id, user_id, starters, bench, captain_id, vice_captain_id, total_points, gameweek_id, secret_event_player_id, secret_event_player_id_2, secret_event_success',
     )
     .eq('season_id', SEASON_ID)
     .eq('league', LEAGUE);
@@ -223,35 +224,53 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
     let eventBonus = 0;
     let isNewlySuccessful = false;
 
-    // 3. Серверная логика ивента «Без звезд» (с защитой от сброса на второй день)
-    const isSecretEventActive = LEAGUE === 'epl' && dbGameweekId === SECRET_EVENT_GW && Number(squad.gameweek_id) === SECRET_EVENT_GW;
+    // 3. Серверная логика ивентов
+    if (LEAGUE === 'epl' && Number(squad.gameweek_id) === SECRET_EVENT_GW) {
+      if (dbGameweekId === SECRET_EVENT_GW) {
+        if (squad.secret_event_player_id) {
+          const eventPlayerId = squad.secret_event_player_id;
+          const earnedPoints = pointsMap.get(eventPlayerId) || 0;
+          const dbPlayer = allPlayers.find(p => p.id === eventPlayerId);
 
-    if (isSecretEventActive && squad.secret_event_player_id) {
-      // 1. Если ивент уже был успешно закрыт ранее, фиксируем бонус
-      if (squad.secret_event_success) {
-        eventBonus = 2;
-      } else {
-        // 2. Иначе проверяем свежие очки игрока
-        const eventPlayerId = squad.secret_event_player_id;
-        const earnedPoints = pointsMap.get(eventPlayerId) || 0;
-        const dbPlayer = allPlayers.find(p => p.id === eventPlayerId);
+          if (dbPlayer) {
+            const price = leagueDataMap.has(eventPlayerId) ? leagueDataMap.get(eventPlayerId) : (dbPlayer.price || 0);
+            const priceCap = CAPS[dbPlayer.position];
 
-        if (dbPlayer) {
-          const price = leagueDataMap.has(eventPlayerId) ? leagueDataMap.get(eventPlayerId) : (dbPlayer.price || 0);
-          const priceCap = CAPS[dbPlayer.position];
-
-          // Проверка лимитов и очков
-          if (priceCap !== undefined && price <= priceCap && earnedPoints >= 7) {
-            eventBonus = 2;
-            isNewlySuccessful = true;
-            console.log(`✅ Ивент "Без звёзд" выполнен! Пользователь ${squad.user_id.slice(0, 8)}... получает +2 очка (Игрок ${dbPlayer.name} набрал ${earnedPoints})`);
+            if (priceCap !== undefined && price <= priceCap && earnedPoints >= 7) {
+              eventBonus = 2;
+              if (!squad.secret_event_success) {
+                isNewlySuccessful = true;
+                console.log(`✅ Ивент "Без звёзд" выполнен! Пользователь ${squad.user_id.slice(0, 8)}... получает +2 очка (Игрок ${dbPlayer.name} набрал ${earnedPoints})`);
+              }
+            }
           }
         }
+      } else {
+        if (squad.secret_event_success) eventBonus = 2;
       }
-    } else if (LEAGUE === 'epl' && Number(squad.gameweek_id) === SECRET_EVENT_GW && dbGameweekId !== SECRET_EVENT_GW) {
-      // Если мы пересчитываем будущие туры, просто доверяем сохраненному флагу успеха
-      if (squad.secret_event_success) {
-        eventBonus = 2;
+    } else if (LEAGUE === 'ucl' && Number(squad.gameweek_id) === 103) {
+      // Ивент ЛЧ: Двойной удар (103 тур)
+      if (dbGameweekId === 103) {
+        if (squad.secret_event_player_id && squad.secret_event_player_id_2) {
+          const p1Id = squad.secret_event_player_id;
+          const p2Id = squad.secret_event_player_id_2;
+
+          // Исключаем капитана из выбора
+          if (p1Id !== Number(squad.captain_id) && p2Id !== Number(squad.captain_id)) {
+            const p1Points = pointsMap.get(p1Id) || 0;
+            const p2Points = pointsMap.get(p2Id) || 0;
+
+            if (p1Points + p2Points >= 14) {
+              eventBonus = 2;
+              if (!squad.secret_event_success) {
+                isNewlySuccessful = true;
+                console.log(`✅ Ивент "Двойной удар" выполнен! Пользователь ${squad.user_id.slice(0, 8)}... получает +2 очка (Сумма очков: ${p1Points + p2Points})`);
+              }
+            }
+          }
+        }
+      } else {
+        if (squad.secret_event_success) eventBonus = 2;
       }
     }
 
@@ -266,7 +285,6 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
             }
           : { prediction_points: predictions };
 
-      // Записываем успех в БД, чтобы не начислить дважды при рестартах
       if (isTargetGw && isNewlySuccessful) {
         update.secret_event_success = true;
       }

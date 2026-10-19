@@ -5,7 +5,7 @@ import PlayerCard from '@/components/PlayerCard';
 import UclPlayerCardV1 from '@/components/UclPlayerCardV1';
 import EplPlayerCardV1 from '@/components/EplPlayerCardV1';
 import { UclPlayerRankingCompact, UclPlayerRankingModal } from '@/components/UclPlayerRankingV1';
-import SecretEventNoStarsLocal, { type SecretEventStage } from '@/components/SecretEventNoStarsLocal';
+import SecretEventDoubleHit, { type SecretEventStage } from '@/components/SecretEventDoubleHit';
 import { useEffect, useState, useMemo, useId } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { useRouter, useParams } from 'next/navigation';
@@ -351,8 +351,11 @@ export default function SquadPage() {
   const isUclPlayerCardV1 = league === 'ucl' && process.env.NEXT_PUBLIC_UCL_PLAYER_CARD_V1 === 'true';
   const [currentGameweekId, setCurrentGameweekId] = useState<number>(1);
   const [secretEventStage, setSecretEventStage] = useState<SecretEventStage>('idle');
-  const [secretEventPlayerId, setSecretEventPlayerId] = useState<number | null>(null);
+  
+  // ИЗМЕНЕНИЕ ДЛЯ ИВЕНТА ЛЧ "ДВОЙНОЙ УДАР": вместо одного ID храним массив из двух
+  const [secretPlayerIds, setSecretPlayerIds] = useState<number[]>([]);
   const [secretEventResolvedPoints, setSecretEventResolvedPoints] = useState<number | null>(null);
+  
   const [hasPreviousSquad, setHasPreviousSquad] = useState(false);
   const [transfersUsed, setTransfersUsed] = useState(0);
   const [transferWindowBaseline, setTransferWindowBaseline] = useState<{
@@ -480,21 +483,30 @@ export default function SquadPage() {
     .map(id => players.find(p => p.id === id))
     .filter((p): p is Player => p !== undefined);
 
-  // LOCAL MVP — Secret Event GW4 EPL «Без звёзд».
-  const secretEventActive = league === 'epl' && currentGameweekId === 4;
-  const secretEventPriceCaps: Record<string, number> = {
-    G: 4.5,
-    D: 5.5,
-    M: 6.0,
-    F: 6.5,
-  };
+  // ИЗМЕНЕНИЕ: Включаем ивент для 103 тура ЛЧ
+  const secretEventActive = league === 'ucl' && currentGameweekId === 103;
+  
+  // Для двойного удара нет лимитов по ценам, только проверка, что игрок не капитан
   const isSecretEventEligible = (player: Player): boolean => {
-    const cap = secretEventPriceCaps[player.position];
-    return secretEventActive && cap !== undefined && calculateAutomaticPrice(player) <= cap;
+    return secretEventActive && player.id !== captainId;
   };
-  const secretEventSelectedPlayer = secretEventPlayerId !== null && selectedPlayerIds.includes(secretEventPlayerId)
-    ? players.find(player => player.id === secretEventPlayerId) || null
-    : null;
+  
+  // Собираем выбранных игроков для передачи в виджет
+  const secretEventSelectedPlayers = secretPlayerIds
+    .map(id => players.find(player => player.id === id))
+    .filter((p): p is Player => !!p);
+
+  // Создаем фейкового "комбинированного" игрока, чтобы виджет мог отрендерить 2 имени,
+  // так как дизайн виджета мы не меняем
+  const secretEventSelectedPlayerMock = secretEventSelectedPlayers.length > 0 ? {
+    id: secretEventSelectedPlayers[0].id,
+    name: secretEventSelectedPlayers.map(p => p.name.split(' ').pop()).join(' + '),
+    club: 'Двойной удар',
+    position: 'МИКС',
+    price: 0,
+    imageUrl: `/players/${secretEventSelectedPlayers[0].id}.png`,
+  } : null;
+
   const secretEventSelectionMode =
     secretEventActive &&
     secretEventStage === 'selecting' &&
@@ -668,9 +680,13 @@ export default function SquadPage() {
           setTempTeamName(teamData.team_name);
         }
         
-        // --- STEP 2: Загрузка Secret Event из базы ---
+        // --- STEP 2: Загрузка Secret Event из базы (Теперь 2 игрока) ---
         if (teamData.secret_event_player_id) {
-          setSecretEventPlayerId(teamData.secret_event_player_id);
+          const ids = [teamData.secret_event_player_id];
+          if (teamData.secret_event_player_id_2) {
+             ids.push(teamData.secret_event_player_id_2);
+          }
+          setSecretPlayerIds(ids);
           setSecretEventStage('confirmed');
         }
         // ---------------------------------------------
@@ -1052,15 +1068,21 @@ export default function SquadPage() {
     saveToDatabase(userTeamName, starterIds, validBenchIds, finalCap, finalVice);
   };
 
-  // --- STEP 2: Функции для быстрого сохранения ивента Без звезд ---
+  // --- ИЗМЕНЕНИЯ: Сохраняем сразу двух игроков в БД ---
   const handleConfirmSecretEvent = async () => {
-    if (!user || !secretEventPlayerId) return;
+    if (!user || secretPlayerIds.length !== 2) {
+       alert("Нужно выбрать 2 игроков!");
+       return;
+    }
     
     setSecretEventStage('confirmed');
     
     const { error } = await supabase
       .from('user_teams')
-      .update({ secret_event_player_id: secretEventPlayerId })
+      .update({ 
+         secret_event_player_id: secretPlayerIds[0],
+         secret_event_player_id_2: secretPlayerIds[1]
+      })
       .eq('user_id', user.id)
       .eq('league', league);
 
@@ -1073,13 +1095,13 @@ export default function SquadPage() {
   const handleResetSecretEvent = async () => {
     if (!user) return;
     
-    setSecretEventPlayerId(null);
+    setSecretPlayerIds([]);
     setSecretEventStage('idle');
     setSecretEventResolvedPoints(null);
     
     await supabase
       .from('user_teams')
-      .update({ secret_event_player_id: null })
+      .update({ secret_event_player_id: null, secret_event_player_id_2: null })
       .eq('user_id', user.id)
       .eq('league', league);
   };
@@ -1186,8 +1208,8 @@ export default function SquadPage() {
     
     // Удаление игрока
     if (selectedPlayerIds.includes(player.id)) {
-      if (secretEventPlayerId === player.id) {
-        setSecretEventPlayerId(null);
+      if (secretPlayerIds.includes(player.id)) {
+        setSecretPlayerIds(prev => prev.filter(id => id !== player.id));
         setSecretEventStage('idle');
         setSecretEventResolvedPoints(null);
       }
@@ -1308,14 +1330,34 @@ export default function SquadPage() {
     const isSwapTarget = player && !isBench ? isValidSwapTarget(player.id) : false;
     const isSwapSource = player?.id === swapSourceId;
     const isSecretEligible = player ? isSecretEventEligible(player) : false;
-    const isSecretChosen = player?.id === secretEventPlayerId;
+    
+    // Проверка, выбран ли игрок для секретного ивента
+    const isSecretChosen = player && secretPlayerIds.includes(player.id);
     const showInjuryBadge = player ? isPlayerInjured(player) : false;
 
     const handleSlotClick = () => {
       if (secretEventSelectionMode) {
         if (player && isSecretEligible) {
-          setSecretEventPlayerId(player.id);
-          setSecretEventStage('picked');
+          if (player.id === captainId) {
+             alert("Капитана выбирать нельзя!");
+             return;
+          }
+          
+          if (secretPlayerIds.includes(player.id)) {
+            // Если уже выбран, убираем
+            setSecretPlayerIds(prev => prev.filter(id => id !== player.id));
+          } else {
+            // Иначе добавляем, если еще не выбрано 2
+            if (secretPlayerIds.length >= 2) {
+               alert("Можно выбрать только двух игроков!");
+               return;
+            }
+            const newIds = [...secretPlayerIds, player.id];
+            setSecretPlayerIds(newIds);
+            if (newIds.length === 2) {
+               setSecretEventStage('picked');
+            }
+          }
           setSecretEventResolvedPoints(null);
         }
         return;
@@ -1533,7 +1575,7 @@ export default function SquadPage() {
 
           <div className="flex items-center gap-3 flex-wrap">
             {isTransferMode && !isDeadlinePassed && (
-              <button onClick={() => { setStarterIds([]); setBenchSlots([null, null, null, null]); setSwapSourceId(null); setTargetBenchIndex(null); setSecretEventPlayerId(null); setSecretEventStage('idle'); setSecretEventResolvedPoints(null); }} className="text-zinc-400 hover:text-white transition text-xs font-bold border border-white/[0.08] bg-white/[0.03] px-4 py-2.5 rounded-xl">
+              <button onClick={() => { setStarterIds([]); setBenchSlots([null, null, null, null]); setSwapSourceId(null); setTargetBenchIndex(null); setSecretPlayerIds([]); setSecretEventStage('idle'); setSecretEventResolvedPoints(null); }} className="text-zinc-400 hover:text-white transition text-xs font-bold border border-white/[0.08] bg-white/[0.03] px-4 py-2.5 rounded-xl">
                 Очистить поле
               </button>
             )}
@@ -1579,28 +1621,21 @@ export default function SquadPage() {
 
           {secretEventActive && (
             <div className="w-full lg:sticky lg:top-24">
-              <SecretEventNoStarsLocal
-                stage={secretEventSelectedPlayer ? secretEventStage : (secretEventStage === 'selecting' ? 'selecting' : 'idle')}
-                resolvedPoints={secretEventSelectedPlayer ? secretEventResolvedPoints : null}
-                deadlinePassed={isDeadlinePassed}
-                selectedPlayer={secretEventSelectedPlayer ? {
-                  id: secretEventSelectedPlayer.id,
-                  name: secretEventSelectedPlayer.name,
-                  club: secretEventSelectedPlayer.teams?.name || 'Клуб',
-                  position: getRuPosition(secretEventSelectedPlayer.position),
-                  price: calculateAutomaticPrice(secretEventSelectedPlayer),
-                  imageUrl: `/players/${secretEventSelectedPlayer.id}.png`,
-                } : null}
-                onStartSelection={() => {
+              <SecretEventDoubleHit
+  stage={secretEventSelectedPlayers.length > 0 ? secretEventStage : (secretEventStage === 'selecting' ? 'selecting' : 'idle')}
+  resolvedPoints={secretEventSelectedPlayers.length > 0 ? secretEventResolvedPoints : null}
+  deadlinePassed={isDeadlinePassed}
+  selectedPlayer={secretEventSelectedPlayerMock}
+  onStartSelection={() => {
                   setIsTransferMode(false);
                   setSwapSourceId(null);
                   setTargetBenchIndex(null);
                   setSecretEventResolvedPoints(null);
                   setSecretEventStage('selecting');
                 }}
-                onConfirm={handleConfirmSecretEvent} // <--- CHANGED
-                onReset={handleResetSecretEvent} // <--- CHANGED
-                onEdit={() => {
+  onConfirm={handleConfirmSecretEvent}
+  onReset={handleResetSecretEvent}
+  onEdit={() => {
                   setSecretEventResolvedPoints(null);
                   setSecretEventStage('selecting');
                 }}
@@ -1699,18 +1734,41 @@ export default function SquadPage() {
                               <button
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  setSecretEventPlayerId(player.id);
-                                  setSecretEventStage('picked');
+                                  if (player.id === captainId) {
+                                     alert("Капитана выбирать нельзя!");
+                                     return;
+                                  }
+                                  
+                                  if (secretPlayerIds.includes(player.id)) {
+                                    setSecretPlayerIds(prev => prev.filter(id => id !== player.id));
+                                  } else {
+                                    if (secretPlayerIds.length >= 2) {
+                                       alert("Можно выбрать только двух игроков!");
+                                       return;
+                                    }
+                                    const newIds = [...secretPlayerIds, player.id];
+                                    setSecretPlayerIds(newIds);
+                                    if (newIds.length === 2) {
+                                       setSecretEventStage('picked');
+                                    }
+                                  }
                                   setSecretEventResolvedPoints(null);
                                 }}
-                                className="mt-1.5 flex h-8 w-8 items-center justify-center rounded-full border border-[#00e676]/60 bg-[#00e676]/12 text-[#00e676] shadow-[0_0_14px_rgba(0,230,118,.18)] transition-all hover:scale-110 hover:bg-[#00e676] hover:text-black hover:shadow-[0_0_18px_rgba(0,230,118,.35)]"
+                                className={`mt-1.5 flex h-8 w-8 items-center justify-center rounded-full border transition-all hover:scale-110 ${
+                                  secretPlayerIds.includes(player.id)
+                                    ? 'border-amber-400 bg-amber-400 text-black shadow-[0_0_14px_rgba(251,191,36,0.6)]'
+                                    : 'border-[#00e676]/60 bg-[#00e676]/12 text-[#00e676] shadow-[0_0_14px_rgba(0,230,118,.18)] hover:bg-[#00e676] hover:text-black'
+                                }`}
                                 title="Выбрать для секретного ивента"
-                                aria-label="Выбрать игрока для секретного ивента"
                               >
-                                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.3">
-                                  <circle cx="12" cy="12" r="7" />
-                                  <path strokeLinecap="round" strokeLinejoin="round" d="m9.5 12 1.7 1.7 3.6-3.8" />
-                                </svg>
+                                {secretPlayerIds.includes(player.id) ? (
+                                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7"/></svg>
+                                ) : (
+                                  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.3">
+                                    <circle cx="12" cy="12" r="7" />
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="m9.5 12 1.7 1.7 3.6-3.8" />
+                                  </svg>
+                                )}
                               </button>
                             ) : (
                               <div className="mt-1.5 h-8 w-8" />
@@ -1830,7 +1888,7 @@ export default function SquadPage() {
                             <div className="font-extrabold text-white text-[13px]">{player.name}</div>
                             <div className="text-[10px] text-zinc-400 flex items-center gap-1.5 mt-1">
                               <span className="font-bold text-zinc-300 bg-white/[0.05] px-1.5 py-0.5 rounded leading-none">{getRuPosition(player.position)}</span>
-                              {player.teams?.logo_url && <img src={player.teams.logo_url} alt={player.teams?.name} className="w-3.5 h-3.5 object-contain shrink-0" />}
+                              {player.teams?.logo_url && <img src={player.teams?.logo_url} alt={player.teams?.name} className="w-3.5 h-3.5 object-contain shrink-0" />}
                               <span>{player.teams?.name}</span>
                               {isPlayerInjured(player) && <span className="font-black text-red-400">• {getInjuryLabel(player.injury_status)}</span>}
                             </div>
@@ -2007,7 +2065,7 @@ export default function SquadPage() {
     <div className="flex items-center justify-between mb-4">
       <div>
         <h3 className="text-sm font-black uppercase tracking-wider text-white">
-          Матчи тура {upcomingFixtures[0].round}
+          МАТЧИ ТУРА {upcomingFixtures[0].round}
         </h3>
         <p className="text-[10px] text-zinc-500 mt-1">
           Ближайшие матчи {params.league === 'ucl' ? 'Лиги Чемпионов' : 'АПЛ'}
