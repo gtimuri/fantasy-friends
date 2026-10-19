@@ -1620,28 +1620,50 @@ export default function SquadPage() {
         }>
 
           {secretEventActive && (
-            <div className="w-full lg:sticky lg:top-24">
-              <SecretEventDoubleHit
-  stage={secretEventSelectedPlayers.length > 0 ? secretEventStage : (secretEventStage === 'selecting' ? 'selecting' : 'idle')}
+  <div className="w-full lg:sticky lg:top-24">
+    <SecretEventDoubleHit
+  stage={
+    secretEventSelectedPlayers.length > 0 
+      ? secretEventStage 
+      : (secretEventStage === 'selecting' ? 'selecting' : 'idle')
+  }
   resolvedPoints={secretEventSelectedPlayers.length > 0 ? secretEventResolvedPoints : null}
   deadlinePassed={isDeadlinePassed}
-  selectedPlayer={secretEventSelectedPlayerMock}
+  selectedPlayer={null}
+  selectedPlayers={secretEventSelectedPlayers.map(p => ({
+    id: p.id,
+    name: p.name,
+    club: p.teams?.name || 'Клуб',
+    position: getRuPosition(p.position),
+    price: p.price || 0,
+    imageUrl: `/players/${p.id}.png`
+  }))}
   onStartSelection={() => {
-                  setIsTransferMode(false);
-                  setSwapSourceId(null);
-                  setTargetBenchIndex(null);
-                  setSecretEventResolvedPoints(null);
-                  setSecretEventStage('selecting');
-                }}
+    setIsTransferMode(false);
+    setSwapSourceId(null);
+    setTargetBenchIndex(null);
+    setSecretEventResolvedPoints(null);
+    setSecretEventStage('selecting');
+  }}
   onConfirm={handleConfirmSecretEvent}
   onReset={handleResetSecretEvent}
   onEdit={() => {
-                  setSecretEventResolvedPoints(null);
-                  setSecretEventStage('selecting');
-                }}
-              />
-            </div>
-          )}
+    setSecretEventResolvedPoints(null);
+    setSecretEventStage('selecting');
+  }}
+  // ДОБАВЛЕННЫЙ ПРОП:
+  onRemovePlayer={(playerIdToRemove) => {
+    setSecretPlayerIds(prev => {
+      const newIds = prev.filter(id => id !== playerIdToRemove);
+      if (newIds.length < 2) {
+        setSecretEventStage('selecting');
+      }
+      return newIds;
+    });
+  }}
+/>
+  </div>
+)}
 
           <div className={`${secretEventActive ? '' : 'lg:col-span-7'} space-y-6 w-full`}>
 
