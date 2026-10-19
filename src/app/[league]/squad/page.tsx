@@ -5,7 +5,6 @@ import PlayerCard from '@/components/PlayerCard';
 import UclPlayerCardV1 from '@/components/UclPlayerCardV1';
 import EplPlayerCardV1 from '@/components/EplPlayerCardV1';
 import { UclPlayerRankingCompact, UclPlayerRankingModal } from '@/components/UclPlayerRankingV1';
-import SecretEventDoubleHit, { type SecretEventStage } from '@/components/SecretEventDoubleHit';
 import { useEffect, useState, useMemo, useId } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { useRouter, useParams } from 'next/navigation';
@@ -17,6 +16,8 @@ import { Info, X, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { getRussianTeamName, getTeamLogoUrl } from '@/lib/team-names';
 import { ScoringEngine } from '@/lib/scoring';
 import { getLeagueConfig } from '@/lib/league-config';
+import SecretEventDoubleHit, { type SecretEventStage } from '@/components/SecretEventDoubleHit';
+import InterestingStatsWidget from '@/components/InterestingStatsWidget';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -1825,8 +1826,12 @@ export default function SquadPage() {
 
           </div>
 
-          <div className={`${secretEventActive ? '' : 'lg:col-span-5'} w-full`}>
-            {isTransferMode ? (
+        <div className={`${secretEventActive ? '' : 'lg:col-span-5'} w-full flex flex-col gap-6`}>
+            
+    {/* ПЕРЕДАЕМ ПАРАМЕТР ЛИГИ ВОТ ТАК: */}
+    <InterestingStatsWidget league={league} />
+
+    {isTransferMode ? (
               <div id="player-market" className="bg-[#12141a]/90 backdrop-blur-xl p-4 rounded-2xl border border-white/[0.08] shadow-2xl space-y-4 animate-fade-in sticky top-6">
                 <div className="flex justify-between items-center border-b border-white/[0.06] pb-3">
                   <div className="flex items-center gap-2">
