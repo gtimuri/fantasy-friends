@@ -24,7 +24,6 @@ interface SecretEventDoubleHitProps {
   onConfirm: () => void;
   onReset: () => void;
   onEdit: () => void;
-  // Добавляем опциональный проп для удаления конкретного игрока
   onRemovePlayer?: (playerId: number) => void;
 }
 
@@ -33,55 +32,6 @@ const selectionRules = [
   ['Капитан', 'Запрещён'],
   ['Ограничения', 'Без лимитов'],
 ];
-
-// --- КАСТОМНАЯ ИКОНКА "ДВОЙНОЙ УДАР" ---
-const DoubleHitIcon = () => (
-  <svg viewBox="0 0 100 100" className="w-12 h-12 shrink-0 drop-shadow-md">
-    <defs>
-      <linearGradient id="iconBg" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#0a0f1d" />
-        <stop offset="100%" stopColor="#030611" />
-      </linearGradient>
-      <linearGradient id="iconBorder" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#1a263b" />
-        <stop offset="100%" stopColor="#0b111e" />
-      </linearGradient>
-      <linearGradient id="card1" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#2563eb" />
-        <stop offset="100%" stopColor="#1e3a8a" />
-      </linearGradient>
-      <linearGradient id="card2" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#06b6d4" />
-        <stop offset="100%" stopColor="#0369a1" />
-      </linearGradient>
-      <radialGradient id="starGlow" cx="50%" cy="50%" r="50%">
-        <stop offset="0%" stopColor="#fef08a" stopOpacity="0.4"/>
-        <stop offset="100%" stopColor="#eab308" stopOpacity="0"/>
-      </radialGradient>
-    </defs>
-
-    <rect x="2" y="2" width="96" height="96" rx="22" fill="url(#iconBg)" stroke="url(#iconBorder)" strokeWidth="2.5" />
-    
-    {/* Левая карточка игрока */}
-    <g transform="translate(18, 26) rotate(-12)">
-      <rect width="30" height="44" rx="6" fill="url(#card1)" stroke="#3b82f6" strokeWidth="1.2" />
-      <circle cx="15" cy="16" r="6" fill="#93c5fd" opacity="0.8" />
-      <path d="M 6 34 Q 15 25 24 34" stroke="#93c5fd" strokeWidth="2" strokeLinecap="round" />
-    </g>
-    
-    {/* Правая карточка игрока */}
-    <g transform="translate(50, 16) rotate(10)">
-      <rect width="30" height="44" rx="6" fill="url(#card2)" stroke="#22d3ee" strokeWidth="1.2" />
-      <circle cx="15" cy="16" r="6" fill="#67e8f9" opacity="0.8" />
-      <path d="M 6 34 Q 15 25 24 34" stroke="#67e8f9" strokeWidth="2" strokeLinecap="round" />
-    </g>
-
-    {/* Магическая вспышка объединения */}
-    <circle cx="50" cy="50" r="18" fill="url(#starGlow)" />
-    <path d="M 50 30 L 52 48 L 70 50 L 52 52 L 50 70 L 48 52 L 30 50 L 48 48 Z" fill="#fef08a" />
-    <circle cx="50" cy="50" r="2.5" fill="#ffffff" />
-  </svg>
-);
 
 function PlayerPortrait({ player, className = "h-11 w-11 rounded-lg" }: { player: SecretEventPlayerView, className?: string }) {
   const [failed, setFailed] = useState(false);
@@ -208,7 +158,11 @@ export default function SecretEventDoubleHit({
       <div className="relative z-10">
         
         <div className="flex items-center gap-4 border-b border-[#162740] pb-4">
-          <DoubleHitIcon />
+          <img
+            src="/icons/secret-events/double-hit-ucl.png"
+            alt="Двойной удар"
+            className="h-12 w-12 rounded-xl object-cover shadow-[0_0_15px_rgba(33,130,255,0.2)]"
+          />
           <div className="min-w-0">
             <div className="text-[10px] font-black uppercase tracking-[0.15em] text-[#58a9ff]">
               Секретный ивент
