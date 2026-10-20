@@ -2,6 +2,7 @@ import { config } from 'dotenv';
 import { createClient } from '@supabase/supabase-js';
 import { ScoringEngine, type Position } from '../src/lib/scoring';
 import { getLeagueConfig } from '../src/lib/league-config';
+import { syncStandings } from './sync-standings';
 
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
 config({ path: '.env.local' });
@@ -196,6 +197,9 @@ async function syncFantasyPoints(roundNumber: number) {
       }
       console.log(`📈 Пересчитаны накопительные очки игроков: ${totals.size}`);
     }
+
+    await syncStandings(leagueConfig.slug);
+
     console.log(`\n🎉 Расчет очков за ${roundNumber}-й тур завершен!`);
   } catch (error) {
     console.error('Ошибка:', error);

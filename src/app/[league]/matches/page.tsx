@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useMemo } from 'react';
 import { createClient } from '@supabase/supabase-js';
-import Loader from '@/components/ui/loader'; 
+import Loader from '@/components/ui/loader';
 import { getRussianTeamName, getTeamLogoUrl } from '@/lib/team-names';
 import { useParams } from 'next/navigation';
 import { getLeagueConfig } from '@/lib/league-config';
@@ -24,14 +24,6 @@ interface Fixture {
   awayScore?: number;
   status: string;
   isTopMatch?: boolean;
-  stats?: {
-    shotsOnGoal: [number, number];
-    shots: [number, number];
-    possession: [number, number];
-    yellowCards: [number, number];
-    corners: [number, number];
-    saves: [number, number];
-  } | null;
 }
 
 // Словарь "весов" команд для автоматического определения центрального матча
@@ -59,127 +51,198 @@ const TEAM_RATINGS: Record<string, number> = {
   'Порту': 5,
 };
 
-const TeamLogo = ({ src, name, className = 'w-full h-full' }: { src?: string; name: string; className?: string }) => {
+const TeamLogo = ({
+  src,
+  name,
+  className = 'w-full h-full',
+}: {
+  src?: string;
+  name: string;
+  className?: string;
+}) => {
   const [failed, setFailed] = useState(false);
 
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+
   if (!src || failed) {
-    return <span className="text-sm font-black text-white">{name.slice(0, 2).toUpperCase()}</span>;
+    return (
+      <span className="flex h-full w-full items-center justify-center text-[9px] font-bold text-zinc-400">
+        {name.slice(0, 3).toUpperCase()}
+      </span>
+    );
   }
 
-  return <img src={src} alt={name} className={`${className} object-contain`} onError={() => setFailed(true)} />;
-};
-
-type MatchStats = NonNullable<Fixture['stats']>;
-
-const toNumber = (value: unknown): number => {
-  const parsed = Number(String(value ?? 0).replace('%', '').replace(',', '.'));
-  return Number.isFinite(parsed) ? parsed : 0;
-};
-
-const normalizeMatchStats = (rawStats: any): MatchStats | null => {
-  const items = (rawStats?.statistics || [])
-    .flatMap((period: any) => period.groups || [])
-    .flatMap((group: any) => group.statisticsItems || []);
-  if (items.length === 0) return null;
-
-  const findValues = (names: string[]) => {
-    const item = items.find((candidate: any) => names.includes(String(candidate.name || '').toLowerCase()));
-    return [toNumber(item?.home), toNumber(item?.away)] as [number, number];
-  };
-
-  return {
-    shotsOnGoal: findValues(['shots on target', 'shots on goal']),
-    shots: findValues(['shots', 'total shots']),
-    possession: findValues(['ball possession', 'possession']),
-    yellowCards: findValues(['yellow cards']),
-    corners: findValues(['corner kicks', 'corners']),
-    saves: findValues(['goalkeeper saves', 'saves']),
-  };
+  return (
+    <img
+      src={src}
+      alt={name}
+      className={`${className} object-contain`}
+      onError={() => setFailed(true)}
+    />
+  );
 };
 
 export default function MatchesPage() {
   const params = useParams();
   const leagueConfig = getLeagueConfig(params.league as string);
-  const isUcl = params.league === 'ucl'; // Флаг для проверки лиги
-  
+  const isUcl = params.league === 'ucl';
+
+  const accent = isUcl ? '#3985ff' : '#00e676';
+
   const [allFixtures, setAllFixtures] = useState<Fixture[]>([]);
   const [rounds, setRounds] = useState<number[]>([]);
   const [selectedRound, setSelectedRound] = useState<number | null>(null);
+  const [standings, setStandings] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const [selectedMatch, setSelectedMatch] = useState<Fixture | null>(null);
-  
   useEffect(() => {
-    async function loadFixtures() {
-      const { data: fixData, error: fixturesError } = await supabase
-        .from('fixtures')
-        .select('id, round, start_time, home_score, away_score, status, is_top_match, stats, home_team_id, away_team_id, lineup, summary')
-        .eq('season_id', leagueConfig.seasonId)
-        .order('start_time', { ascending: true });
+    let cancelled = false;
 
-      if (fixturesError) {
-        console.error('Ошибка загрузки матчей:', fixturesError.message);
-        setLoading(false);
-        return;
-      }
+    async function loadData() {
+      setLoading(true);
 
-      const teamIds = Array.from(new Set((fixData || []).flatMap(fixture => [fixture.home_team_id, fixture.away_team_id])));
-      const { data: teamsData, error: teamsError } = teamIds.length > 0
-        ? await supabase.from('teams').select('id, name, logo_url').in('id', teamIds)
-        : { data: [], error: null };
+      try {
+        // 1. Загрузка матчей
+        const { data: fixData, error: fixturesError } = await supabase
+          .from('fixtures')
+          .select(
+            'id, round, start_time, home_score, away_score, status, is_top_match, home_team_id, away_team_id'
+          )
+          .eq('season_id', leagueConfig.seasonId)
+          .order('start_time', { ascending: true });
 
-      if (teamsError) {
-        console.error('Ошибка загрузки команд матчей:', teamsError.message);
-        setLoading(false);
-        return;
-      }
+        if (fixturesError) {
+          console.error('Ошибка загрузки матчей:', fixturesError);
+        }
 
-      const teamsMap = new Map((teamsData || []).map(team => [team.id, team]));
+        // 2. Загрузка команд
+        const teamIds = Array.from(
+          new Set(
+            (fixData || []).flatMap((f) => [
+              f.home_team_id,
+              f.away_team_id,
+            ])
+          )
+        );
 
-      if (fixData && fixData.length > 0) {
-        const mapped: Fixture[] = fixData.map((f: any) => {
-          const rawStatus = String(f.status || '').toLowerCase();
-          const status = ['finished', 'ended', 'ft'].includes(rawStatus)
-            ? 'FT'
-            : ['inprogress', 'in_progress', 'in progress', 'live'].includes(rawStatus)
-              ? 'LIVE'
-              : 'NS';
-          const isLiveOrFinished = status === 'LIVE' || status === 'FT';
-          const homeTeam = teamsMap.get(f.home_team_id);
-          const awayTeam = teamsMap.get(f.away_team_id);
+        const { data: teamsData, error: teamsError } =
+          teamIds.length > 0
+            ? await supabase
+                .from('teams')
+                .select('id, name, logo_url')
+                .in('id', teamIds)
+            : { data: [], error: null };
 
-          return {
-            id: f.id,
-            round: f.round || 1,
-            homeTeam: getRussianTeamName(f.home_team_id, homeTeam?.name || 'Хозяева'),
-            awayTeam: getRussianTeamName(f.away_team_id, awayTeam?.name || 'Гости'),
-            homeTeamLogo: getTeamLogoUrl(f.home_team_id),
-            awayTeamLogo: getTeamLogoUrl(f.away_team_id),
-            kickoff: f.start_time,
-            homeScore: f.home_score,
-            awayScore: f.away_score,
-            status,
-            isTopMatch: f.is_top_match,
-            stats: (isLiveOrFinished && f.stats) ? normalizeMatchStats(f.stats) : null,
-          };
-        });
-        
-        setAllFixtures(mapped);
-        
-        const uniqueRounds = Array.from(new Set(mapped.map(f => f.round))).sort((a, b) => a - b);
-        setRounds(uniqueRounds);
-        if (uniqueRounds.length > 0) {
-          setSelectedRound(uniqueRounds[0]);
+        if (teamsError) {
+          console.error('Ошибка загрузки команд:', teamsError);
+        }
+
+        const teamsMap = new Map(
+          (teamsData || []).map((team) => [team.id, team])
+        );
+
+        if (cancelled) return;
+
+        if (fixData && fixData.length > 0) {
+          const mapped: Fixture[] = fixData.map((f: any) => {
+            const rawStatus = String(f.status || '').toLowerCase();
+
+            const status = [
+              'finished',
+              'ended',
+              'ft',
+            ].includes(rawStatus)
+              ? 'FT'
+              : [
+                    'inprogress',
+                    'in_progress',
+                    'in progress',
+                    'live',
+                  ].includes(rawStatus)
+                ? 'LIVE'
+                : 'NS';
+
+            const homeTeam = teamsMap.get(f.home_team_id);
+            const awayTeam = teamsMap.get(f.away_team_id);
+
+            return {
+              id: f.id,
+              round: f.round || 1,
+              homeTeam: getRussianTeamName(
+                f.home_team_id,
+                homeTeam?.name || 'Хозяева'
+              ),
+              awayTeam: getRussianTeamName(
+                f.away_team_id,
+                awayTeam?.name || 'Гости'
+              ),
+              homeTeamLogo: getTeamLogoUrl(f.home_team_id),
+              awayTeamLogo: getTeamLogoUrl(f.away_team_id),
+              kickoff: f.start_time,
+              homeScore: f.home_score,
+              awayScore: f.away_score,
+              status,
+              isTopMatch: f.is_top_match,
+            };
+          });
+
+          setAllFixtures(mapped);
+
+          const uniqueRounds = Array.from(
+            new Set(mapped.map((f) => f.round))
+          ).sort((a, b) => a - b);
+
+          setRounds(uniqueRounds);
+
+          setSelectedRound((previous) =>
+            previous !== null && uniqueRounds.includes(previous)
+              ? previous
+              : uniqueRounds[0] ?? null
+          );
+        } else {
+          setAllFixtures([]);
+          setRounds([]);
+          setSelectedRound(null);
+        }
+
+        // 3. Загрузка турнирной таблицы
+        const { data: stdData, error: standingsError } = await supabase
+          .from('league_standings')
+          .select('*')
+          .eq('league', leagueConfig.slug)
+          .order('position', { ascending: true });
+
+        if (standingsError) {
+          console.error('Ошибка загрузки таблицы:', standingsError);
+        }
+
+        if (cancelled) return;
+
+        setStandings(stdData || []);
+      } catch (error) {
+        console.error('Ошибка загрузки страницы:', error);
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
         }
       }
-      setLoading(false);
     }
-    loadFixtures();
-  }, [leagueConfig.seasonId]);
+
+    loadData();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [leagueConfig.seasonId, leagueConfig.slug]);
 
   const currentFixtures = useMemo(() => {
     if (selectedRound === null) return [];
-    return allFixtures.filter(f => f.round === selectedRound);
+
+    return allFixtures.filter(
+      (fixture) => fixture.round === selectedRound
+    );
   }, [allFixtures, selectedRound]);
 
   const featuredMatch = useMemo(() => {
@@ -197,281 +260,465 @@ export default function MatchesPage() {
     return sortedByRating[0] || allFixtures[0];
   }, [currentFixtures, allFixtures]);
 
-  if (loading) return (
-    <div className="min-h-screen bg-transparent flex items-center justify-center relative overflow-hidden">
-      <div className="fixed inset-0 bg-cover pointer-events-none z-0" style={{ backgroundImage: isUcl ? "url('/ucl-bg-squad.png')" : "url('/wallpaper-team-epl.png')", backgroundPosition: 'center 15%' }} />
-      <div className="fixed inset-0 bg-black/75 pointer-events-none z-0" />
-      <div className="relative z-10">
-        <Loader title="Матчи тура" subtitle="Загружаем расписание и статистику..." size="lg" />
+  const formatDate = (date: string) => {
+    return new Date(date).toLocaleDateString('ru-RU', {
+      day: '2-digit',
+      month: 'short',
+    });
+  };
+
+  const formatTime = (date: string) => {
+    return new Date(date).toLocaleTimeString('ru-RU', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  };
+
+  if (loading) {
+    return (
+      <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-transparent">
+        <div
+          className="pointer-events-none fixed inset-0 bg-cover z-0"
+          style={{
+            backgroundImage: isUcl
+              ? "url('/ucl-bg-squad.png')"
+              : "url('/wallpaper-team-epl.png')",
+            backgroundPosition: 'center 15%',
+          }}
+        />
+        <div className="fixed inset-0 bg-black/75 pointer-events-none z-0" />
+
+        <div className="relative z-10">
+          <Loader
+            title="Матчи тура"
+            subtitle="Загружаем расписание..."
+            size="lg"
+          />
+        </div>
       </div>
-    </div>
-  );
+    );
+  }
 
   return (
-    <div className="min-h-screen bg-transparent font-sans text-gray-200 flex flex-col items-center pt-6 pb-20 px-4 relative overflow-hidden">
-      
-      {/* ФОНОВАЯ КАРТИНКА СТРАНИЦЫ МАТЧЕЙ */}
-      <div 
+    <main className="relative min-h-screen overflow-hidden bg-transparent px-4 pb-16 pt-6 font-sans text-zinc-200 sm:px-6 lg:px-8">
+      {/* Фон страницы */}
+      <div
         className="fixed inset-0 bg-cover pointer-events-none z-0"
-        style={{ 
-          backgroundImage: isUcl ? "url('/ucl-bg-squad.png')" : "url('/wallpaper-team-epl.png')",
-          backgroundPosition: 'center 15%' 
+        style={{
+          backgroundImage: isUcl
+            ? "url('/ucl-bg-squad.png')"
+            : "url('/wallpaper-team-epl.png')",
+          backgroundPosition: 'center 15%',
         }}
       />
       <div className="fixed inset-0 bg-black/75 pointer-events-none z-0" />
 
-      <div className="w-full max-w-4xl space-y-6 relative z-10">
-        
-        {/* Центральный матч */}
-        {featuredMatch && (() => {
-          const dateObj = new Date(featuredMatch.kickoff);
-          const dateStr = dateObj.toLocaleDateString('ru-RU', { day: '2-digit', month: 'short' });
-          const timeStr = dateObj.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-          const isLive = featuredMatch.status === 'LIVE' || featuredMatch.status === 'IN_PLAY';
-          const isFinished = featuredMatch.status === 'FT';
+      {/* Основная сетка */}
+      <div className="relative z-10 mx-auto grid w-full max-w-[1400px] grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.9fr)_minmax(320px,0.9fr)] lg:gap-6 xl:gap-8">
 
-          return (
-            <div className="bg-gradient-to-br from-[#1b0b2e]/90 via-[#12141a]/90 to-[#0d1f18]/90 backdrop-blur-2xl p-6 rounded-3xl border border-white/[0.08] shadow-2xl relative overflow-hidden">
-              <div className={`absolute top-0 right-0 -mt-10 -mr-10 w-48 h-48 rounded-full blur-3xl pointer-events-none ${isUcl ? 'bg-[#2182ff]/20' : 'bg-[#00e676]/10'}`} />
-              
-              <div className="flex justify-between items-center mb-4">
-                <div className="flex items-center gap-2">
-                  <span className={`w-2.5 h-2.5 rounded-full ${isLive ? 'bg-red-500 animate-pulse' : (isUcl ? 'bg-[#2182ff]' : 'bg-[#00e676]')}`} />
-                  <span className="text-xs font-black uppercase tracking-wider text-zinc-400">{leagueConfig.label} • Тур {featuredMatch.round}</span>
-                </div>
-                <span className="bg-white/[0.08] text-zinc-300 text-[10px] font-extrabold px-3 py-1 rounded-xl uppercase border border-white/[0.06]">
-                  Центральный матч
-                </span>
-              </div>
+        {/* ЛЕВАЯ КОЛОНКА */}
+        <section className="min-w-0 space-y-5">
 
-              <div 
-                onClick={() => setSelectedMatch(featuredMatch)}
-                className="flex items-center justify-between cursor-pointer group py-2"
-              >
-                <div className="flex flex-col items-center flex-1 gap-3">
-                  <div className={`w-20 h-20 bg-black/40 rounded-3xl p-3 border border-white/10 flex items-center justify-center shadow-lg transition ${isUcl ? 'group-hover:border-[#2182ff]/50' : 'group-hover:border-[#00e676]/50'}`}>
-                    <TeamLogo src={featuredMatch.homeTeamLogo} name={featuredMatch.homeTeam} className="w-full h-full" />
-                  </div>
-                  <span className="font-black text-white text-base sm:text-lg text-center truncate max-w-[150px]">{featuredMatch.homeTeam}</span>
-                  <span className="text-[10px] font-extrabold text-zinc-500 uppercase tracking-widest">Хозяева</span>
-                </div>
+          {/* Центральный матч */}
+          {featuredMatch && (() => {
+            const isLive = featuredMatch.status === 'LIVE';
+            const isFinished = featuredMatch.status === 'FT';
 
-                <div className="flex flex-col items-center px-4 shrink-0">
-                  <div className="bg-[#060709]/90 px-6 py-4 rounded-2xl border border-white/10 shadow-inner flex items-center gap-3">
-                    <span className="text-2xl sm:text-3xl font-black text-white tracking-widest">
-                      {isLive || isFinished ? (
-                        `${featuredMatch.homeScore ?? 0} : ${featuredMatch.awayScore ?? 0}`
-                      ) : (
-                        timeStr
-                      )}
+            const dateStr = formatDate(featuredMatch.kickoff);
+            const timeStr = formatTime(featuredMatch.kickoff);
+
+            return (
+              <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101216] p-5 sm:p-7">
+
+                {/* Мягкий цветовой акцент */}
+                <div
+                  className="pointer-events-none absolute -right-20 -top-24 h-56 w-56 rounded-full blur-[110px]"
+                  style={{
+                    backgroundColor: accent,
+                    opacity: 0.09,
+                  }}
+                />
+
+                {/* Заголовок */}
+                <div className="relative mb-8 flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: accent }}
+                    />
+
+                    <span className="truncate text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-400 sm:text-xs">
+                      {leagueConfig.label} · Тур {featuredMatch.round}
                     </span>
                   </div>
-                  <span className={`mt-3 text-xs font-black px-4 py-1 rounded-full uppercase tracking-wider border ${
-                    isLive 
-                      ? 'bg-red-500/15 text-red-400 border-red-500/25 animate-pulse' 
-                      : isFinished 
-                        ? 'bg-zinc-800 text-zinc-400 border-zinc-700' 
-                        : (isUcl ? 'bg-[#2182ff]/10 text-[#58a9ff] border-[#2182ff]/25' : 'bg-[#00e676]/10 text-[#00e676] border-[#00e676]/25')
-                  }`}>
-                    {isLive ? 'LIVE' : isFinished ? 'Матч окончен' : `${dateStr} • Скоро`}
+
+                  <span className="shrink-0 rounded-md border border-white/[0.07] bg-white/[0.03] px-2.5 py-1.5 text-[9px] font-semibold uppercase tracking-wider text-zinc-400">
+                    Главный матч
                   </span>
                 </div>
 
-                <div className="flex flex-col items-center flex-1 gap-3">
-                  <div className={`w-20 h-20 bg-black/40 rounded-3xl p-3 border border-white/10 flex items-center justify-center shadow-lg transition ${isUcl ? 'group-hover:border-[#2182ff]/50' : 'group-hover:border-[#00e676]/50'}`}>
-                    <TeamLogo src={featuredMatch.awayTeamLogo} name={featuredMatch.awayTeam} className="w-full h-full" />
-                  </div>
-                  <span className="font-black text-white text-base sm:text-lg text-center truncate max-w-[150px]">{featuredMatch.awayTeam}</span>
-                  <span className="text-[10px] font-extrabold text-zinc-500 uppercase tracking-widest">Гости</span>
-                </div>
-              </div>
-            </div>
-          );
-        })()}
+                {/* Команды и счёт */}
+                <div className="relative grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-6">
 
-        {/* Выбор туров */}
-        <div className="bg-[#12141a]/85 backdrop-blur-2xl p-5 rounded-2xl border border-white/[0.06] shadow-2xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <div>
-            <h1 className="text-xl font-black text-white tracking-wide uppercase">Матчи</h1>
-          </div>
-
-          <div className="flex items-center gap-2 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0 max-w-full">
-            {rounds.length > 0 ? (
-              rounds.map(r => (
-                <button
-                  key={r}
-                  onClick={() => setSelectedRound(r)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition whitespace-nowrap ${
-                    selectedRound === r 
-                      ? (isUcl ? 'bg-[#2182ff] text-white shadow-[0_0_20px_rgba(33,130,255,0.4)] font-extrabold' : 'bg-[#00e676] text-black shadow-[0_0_20px_rgba(0,230,118,0.25)] font-extrabold')
-                      : 'bg-[#060709] text-zinc-400 hover:text-white border border-white/[0.06]'
-                  }`}
-                >
-                  Тур {r}
-                </button>
-              ))
-            ) : (
-              <span className="text-xs text-zinc-500">Нет туров</span>
-            )}
-          </div>
-        </div>
-
-        {/* Список матчей */}
-        <div className="space-y-3">
-          {currentFixtures.length > 0 ? (
-            currentFixtures.map(fix => {
-              const dateObj = new Date(fix.kickoff);
-              const dateStr = dateObj.toLocaleDateString('ru-RU', { day: '2-digit', month: 'short' });
-              const timeStr = dateObj.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-              const isLive = fix.status === 'LIVE';
-              const isFinished = fix.status === 'FT';
-
-              return (
-                <div 
-                  key={fix.id} 
-                  onClick={() => setSelectedMatch(fix)}
-                  className={`bg-[#12141a]/85 backdrop-blur-2xl p-4 rounded-2xl border border-white/[0.06] shadow-2xl flex items-center justify-between transition-all cursor-pointer group ${isUcl ? 'hover:border-[#2182ff]/40' : 'hover:border-[#00e676]/40'}`}
-                >
-                  <div className="flex items-center gap-4 flex-1 justify-end pr-4">
-                    <span className={`font-extrabold text-white text-sm sm:text-base text-right transition ${isUcl ? 'group-hover:text-[#58a9ff]' : 'group-hover:text-[#00e676]'}`}>{fix.homeTeam}</span>
-                    <div className="w-12 h-12 bg-black/40 rounded-xl p-2 border border-white/10 flex items-center justify-center shrink-0">
-                      <TeamLogo src={fix.homeTeamLogo} name={fix.homeTeam} />
+                  {/* Хозяева */}
+                  <div className="flex min-w-0 flex-col items-center gap-3">
+                    <div className="flex h-14 w-14 items-center justify-center sm:h-[72px] sm:w-[72px]">
+                      <TeamLogo
+                        src={featuredMatch.homeTeamLogo}
+                        name={featuredMatch.homeTeam}
+                      />
                     </div>
-                  </div>
 
-                  <div className="shrink-0 bg-[#060709] px-5 py-3 rounded-xl border border-white/[0.06] flex flex-col items-center gap-1 shadow-inner min-w-[110px]">
-                    <span className={`text-sm sm:text-base font-black ${isLive ? 'text-red-400 animate-pulse' : isFinished ? 'text-white' : (isUcl ? 'text-[#58a9ff]' : 'text-[#00e676]')}`}>
-                      {isLive || isFinished ? `${fix.homeScore ?? 0} : ${fix.awayScore ?? 0}` : timeStr}
-                    </span>
-                    <span className="text-[10px] text-zinc-500 font-bold uppercase">
-                      {isLive ? 'LIVE' : isFinished ? 'FT' : `${dateStr}`}
+                    <span className="max-w-full text-center text-xs font-semibold leading-snug text-white sm:text-sm">
+                      {featuredMatch.homeTeam}
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-4 flex-1 justify-start pl-4">
-                    <div className="w-12 h-12 bg-black/40 rounded-xl p-2 border border-white/10 flex items-center justify-center shrink-0">
-                      <TeamLogo src={fix.awayTeamLogo} name={fix.awayTeam} />
+                  {/* Счёт */}
+                  <div className="flex min-w-[90px] flex-col items-center gap-2 sm:min-w-[120px]">
+                    <div className="flex min-h-[52px] items-center justify-center rounded-xl border border-white/[0.07] bg-[#090a0c] px-3 sm:min-h-[60px] sm:px-5">
+                      <span className="whitespace-nowrap font-mono text-2xl font-bold tabular-nums tracking-tight text-white sm:text-3xl">
+                        {isLive || isFinished
+                          ? `${featuredMatch.homeScore ?? 0} : ${featuredMatch.awayScore ?? 0}`
+                          : timeStr}
+                      </span>
                     </div>
-                    <span className={`font-extrabold text-white text-sm sm:text-base text-left transition ${isUcl ? 'group-hover:text-[#58a9ff]' : 'group-hover:text-[#00e676]'}`}>{fix.awayTeam}</span>
-                  </div>
-                </div>
-              );
-            })
-          ) : (
-            <div className="bg-[#12141a]/85 backdrop-blur-2xl p-12 rounded-2xl border border-white/[0.06] text-center text-zinc-500 text-xs font-bold uppercase tracking-wider">
-              В этом туре матчи не найдены
-            </div>
-          )}
-        </div>
 
-      </div>
+                    <div className="flex items-center gap-1.5">
+                      {isLive && (
+                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-500" />
+                      )}
 
-      {/* Модальное окно детализации матча (Только статистика) */}
-      {selectedMatch && (() => {
-        const isLive = selectedMatch.status === 'LIVE';
-        const isFinished = selectedMatch.status === 'FT';
-
-        return (
-          <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in overflow-y-auto">
-            <div className="bg-[#12141a] w-full max-w-lg rounded-3xl border border-white/[0.1] shadow-2xl overflow-hidden my-auto">
-              <div className="bg-gradient-to-b from-[#1b0b2e] to-[#12141a] p-6 text-center relative border-b border-white/[0.06]">
-                <button 
-                  onClick={() => setSelectedMatch(null)}
-                  className="absolute top-4 left-4 bg-white/[0.08] hover:bg-white/[0.15] text-white p-2 rounded-xl transition"
-                >
-                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
-                  </svg>
-                </button>
-
-                <h2 className="text-sm font-black uppercase tracking-wider text-white">{leagueConfig.label}</h2>
-                <p className="text-[10px] text-zinc-400 mt-0.5 font-bold">Тур {selectedMatch.round}</p>
-
-                <div className="flex items-center justify-between mt-6 px-4">
-                  <div className="flex flex-col items-center flex-1 gap-2">
-                    <div className="w-12 h-12 bg-black/40 rounded-2xl p-2 border border-white/10 flex items-center justify-center">
-                      <TeamLogo src={selectedMatch.homeTeamLogo} name={selectedMatch.homeTeam} />
+                      <span
+                        className={`text-[9px] font-semibold uppercase tracking-wider ${
+                          isLive
+                            ? 'text-red-400'
+                            : isFinished
+                              ? 'text-zinc-500'
+                              : 'text-zinc-400'
+                        }`}
+                      >
+                        {isLive
+                          ? 'LIVE'
+                          : isFinished
+                            ? 'Завершён'
+                            : dateStr}
+                      </span>
                     </div>
-                    <span className="font-black text-white text-xs sm:text-sm text-center truncate max-w-[110px]">{selectedMatch.homeTeam}</span>
-                    <span className="text-[9px] text-zinc-500 font-extrabold uppercase">Хозяева</span>
                   </div>
 
-                  <div className="flex flex-col items-center px-3">
-                    <div className="bg-[#060709] px-4 py-2 rounded-xl border border-white/10 text-xl sm:text-2xl font-black text-white tracking-widest">
-                      {isLive || isFinished ? `${selectedMatch.homeScore ?? 0} : ${selectedMatch.awayScore ?? 0}` : new Date(selectedMatch.kickoff).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}
+                  {/* Гости */}
+                  <div className="flex min-w-0 flex-col items-center gap-3">
+                    <div className="flex h-14 w-14 items-center justify-center sm:h-[72px] sm:w-[72px]">
+                      <TeamLogo
+                        src={featuredMatch.awayTeamLogo}
+                        name={featuredMatch.awayTeam}
+                      />
                     </div>
-                    <span className={`mt-2 text-[9px] font-black px-2.5 py-0.5 rounded-full uppercase border ${
-                      isLive 
-                        ? 'bg-red-500/15 text-red-400 border-red-500/25 animate-pulse' 
-                        : isFinished 
-                          ? 'bg-zinc-800 text-zinc-400 border-zinc-700' 
-                          : (isUcl ? 'bg-[#2182ff]/10 text-[#58a9ff] border-[#2182ff]/25' : 'bg-[#00e676]/10 text-[#00e676] border-[#00e676]/25')
-                    }`}>
-                      {isLive ? 'LIVE' : isFinished ? 'FT' : 'Скоро'}
+
+                    <span className="max-w-full text-center text-xs font-semibold leading-snug text-white sm:text-sm">
+                      {featuredMatch.awayTeam}
                     </span>
                   </div>
-
-                  <div className="flex flex-col items-center flex-1 gap-2">
-                    <div className="w-12 h-12 bg-black/40 rounded-2xl p-2 border border-white/10 flex items-center justify-center">
-                      <TeamLogo src={selectedMatch.awayTeamLogo} name={selectedMatch.awayTeam} />
-                    </div>
-                    <span className="font-black text-white text-xs sm:text-sm text-center truncate max-w-[110px]">{selectedMatch.awayTeam}</span>
-                    <span className="text-[9px] text-zinc-500 font-extrabold uppercase">Гости</span>
-                  </div>
                 </div>
               </div>
+            );
+          })()}
 
-              {/* Одиночная вкладка "Статистика" */}
-              <div className="flex p-4 bg-[#0a0c10] border-b border-white/[0.06]">
-                <div className={`w-full py-2.5 rounded-xl text-xs font-black uppercase tracking-wider text-center shadow-md ${isUcl ? 'bg-[#2182ff] text-white' : 'bg-[#00e676] text-black'}`}>
-                  Статистика
+          {/* Матчи выбранного тура */}
+          <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101216]">
+
+            {/* Заголовок и переключение туров */}
+            <div className="border-b border-white/[0.07] p-4 sm:p-5">
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <div>
+                  <h1 className="text-base font-bold tracking-tight text-white sm:text-lg">
+                    Матчи
+                  </h1>
+
+                  <p className="mt-1 text-xs text-zinc-500">
+                    Результаты и расписание
+                  </p>
                 </div>
-              </div>
 
-              {/* Содержимое статистики */}
-              <div className="p-5 space-y-5 max-h-[350px] overflow-y-auto">
-                {(!selectedMatch.stats || selectedMatch.status === 'NS') ? (
-                  <div className="text-center py-10 text-zinc-500 text-xs uppercase font-bold">Статистика появится после окончания матча</div>
-                ) : (
-                  <>
-                    {[
-                      { label: 'Удары в створ', values: selectedMatch.stats.shotsOnGoal },
-                      { label: 'Всего ударов', values: selectedMatch.stats.shots },
-                      { label: 'Владение мячом %', values: selectedMatch.stats.possession, isPercent: true },
-                      { label: 'Желтые карточки', values: selectedMatch.stats.yellowCards },
-                      { label: 'Угловые', values: selectedMatch.stats.corners },
-                      { label: 'Сейвы вратаря', values: selectedMatch.stats.saves }
-                    ].map((stat, idx) => {
-                      const values = stat.values || [0, 0];
-                      const total = values[0] + values[1] || 1;
-                      const p1 = stat.isPercent ? values[0] : Math.round((values[0] / total) * 100);
-                      const p2 = stat.isPercent ? values[1] : 100 - p1;
-
-                      return (
-                        <div key={idx} className="space-y-1.5">
-                          <div className="flex justify-between items-center text-xs font-black">
-                            <span className="text-white">{values[0]}{stat.isPercent ? '%' : ''}</span>
-                            <span className="text-zinc-400 uppercase tracking-wider text-[10px]">{stat.label}</span>
-                            <span className="text-white">{values[1]}{stat.isPercent ? '%' : ''}</span>
-                          </div>
-                          <div className="flex h-2 rounded-full overflow-hidden bg-white/[0.06] gap-1">
-                            <div className={`rounded-l-full transition-all duration-500 ${isUcl ? 'bg-[#2182ff]' : 'bg-[#00e676]'}`} style={{ width: `${p1}%` }} />
-                            <div className="bg-red-500 rounded-r-full transition-all duration-500" style={{ width: `${p2}%` }} />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </>
+                {selectedRound !== null && (
+                  <span className="shrink-0 rounded-lg bg-white/[0.04] px-3 py-2 text-xs font-medium text-zinc-400">
+                    Тур {selectedRound}
+                  </span>
                 )}
               </div>
 
-              <div className="p-4 bg-[#0a0c10] border-t border-white/[0.06] flex justify-end">
-                <button onClick={() => setSelectedMatch(null)} className="w-full py-3 bg-white/[0.06] hover:bg-white/[0.1] text-white rounded-xl font-black text-xs uppercase tracking-wider transition">Закрыть</button>
+              {/* Табы туров */}
+              <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                {rounds.length > 0 ? (
+                  rounds.map((round) => {
+                    const active = selectedRound === round;
+
+                    return (
+                      <button
+                        key={round}
+                        onClick={() => setSelectedRound(round)}
+                        className={`shrink-0 rounded-lg px-3.5 py-2.5 text-xs font-semibold transition-all duration-200 ${
+                          active
+                            ? 'text-[#070809]'
+                            : 'border border-white/[0.06] bg-[#0b0c0f] text-zinc-400 hover:border-white/[0.12] hover:text-white'
+                        }`}
+                        style={
+                          active
+                            ? {
+                                backgroundColor: accent,
+                              }
+                            : undefined
+                        }
+                      >
+                        Тур {round}
+                      </button>
+                    );
+                  })
+                ) : (
+                  <span className="py-2 text-xs text-zinc-500">
+                    Нет доступных туров
+                  </span>
+                )}
               </div>
             </div>
+
+            {/* Список матчей */}
+            <div className="px-3 sm:px-4">
+              {currentFixtures.length > 0 ? (
+                currentFixtures.map((fixture) => {
+                  const isLive = fixture.status === 'LIVE';
+                  const isFinished = fixture.status === 'FT';
+
+                  const timeStr = formatTime(fixture.kickoff);
+                  const dateStr = formatDate(fixture.kickoff);
+
+                  return (
+                    <div
+                      key={fixture.id}
+                      className="group grid grid-cols-[minmax(0,1fr)_76px_minmax(0,1fr)] items-center gap-2 border-b border-white/[0.055] px-1 py-4 transition-colors duration-200 last:border-b-0 hover:bg-white/[0.02] sm:grid-cols-[minmax(0,1fr)_100px_minmax(0,1fr)] sm:gap-4 sm:px-2"
+                    >
+                      {/* Хозяева */}
+                      <div className="flex min-w-0 items-center justify-end gap-2 sm:gap-3">
+                        <span className="min-w-0 truncate text-right text-xs font-medium text-zinc-200 transition-colors group-hover:text-white sm:text-sm">
+                          {fixture.homeTeam}
+                        </span>
+
+                        <div className="h-7 w-7 shrink-0 sm:h-8 sm:w-8">
+                          <TeamLogo
+                            src={fixture.homeTeamLogo}
+                            name={fixture.homeTeam}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Счёт и статус */}
+                      <div className="flex min-w-0 flex-col items-center gap-1.5">
+                        <span className="whitespace-nowrap font-mono text-sm font-bold tabular-nums tracking-tight text-white sm:text-base">
+                          {isLive || isFinished
+                            ? `${fixture.homeScore ?? 0} : ${fixture.awayScore ?? 0}`
+                            : timeStr}
+                        </span>
+
+                        <div className="flex items-center gap-1">
+                          {isLive && (
+                            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-500" />
+                          )}
+
+                          <span
+                            className={`whitespace-nowrap text-[8px] font-semibold uppercase tracking-wide sm:text-[9px] ${
+                              isLive
+                                ? 'text-red-400'
+                                : isFinished
+                                  ? 'text-zinc-600'
+                                  : 'text-zinc-500'
+                            }`}
+                          >
+                            {isLive
+                              ? 'LIVE'
+                              : isFinished
+                                ? 'Завершён'
+                                : dateStr}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Гости */}
+                      <div className="flex min-w-0 items-center justify-start gap-2 sm:gap-3">
+                        <div className="h-7 w-7 shrink-0 sm:h-8 sm:w-8">
+                          <TeamLogo
+                            src={fixture.awayTeamLogo}
+                            name={fixture.awayTeam}
+                          />
+                        </div>
+
+                        <span className="min-w-0 truncate text-left text-xs font-medium text-zinc-200 transition-colors group-hover:text-white sm:text-sm">
+                          {fixture.awayTeam}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })
+              ) : (
+                <div className="py-16 text-center">
+                  <div className="mb-2 text-sm font-medium text-zinc-300">
+                    Матчей пока нет
+                  </div>
+
+                  <p className="text-xs text-zinc-500">
+                    В выбранном туре матчи не найдены
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* Нижняя подпись */}
+            {currentFixtures.length > 0 && (
+              <div className="border-t border-white/[0.05] px-5 py-3">
+                <p className="text-[10px] text-zinc-600">
+                  Всего матчей: {currentFixtures.length}
+                </p>
+              </div>
+            )}
           </div>
-        );
-      })()}
-    </div>
+        </section>
+
+        {/* ПРАВАЯ КОЛОНКА — ТУРНИРНАЯ ТАБЛИЦА */}
+        <aside className="hidden min-w-0 lg:block">
+          <div className="sticky top-6 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101216]">
+
+            {/* Заголовок таблицы */}
+            <div className="flex items-center justify-between gap-3 border-b border-white/[0.07] px-5 py-5">
+              <div>
+                <h2 className="text-sm font-bold tracking-tight text-white">
+                  {isUcl ? 'Таблица группы' : 'Таблица АПЛ'}
+                </h2>
+
+                <p className="mt-1 text-[10px] text-zinc-500">
+                  Турнирное положение
+                </p>
+              </div>
+
+              <span
+                className="h-2 w-2 shrink-0 rounded-full"
+                style={{ backgroundColor: accent }}
+              />
+            </div>
+
+            {standings.length > 0 ? (
+              <div className="px-3 pb-2 pt-2">
+                <table className="w-full table-fixed border-collapse text-left">
+                  <colgroup>
+                    <col className="w-7" />
+                    <col />
+                    <col className="w-8" />
+                    <col className="w-10" />
+                    <col className="w-9" />
+                  </colgroup>
+
+                  <thead>
+                    <tr className="text-[9px] font-semibold uppercase tracking-wider text-zinc-500">
+                      <th className="px-1 py-3 font-medium">#</th>
+                      <th className="px-1 py-3 font-medium">Команда</th>
+                      <th className="px-1 py-3 text-center font-medium">
+                        И
+                      </th>
+                      <th className="px-1 py-3 text-center font-medium">
+                        РМ
+                      </th>
+                      <th
+                        className="px-1 py-3 text-center font-semibold"
+                        style={{ color: accent }}
+                      >
+                        О
+                      </th>
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {standings.map((row) => {
+                      const goalDifference =
+                        Number(row.goals_for || 0) -
+                        Number(row.goals_against || 0);
+
+                      return (
+                        <tr
+                          key={row.team_id}
+                          className="group border-t border-white/[0.055] transition-colors hover:bg-white/[0.025]"
+                        >
+                          {/* Позиция */}
+                          <td className="px-1 py-3 text-[11px] font-medium tabular-nums text-zinc-500">
+                            {row.position}
+                          </td>
+
+                          {/* Команда */}
+                          <td className="overflow-hidden px-1 py-3">
+                            <div className="flex min-w-0 items-center gap-2">
+                              <div className="flex h-5 w-5 shrink-0 items-center justify-center">
+                                <TeamLogo
+                                  src={getTeamLogoUrl(row.team_id)}
+                                  name={row.team_name}
+                                />
+                              </div>
+
+                              <span className="truncate text-[10px] font-medium text-zinc-300 transition-colors group-hover:text-white xl:text-[11px]">
+                              {getRussianTeamName(row.team_id, row.team_name)}
+                              </span>
+                            </div>
+                          </td>
+
+                          {/* Сыграно */}
+                          <td className="px-1 py-3 text-center text-[10px] tabular-nums text-zinc-500">
+                            {row.played}
+                          </td>
+
+                          {/* Разница мячей */}
+                          <td className="px-1 py-3 text-center text-[10px] tabular-nums text-zinc-500">
+                            {goalDifference > 0 ? '+' : ''}
+                            {goalDifference}
+                          </td>
+
+                          {/* Очки */}
+                          <td className="px-1 py-3 text-center">
+                            <span
+                              className="inline-flex min-w-7 items-center justify-center rounded-md px-1.5 py-1 text-[10px] font-bold tabular-nums"
+                              style={{
+                                color: accent,
+                                backgroundColor: `${accent}12`,
+                              }}
+                            >
+                              {row.points}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="px-5 py-14 text-center">
+                <p className="text-sm font-medium text-zinc-400">
+                  Таблица недоступна
+                </p>
+
+                <p className="mt-1 text-xs text-zinc-600">
+                  Данные появятся позже
+                </p>
+              </div>
+            )}
+
+            {/* Подвал таблицы */}
+            {standings.length > 0 && (
+              <div className="border-t border-white/[0.06] px-5 py-3">
+                <p className="text-[10px] text-zinc-600">
+                  Команд в таблице: {standings.length}
+                </p>
+              </div>
+            )}
+          </div>
+        </aside>
+      </div>
+    </main>
   );
 }
