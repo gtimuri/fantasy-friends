@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence, PanInfo } from 'framer-motion';
+import { useRouter } from 'next/navigation';
 
 export interface InterestingStatItem {
   id: string;
@@ -16,6 +17,7 @@ export interface InterestingStatItem {
   imageUrl: string;
   accentColor: string;
   stats?: Array<{ value: string; label: string; sub?: string }>;
+  href?: string; // 
 }
 
 const LEAGUE_FACTS: Record<string, InterestingStatItem[]> = {
@@ -77,16 +79,55 @@ const LEAGUE_FACTS: Record<string, InterestingStatItem[]> = {
   ],
   ucl: [
     {
-      id: 'barcelona-streak',
+      id: 'ucl-round-3-night',
       type: 'highlight',
-      badge: 'Гонка за рекордом',
-      headlineValue: '5',
-      headlineUnit: 'ПОБЕД',
+      badge: 'Событие дня',
+      headlineValue: '3',
+      headlineUnit: 'ТУР',
+      playerName: 'Лига Чемпионов',
+      teamName: 'Результаты',
+      description: 'Яркая ночь Лиги чемпионов позади. Прошел первый день 3 тура ЛЧ. Нажми на карточку, чтобы посмотреть матчи!',
+      imageUrl: '/facts/ucl-night.jpg', // Не забудь добавить сочную картинку ночной ЛЧ
+      accentColor: '#2182ff', // Синий цвет ЛЧ
+      href: '/ucl/matches' // Ссылка на матчи
+    },
+    {
+      id: 'khvicha-injury',
+      type: 'highlight',
+      badge: 'Ужасная новость',
+      headlineValue: '9',
+      headlineUnit: 'МЕСЯЦЕВ',
+      playerName: 'Хвича Кварацхелия',
+      teamName: 'Пари Сен-Жермен',
+      description: 'Хвича выбыл на длительный срок — у вингера «ПСЖ» подозрение на разрыв крестообразных связок.',
+      imageUrl: '/facts/khvicha.jpg',
+      accentColor: '#ef4444' 
+    },
+    {
+      id: 'guirassy-20',
+      type: 'classic',
+      badge: 'Элитный клуб',
+      playerName: 'Серу Гирасси',
+      teamName: 'Боруссия Дортмунд',
+      description: 'Гирасси стал вторым игроком в истории «Боруссии», забившим 20+ голов в Лиге чемпионов.',
+      imageUrl: '/facts/guirassy.jpg', // Не забудь добавить фото Гирасси
+      accentColor: '#fde047', // Желтый цвет Боруссии
+      stats: [
+        { value: '20+', label: 'Голов в ЛЧ' },
+        { value: '2-й', label: 'В истории' }
+      ]
+    },
+    {
+      id: 'barcelona-psg-loss',
+      type: 'highlight',
+      badge: 'Конец серии',
+      headlineValue: '4:2',
+      headlineUnit: 'ОТ ПСЖ',
       playerName: 'Барселона',
       teamName: 'Сезон 2026/27',
-      description: '«Барселона» находится всего в пяти победах от абсолютного рекорда «Баварии» по победным сериям со старта сезона.',
+      description: 'Сказка «Барселоны» подошла к концу. Каталонцы проиграли «ПСЖ» 4:2 в гостях, прервав свою идеальную победную серию.',
       imageUrl: '/facts/barcelona.jpg',
-      accentColor: '#fbbf24'
+      accentColor: '#f87171'
     },
     {
       id: 'yamal-assists',
@@ -163,6 +204,7 @@ interface InterestingStatsWidgetProps {
 
 export default function InterestingStatsWidget({ league = 'epl' }: InterestingStatsWidgetProps) {
   const [activeIndex, setActiveIndex] = useState(0);
+  const router = useRouter(); 
 
   const facts = LEAGUE_FACTS[league] || [];
 
@@ -240,7 +282,8 @@ export default function InterestingStatsWidget({ league = 'epl' }: InterestingSt
             dragConstraints={{ left: 0, right: 0 }}
             dragElastic={0.2}
             onDragEnd={handleDragEnd}
-            className="absolute inset-0 w-full h-full flex flex-col justify-between cursor-grab active:cursor-grabbing"
+            onClick={() => current.href && router.push(current.href)}
+            className={`absolute inset-0 w-full h-full flex flex-col justify-between active:cursor-grabbing ${current.href ? 'cursor-pointer' : 'cursor-grab'}`}
           >
             {/* Фоновая фотография с легким затемнением на всю площадь */}
             <img 
@@ -271,7 +314,7 @@ export default function InterestingStatsWidget({ league = 'epl' }: InterestingSt
             {/* Контент: ЦИФРЫ И ТЕКСТ ПО ЦЕНТРУ/ВНИЗУ */}
             <div className="relative z-10 px-5 pb-5 mt-auto pointer-events-none flex flex-col justify-end h-full">
               
-              {/* Если это хайлайт (Тоттенхэм) */}
+              {/* Если это хайлайт (Тоттенхэм / Барса-ПСЖ) */}
               {current.type === 'highlight' && (
                 <div className="flex flex-col mb-3">
                   <div className="flex items-baseline gap-2.5 flex-wrap">
