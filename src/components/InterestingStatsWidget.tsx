@@ -92,6 +92,21 @@ const LEAGUE_FACTS: Record<string, InterestingStatItem[]> = {
       href: '/ucl/matches' // Ссылка на матчи
     },
     {
+      id: 'foden-record-21',
+      type: 'classic',
+      badge: 'Абсолютный рекорд',
+      playerName: 'Фил Фоден',
+      teamName: 'Манчестер Сити',
+      description: 'Фоден уничтожил АЕК: набрал 21 фэнтези-очко за один матч — лучший показатель среди всех игроков лч.',
+      imageUrl: '/facts/foden.jpg',
+      accentColor: '#38bdf8',
+      stats: [
+        { value: '21', label: 'ФЭНТЕЗИ ОЧКО' },
+        { value: '3', label: 'ГОЛА' },
+        { value: '1', label: 'АССИСТ' }
+      ]
+    },
+    {
       id: 'khvicha-injury',
       type: 'highlight',
       badge: 'Ужасная новость',
