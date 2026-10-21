@@ -78,6 +78,9 @@ async function syncFantasyPoints(roundNumber: number) {
       const statisticsData = await statisticsRes.json();
 
       const eventStatus = eventData.event?.status?.type || 'notstarted';
+      const homeTeamId = eventData.event?.homeTeam?.id;
+      const awayTeamId = eventData.event?.awayTeam?.id;
+
       await supabase.from('fixtures').update({
           home_score: eventData.event?.homeScore?.current ?? null,
           away_score: eventData.event?.awayScore?.current ?? null,
@@ -88,7 +91,11 @@ async function syncFantasyPoints(roundNumber: number) {
           stats: statisticsData,
         }).eq('id', dbMatch.id);
 
-      const allPlayers = [...(lineupsData.home?.players || []), ...(lineupsData.away?.players || [])];
+      // 🔥 ИСПРАВЛЕНИЕ: Гарантированно привязываем teamId к каждому игроку
+      const allPlayers = [
+        ...(lineupsData.home?.players || []).map((p: any) => ({ ...p, teamId: homeTeamId })),
+        ...(lineupsData.away?.players || []).map((p: any) => ({ ...p, teamId: awayTeamId }))
+      ];
 
       if (allPlayers.length > 0) {
         const statsToInsert = [];
@@ -106,10 +113,15 @@ async function syncFantasyPoints(roundNumber: number) {
           const yellowCards = playerIncidents.filter((inc: any) => inc.incidentType === 'card' && inc.incidentClass === 'yellow').length;
           const redCards = playerIncidents.filter((inc: any) => inc.incidentType === 'card' && (inc.incidentClass === 'red' || inc.incidentClass === 'yellowRed' || inc.incidentClass === 'redCard')).length;
 
+          // Расчет пропущенных голов: берем из статы игрока, иначе считаем по счету команды
+          const teamConcededFallback = playerLineup.teamId === homeTeamId 
+            ? (eventData.event?.awayScore?.current || 0) 
+            : (eventData.event?.homeScore?.current || 0);
+
           const rawStats = {
             minutesPlayed: playerLineup.statistics?.minutesPlayed || 0,
             goals, assists, ownGoals, yellowCards, redCards,
-            goalsConcededWhilePlaying: playerLineup.teamId === eventData.event.homeTeam.id ? (eventData.event.awayScore?.current || 0) : (eventData.event.homeScore?.current || 0),
+            goalsConcededWhilePlaying: playerLineup.statistics?.goalsConceded ?? teamConcededFallback,
             saves: playerLineup.statistics?.saves || 0,
             penaltiesSaved: Number(
               playerLineup.statistics?.penaltySave ??
@@ -196,6 +208,55 @@ async function syncFantasyPoints(roundNumber: number) {
           .upsert(leaguePoints.slice(i, i + 500), { onConflict: 'player_id,league' });
       }
       console.log(`📈 Пересчитаны накопительные очки игроков: ${totals.size}`);
+    }
+
+    console.log(`\n🔄 Пересчитываем статистику для виджета Топ-игроков по лигам...`);
+    
+    const { data: allStats, error: allStatsError } = await supabase
+      .from('player_match_stats')
+      .select('player_id, gameweek_id, goals, assists, yellow_cards, red_cards, goals_conceded, minutes_played');
+
+    if (!allStatsError && allStats) {
+      const statsMap = new Map();
+
+      for (const stat of allStats) {
+        const pId = Number(stat.player_id);
+        const league = (Number(stat.gameweek_id) > 100) ? 'ucl' : 'epl';
+        const key = `${pId}_${league}`;
+
+        if (!statsMap.has(key)) {
+          statsMap.set(key, { player_id: pId, league, goals: 0, assists: 0, clean_sheets: 0, yellow_cards: 0, red_cards: 0 });
+        }
+        
+        const pStat = statsMap.get(key);
+        pStat.goals += (Number(stat.goals) || 0);
+        pStat.assists += (Number(stat.assists) || 0);
+        pStat.yellow_cards += (Number(stat.yellow_cards) || 0);
+        pStat.red_cards += (Number(stat.red_cards) || 0);
+
+        if ((Number(stat.minutes_played) || 0) >= 60 && (Number(stat.goals_conceded) || 0) === 0) {
+          pStat.clean_sheets += 1;
+        }
+      }
+
+      const updatePromises = Array.from(statsMap.values()).map((stats) => 
+        supabase
+          .from('player_league_data')
+          .update({
+             goals: stats.goals,
+             assists: stats.assists,
+             clean_sheets: stats.clean_sheets,
+             yellow_cards: stats.yellow_cards,
+             red_cards: stats.red_cards
+          })
+          .eq('player_id', stats.player_id)
+          .eq('league', stats.league)
+      );
+
+      for (let i = 0; i < updatePromises.length; i += 50) {
+        await Promise.all(updatePromises.slice(i, i + 50));
+      }
+      console.log(`✅ Раздельная статистика обновлена у ${statsMap.size} записей (АПЛ + ЛЧ)!`);
     }
 
     await syncStandings(leagueConfig.slug);

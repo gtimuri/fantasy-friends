@@ -231,7 +231,7 @@ export default function InterestingStatsWidget({ league = 'epl' }: InterestingSt
     if (facts.length <= 1) return;
     const timer = setInterval(() => {
       setActiveIndex(prev => (prev < facts.length - 1 ? prev + 1 : 0));
-    }, 7000);
+    }, 10000);
     return () => clearInterval(timer);
   }, [activeIndex, facts.length]);
 

@@ -6,6 +6,7 @@ import Loader from '@/components/ui/loader';
 import { getRussianTeamName, getTeamLogoUrl } from '@/lib/team-names';
 import { useParams } from 'next/navigation';
 import { getLeagueConfig } from '@/lib/league-config';
+import TournamentLeadersWidget from '@/components/TournamentLeadersWidget';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -96,6 +97,7 @@ export default function MatchesPage() {
   const [selectedRound, setSelectedRound] = useState<number | null>(null);
   const [standings, setStandings] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [players, setPlayers] = useState<any[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -219,8 +221,44 @@ export default function MatchesPage() {
         }
 
         if (cancelled) return;
-
         setStandings(stdData || []);
+
+        // 4. Загрузка игроков для виджета из player_league_data
+        if (teamIds.length > 0) {
+          const { data: leagueStats, error: playersError } = await supabase
+            .from('player_league_data')
+            .select(`
+              goals, assists, clean_sheets, yellow_cards, red_cards,
+              players!inner(id, name, position, team_id, teams!inner(name, logo_url))
+            `)
+            .eq('league', leagueConfig.slug)
+            .in('players.team_id', teamIds);
+
+          if (playersError) {
+            console.error('Ошибка загрузки статистики игроков:', playersError);
+          }
+
+          if (cancelled) return;
+
+          // Переформатируем данные для виджета
+          const formattedPlayers = (leagueStats || []).map((stat: any) => ({
+            id: stat.players.id,
+            name: stat.players.name,
+            position: stat.players.position,
+            team_id: stat.players.team_id,
+            teams: stat.players.teams,
+            goals: stat.goals,
+            assists: stat.assists,
+            clean_sheets: stat.clean_sheets,
+            yellow_cards: stat.yellow_cards,
+            red_cards: stat.red_cards
+          }));
+
+          setPlayers(formattedPlayers);
+        } else {
+          setPlayers([]);
+        }
+
       } catch (error) {
         console.error('Ошибка загрузки страницы:', error);
       } finally {
@@ -581,10 +619,17 @@ export default function MatchesPage() {
               </div>
             )}
           </div>
+
+          {/* ВИДЖЕТ ТУРНИРА */}
+          <TournamentLeadersWidget 
+            league={params.league as 'epl' | 'ucl'} 
+            players={players} 
+          />
+
         </section>
 
         {/* ПРАВАЯ КОЛОНКА — ТУРНИРНАЯ ТАБЛИЦА */}
-        <aside className="hidden min-w-0 lg:block">
+        <aside className="min-w-0 lg:block mt-6 lg:mt-0">
           <div className="sticky top-6 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101216]">
 
             {/* Заголовок таблицы */}
@@ -606,8 +651,8 @@ export default function MatchesPage() {
             </div>
 
             {standings.length > 0 ? (
-              <div className="px-3 pb-2 pt-2">
-                <table className="w-full table-fixed border-collapse text-left">
+              <div className="px-3 pb-2 pt-2 overflow-x-auto">
+                <table className="w-full table-fixed min-w-[280px] border-collapse text-left">
                   <colgroup>
                     <col className="w-7" />
                     <col />
