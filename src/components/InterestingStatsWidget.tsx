@@ -79,19 +79,6 @@ const LEAGUE_FACTS: Record<string, InterestingStatItem[]> = {
   ],
   ucl: [
     {
-      id: 'ucl-round-3-night',
-      type: 'highlight',
-      badge: 'Событие дня',
-      headlineValue: '3',
-      headlineUnit: 'ТУР',
-      playerName: 'Лига Чемпионов',
-      teamName: 'Результаты',
-      description: 'Яркая ночь Лиги чемпионов позади. Прошел первый день 3 тура ЛЧ. Нажми на карточку, чтобы посмотреть матчи!',
-      imageUrl: '/facts/ucl-night.jpg', // Не забудь добавить сочную картинку ночной ЛЧ
-      accentColor: '#2182ff', // Синий цвет ЛЧ
-      href: '/ucl/matches' // Ссылка на матчи
-    },
-    {
       id: 'foden-record-21',
       type: 'classic',
       badge: 'Абсолютный рекорд',
@@ -107,107 +94,93 @@ const LEAGUE_FACTS: Record<string, InterestingStatItem[]> = {
       ]
     },
     {
-      id: 'khvicha-injury',
-      type: 'highlight',
-      badge: 'Ужасная новость',
-      headlineValue: '9',
-      headlineUnit: 'МЕСЯЦЕВ',
-      playerName: 'Хвича Кварацхелия',
-      teamName: 'Пари Сен-Жермен',
-      description: 'Хвича выбыл на длительный срок — у вингера «ПСЖ» подозрение на разрыв крестообразных связок.',
-      imageUrl: '/facts/khvicha.jpg',
-      accentColor: '#ef4444' 
-    },
-    {
-      id: 'guirassy-20',
-      type: 'classic',
-      badge: 'Элитный клуб',
-      playerName: 'Серу Гирасси',
-      teamName: 'Боруссия Дортмунд',
-      description: 'Гирасси стал вторым игроком в истории «Боруссии», забившим 20+ голов в Лиге чемпионов.',
-      imageUrl: '/facts/guirassy.jpg', // Не забудь добавить фото Гирасси
-      accentColor: '#fde047', // Желтый цвет Боруссии
-      stats: [
-        { value: '20+', label: 'Голов в ЛЧ' },
-        { value: '2-й', label: 'В истории' }
-      ]
-    },
-    {
-      id: 'barcelona-psg-loss',
-      type: 'highlight',
-      badge: 'Конец серии',
-      headlineValue: '4:2',
-      headlineUnit: 'ОТ ПСЖ',
-      playerName: 'Барселона',
-      teamName: 'Сезон 2026/27',
-      description: 'Сказка «Барселоны» подошла к концу. Каталонцы проиграли «ПСЖ» 4:2 в гостях, прервав свою идеальную победную серию.',
-      imageUrl: '/facts/barcelona.jpg',
-      accentColor: '#f87171'
-    },
-    {
-      id: 'yamal-assists',
-      type: 'classic',
-      badge: 'Магия ассистов',
-      playerName: 'Ламин Ямаль',
-      teamName: 'Барселона',
-      description: 'Первый игрок в этом сезоне, отдавший 10 результативных передач во всех турнирах.',
-      imageUrl: '/facts/yamal.jpg',
-      accentColor: '#38bdf8',
-      stats: [
-        { value: '10', label: 'Ассистов' },
-        { value: '1-й', label: 'В Европе' }
-      ]
-    },
-    {
-      id: 'slavia-winless',
+      id: 'barcelona-18-conceded',
       type: 'highlight',
       badge: 'Антирекорд',
-      headlineValue: '2007',
-      headlineUnit: 'ГОД',
-      playerName: 'Славия',
-      teamName: 'Прага',
-      description: 'Именно тогда, в сентябре 2007-го, «Славия» одержала свою последнюю на данный момент победу в Лиге чемпионов.',
-      imageUrl: '/facts/slavia.jpg',
-      accentColor: '#f87171'
+      headlineValue: '18',
+      headlineUnit: 'МАТЧЕЙ',
+      playerName: 'Барселона',
+      teamName: 'Лига Чемпионов',
+      description: '«Барселона» пропускает 18 матчей ЛЧ подряд – это худшая серия среди испанских клубов.',
+      imageUrl: '/facts/barcelona.jpg',
+      accentColor: '#f87171' // Красный
     },
     {
-      id: 'mbappe-100',
+      id: 'bayern-40-home',
+      type: 'highlight',
+      badge: 'Домашняя крепость',
+      headlineValue: '40',
+      headlineUnit: 'МАТЧЕЙ',
+      playerName: 'Бавария',
+      teamName: 'Мюнхен',
+      description: '«Бавария» не проигрывает дома на общем этапе ЛЧ уже 40 матчей подряд – фантастическая серия длится с декабря 2013 года.',
+      imageUrl: '/facts/bayern.jpg',
+      accentColor: '#dc052d' // Красный Баварии
+    },
+    {
+      id: 'diomande-vs-vini',
       type: 'classic',
-      badge: 'Историческое достижение',
-      playerName: 'Килиан Мбаппе',
+      badge: 'Эффективность',
+      playerName: 'Ян Диоманде',
       teamName: 'Реал Мадрид',
-      description: 'Стал третьим лучшим бомбардиром за первые 100 матчей в истории Лиги чемпионов.',
-      imageUrl: '/facts/mbappe.jpg',
-      accentColor: '#c084fc',
+      description: 'Диоманде за 20 минут оформил столько же голевых действий, сколько Винисиус за последние 9 матчей.',
+      imageUrl: '/facts/diomande.jpg',
+      accentColor: '#00e676', // Зеленый Спортинга
       stats: [
-        { value: '100', label: 'Матчей в ЛЧ' },
-        { value: '3-й', label: 'В истории' }
+        { value: '20', label: 'МИНУТ' },
+        { value: '9', label: 'МАТЧЕЙ ВИНИ' }
       ]
     },
     {
-      id: 'bodo-home',
+      id: 'kane-ronaldo',
       type: 'highlight',
-      badge: 'Домашняя крепость',
-      headlineValue: '100%',
-      headlineUnit: 'ПОБЕД',
-      playerName: 'Буде-Глимт',
-      teamName: 'ЛЧ 2026',
-      description: 'Норвежский клуб выиграл абсолютно все домашние матчи Лиги чемпионов в 2026 году.',
-      imageUrl: '/facts/bodo.jpg',
-      accentColor: '#facc15'
+      badge: 'В шаге от легенды',
+      headlineValue: '1',
+      headlineUnit: 'МАТЧ',
+      playerName: 'Харри Кейн',
+      teamName: 'Бавария',
+      description: 'Кейн всего в одном матче от того, чтобы сравняться с рекордом Роналду по голам в матчах ЛЧ подряд.',
+      imageUrl: '/facts/kane.jpg',
+      accentColor: '#fbbf24' // Золотой
     },
     {
-      id: 'arsenal-clean',
+      id: 'real-cska',
       type: 'classic',
-      badge: 'Стена',
-      playerName: 'Арсенал',
-      teamName: 'ЛЧ 2026/27',
-      description: '«Канониры» — единственный клуб, который ещё ни разу не пропустил в текущем розыгрыше Лиги чемпионов.',
-      imageUrl: '/facts/arsenal.jpg',
-      accentColor: '#ef4444',
+      badge: 'Интересный факт',
+      playerName: 'Реал Мадрид',
+      teamName: 'Еврокубки',
+      description: '«Реал» не смог забить лишь ЦСКА в 2018 году за последние 90 домашних матчей в еврокубках.',
+      imageUrl: '/facts/real.jpg',
+      accentColor: '#c084fc', // Фиолетовый/Мадрид
       stats: [
-        { value: '0', label: 'Пропущенных' },
-        { value: '1', label: 'Такой клуб' }
+        { value: '90', label: 'МАТЧЕЙ' },
+        { value: '1', label: 'БЕЗ ГОЛОВ' }
+      ]
+    },
+    {
+      id: 'man-united-loss',
+      type: 'highlight',
+      badge: 'Провал',
+      headlineValue: '4',
+      headlineUnit: 'ГОЛА',
+      playerName: 'Манчестер Юнайтед',
+      teamName: 'Лига Чемпионов',
+      description: '«Юнайтед» в четвёртый раз в истории проиграл матч ЛЧ, пропустив четыре гола.',
+      imageUrl: '/facts/man-united.jpg',
+      accentColor: '#ef4444' // Красный МЮ
+    },
+    {
+      id: 'batrakov-record',
+      type: 'classic',
+      badge: 'Гордость',
+      playerName: 'Алексей Батраков',
+      teamName: 'Галатасарай',
+      description: 'Батраков стал первым россиянином за 16 лет, забившим в 2 матчах ЛЧ подряд за иностранный клуб, и первым в целом после Антона Миранчука.',
+      imageUrl: '/facts/batrakov.jpg',
+      accentColor: '#38bdf8', // Небесно-голубой
+      stats: [
+        { value: '16', label: 'ЛЕТ' },
+        { value: '2', label: 'МАТЧА ПОДРЯД' }
       ]
     }
   ]
