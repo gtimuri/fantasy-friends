@@ -17,63 +17,47 @@ export interface InterestingStatItem {
   imageUrl: string;
   accentColor: string;
   stats?: Array<{ value: string; label: string; sub?: string }>;
-  href?: string; // 
+  href?: string; 
 }
 
 const LEAGUE_FACTS: Record<string, InterestingStatItem[]> = {
   epl: [
     {
-      id: 'tottenham-win',
+      id: 'tottenham-chelsea',
       type: 'highlight',
-      badge: 'Долгожданный успех',
-      headlineValue: 'СЮДА!',
-      headlineUnit: '1-Я ПОБЕДА',
+      badge: 'Сенсация',
+      headlineValue: 'СНОВА',
+      headlineUnit: 'ПОБЕДА',
       playerName: 'Тоттенхэм',
       teamName: 'АПЛ',
-      description: '«Тоттенхэм» одержал первую победу в АПЛ. Благодаря этому результату «шпоры» выбрались из зоны вылета!',
+      description: '«Тоттенхэм» в гостях неожиданно обыграл «Челси» – это всего лишь вторая победа клуба в АПЛ в этом сезоне.',
       imageUrl: '/facts/tottenham.jpg',
-      accentColor: '#38bdf8' 
+      accentColor: '#7f7e8d' 
     },
     {
-      id: 'tarkowski',
-      type: 'classic',
-      badge: 'Рекорд АПЛ',
-      playerName: 'Джеймс Тарковски',
-      teamName: 'Эвертон',
-      description: 'Рекордсмен АПЛ по жёлтым карточкам среди игроков без удалений',
-      imageUrl: '/facts/tarkowski.jpg',
-      accentColor: '#00e676',
-      stats: [
-        { value: '347', label: 'МАТЧЕЙ' },
-        { value: '73', label: 'ЖЕЛТЫЕ КАРТОЧКИ' },
-        { value: '0', label: 'КРАСНЫХ КАРТОЧЕК' }
-      ]
-    },
-    {
-      id: 'gomez',
+      id: 'chelsea-streak',
       type: 'highlight',
-      badge: 'Факт тура',
-      headlineValue: 'С 51',
-      headlineUnit: 'МЕТРА',
-      playerName: 'Диего Гомес',
-      teamName: 'Брайтон',
-      description: 'Диего Гомес забил в ворота «Кристал Пэлас» — самый дальний гол в АПЛ с 2017 года',
-      imageUrl: '/facts/gomez.jpg',
+      badge: 'Кризис',
+      headlineValue: '8',
+      headlineUnit: 'МЕСЯЦЕВ',
+      playerName: 'Челси',
+      teamName: 'АПЛ',
+      description: '«Челси» не выигрывал три матча АПЛ подряд уже восемь месяцев.',
+      imageUrl: '/facts/chelsea.jpg',
       accentColor: '#38bdf8'
     },
     {
-      id: 'haaland',
-      type: 'ranking',
-      badge: 'Лучшие бомбардиры Сити',
-      playerName: 'Эрлинг Холанд',
-      teamName: 'Манчестер Сити',
-      description: 'Холанд стал 3-м лучшим бомбардиром в истории «Сити». Быстрее всех в истории АПЛ добрался до 100 голов без пенальти (за 139 матчей)',
-      imageUrl: '/facts/haaland.jpg',
-      accentColor: '#67e8f9',
+      id: 'arsenal-title-race',
+      type: 'classic',
+      badge: 'Гонка за титулом',
+      playerName: 'Арсенал',
+      teamName: 'АПЛ',
+      description: '«Арсенал» сравнялся с «Сити» по очкам в таблице АПЛ! Оба гола забили центральные защитники «канониров».',
+      imageUrl: '/facts/arsenal.jpg',
+      accentColor: '#ef4444',
       stats: [
-        { value: '260', label: 'АГУЭРО', sub: 'СЕРХИО' },
-        { value: '177', label: 'БРУК', sub: 'ЭРИК' },
-        { value: '173', label: 'ХОЛАНД', sub: 'ЭРЛИНГ' }
+        { value: '=', label: 'ОЧКОВ С СИТИ' },
+        { value: '2', label: 'ГОЛА ЗАЩИТНИКОВ' }
       ]
     }
   ],
@@ -103,7 +87,7 @@ const LEAGUE_FACTS: Record<string, InterestingStatItem[]> = {
       teamName: 'Лига Чемпионов',
       description: '«Барселона» пропускает 18 матчей ЛЧ подряд – это худшая серия среди испанских клубов.',
       imageUrl: '/facts/barcelona.jpg',
-      accentColor: '#f87171' // Красный
+      accentColor: '#f87171'
     },
     {
       id: 'bayern-40-home',
@@ -115,7 +99,7 @@ const LEAGUE_FACTS: Record<string, InterestingStatItem[]> = {
       teamName: 'Мюнхен',
       description: '«Бавария» не проигрывает дома на общем этапе ЛЧ уже 40 матчей подряд – фантастическая серия длится с декабря 2013 года.',
       imageUrl: '/facts/bayern.jpg',
-      accentColor: '#dc052d' // Красный Баварии
+      accentColor: '#dc052d'
     },
     {
       id: 'diomande-vs-vini',
@@ -125,7 +109,7 @@ const LEAGUE_FACTS: Record<string, InterestingStatItem[]> = {
       teamName: 'Реал Мадрид',
       description: 'Диоманде за 20 минут оформил столько же голевых действий, сколько Винисиус за последние 9 матчей.',
       imageUrl: '/facts/diomande.jpg',
-      accentColor: '#00e676', // Зеленый Спортинга
+      accentColor: '#00e676',
       stats: [
         { value: '20', label: 'МИНУТ' },
         { value: '9', label: 'МАТЧЕЙ ВИНИ' }
@@ -141,7 +125,7 @@ const LEAGUE_FACTS: Record<string, InterestingStatItem[]> = {
       teamName: 'Бавария',
       description: 'Кейн всего в одном матче от того, чтобы сравняться с рекордом Роналду по голам в матчах ЛЧ подряд.',
       imageUrl: '/facts/kane.jpg',
-      accentColor: '#fbbf24' // Золотой
+      accentColor: '#fbbf24'
     },
     {
       id: 'real-cska',
@@ -151,7 +135,7 @@ const LEAGUE_FACTS: Record<string, InterestingStatItem[]> = {
       teamName: 'Еврокубки',
       description: '«Реал» не смог забить лишь ЦСКА в 2018 году за последние 90 домашних матчей в еврокубках.',
       imageUrl: '/facts/real.jpg',
-      accentColor: '#c084fc', // Фиолетовый/Мадрид
+      accentColor: '#c084fc',
       stats: [
         { value: '90', label: 'МАТЧЕЙ' },
         { value: '1', label: 'БЕЗ ГОЛОВ' }
@@ -167,7 +151,7 @@ const LEAGUE_FACTS: Record<string, InterestingStatItem[]> = {
       teamName: 'Лига Чемпионов',
       description: '«Юнайтед» в четвёртый раз в истории проиграл матч ЛЧ, пропустив четыре гола.',
       imageUrl: '/facts/man-united.jpg',
-      accentColor: '#ef4444' // Красный МЮ
+      accentColor: '#ef4444'
     },
     {
       id: 'batrakov-record',
@@ -177,7 +161,7 @@ const LEAGUE_FACTS: Record<string, InterestingStatItem[]> = {
       teamName: 'Галатасарай',
       description: 'Батраков стал первым россиянином за 16 лет, забившим в 2 матчах ЛЧ подряд за иностранный клуб, и первым в целом после Антона Миранчука.',
       imageUrl: '/facts/batrakov.jpg',
-      accentColor: '#38bdf8', // Небесно-голубой
+      accentColor: '#38bdf8',
       stats: [
         { value: '16', label: 'ЛЕТ' },
         { value: '2', label: 'МАТЧА ПОДРЯД' }
@@ -302,7 +286,7 @@ export default function InterestingStatsWidget({ league = 'epl' }: InterestingSt
             {/* Контент: ЦИФРЫ И ТЕКСТ ПО ЦЕНТРУ/ВНИЗУ */}
             <div className="relative z-10 px-5 pb-5 mt-auto pointer-events-none flex flex-col justify-end h-full">
               
-              {/* Если это хайлайт (Тоттенхэм / Барса-ПСЖ) */}
+              {/* Если это хайлайт */}
               {current.type === 'highlight' && (
                 <div className="flex flex-col mb-3">
                   <div className="flex items-baseline gap-2.5 flex-wrap">
@@ -319,7 +303,7 @@ export default function InterestingStatsWidget({ league = 'epl' }: InterestingSt
                 </div>
               )}
 
-              {/* Если это классика (Тарковски) */}
+              {/* Если это классика */}
               {current.type === 'classic' && current.stats && (
                 <div className="flex flex-col gap-2 mb-4">
                   {current.stats.map((s, idx) => (
@@ -335,7 +319,7 @@ export default function InterestingStatsWidget({ league = 'epl' }: InterestingSt
                 </div>
               )}
 
-              {/* Если это рейтинг (Холанд) */}
+              {/* Если это рейтинг */}
               {current.type === 'ranking' && current.stats && (
                 <div className="flex flex-col gap-1.5 max-w-[260px] mb-4">
                   {current.stats.map((s, idx) => (
