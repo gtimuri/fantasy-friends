@@ -22,6 +22,38 @@ export interface InterestingStatItem {
 
 const LEAGUE_FACTS: Record<string, InterestingStatItem[]> = {
   epl: [
+    // 1. Антирекорд МЮ
+    {
+      id: 'man-united-streak',
+      type: 'highlight',
+      badge: 'Антирекорд',
+      headlineValue: 'ХУДШАЯ',
+      headlineUnit: 'СЕРИЯ',
+      playerName: 'Манчестер Юнайтед',
+      teamName: 'АПЛ',
+      description: '«МЮ» повторил худшую безвыигрышную серию клуба в 21-м веке – рекорд был установлен при ван Гале в 2015 году.',
+      imageUrl: '/facts/man-united_1.jpg',
+      accentColor: '#ef4444' // Красный
+    },
+    // 2. Худший игрок
+    {
+  id: 'gw-worst-performers',
+  type: 'ranking',
+  badge: 'Катастрофа тура',
+  playerName: 'Антисборная',
+  teamName: 'Худшие игроки',
+  description: 'Сразу 6 футболистов ушли в жесткий минус по итогам тура.',
+  imageUrl: '/facts/facepalm.jpg', // Добавь фото разочарованного игрока (например, Палмера)
+  accentColor: '#ef4444', // Красный цвет провала
+  stats: [
+    { label: 'Майк Пендерс', sub: 'Челси • 90 мин', value: '-2' },
+    { label: 'Оливье Боскальи', sub: 'Брайтон • 45 мин', value: '-2' },
+    { label: 'Марк Гехи', sub: 'Манчестер Сити • 45 мин', value: '-2' },
+    { label: 'В. Миколенко', sub: 'Эвертон • 74 мин', value: '-1' },
+    { label: 'Дж. Доннарумма', sub: 'Ман Сити • 90 мин', value: '-1' },
+    { label: 'Коул Палмер', sub: 'Челси • 80 мин', value: '-1' }
+  ]
+},
     {
       id: 'tottenham-chelsea',
       type: 'highlight',
@@ -319,18 +351,25 @@ export default function InterestingStatsWidget({ league = 'epl' }: InterestingSt
                 </div>
               )}
 
-              {/* Если это рейтинг */}
+             {/* Если это рейтинг */}
               {current.type === 'ranking' && current.stats && (
-                <div className="flex flex-col gap-1.5 max-w-[260px] mb-4">
+                <div className={`grid grid-cols-2 gap-1.5 w-full ${current.stats.length > 4 ? 'mb-2' : 'mb-3'}`}>
                   {current.stats.map((s, idx) => (
-                    <div key={idx} className="flex items-center justify-between border-b border-white/[0.08] pb-1.5">
-                      <div className="flex flex-col">
-                        {s.sub && <span className="text-[9px] font-bold text-zinc-400 leading-none mb-0.5">{s.sub}</span>}
-                        <span className={`text-[12px] font-black uppercase tracking-wide leading-tight ${idx === 2 ? 'text-white' : 'text-zinc-300'}`} style={idx === 2 ? { color: current.accentColor } : {}}>
+                    <div key={idx} className="flex items-center justify-between bg-black/50 backdrop-blur-md border border-white/[0.08] rounded-lg px-2 py-1 shadow-sm">
+                      <div className="flex flex-col min-w-0 mr-1.5">
+                        <span className="text-[9.5px] sm:text-[10px] font-black text-white uppercase tracking-wide truncate leading-tight">
                           {s.label}
                         </span>
+                        {s.sub && (
+                          <span className="text-[8px] font-bold text-zinc-400 truncate mt-0.5 leading-none">
+                            {s.sub}
+                          </span>
+                        )}
                       </div>
-                      <span className={`text-xl font-black tracking-tighter leading-none drop-shadow-sm ${idx === 2 ? 'text-white' : 'text-zinc-200'}`} style={idx === 2 ? { color: current.accentColor } : {}}>
+                      <span 
+                        className="text-sm sm:text-base font-black tracking-tighter shrink-0 drop-shadow-md"
+                        style={s.value.includes('-') ? { color: current.accentColor } : { color: 'white' }}
+                      >
                         {s.value}
                       </span>
                     </div>
@@ -339,21 +378,21 @@ export default function InterestingStatsWidget({ league = 'epl' }: InterestingSt
               )}
 
               {/* Подписи: Имя, Команда, Описание */}
-              <div className="border-t border-white/10 pt-3 mt-1">
+              <div className="border-t border-white/10 pt-2.5 mt-1.5">
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="text-[13px] font-black uppercase text-white tracking-wide drop-shadow-md">
+                  <span className="text-[12px] sm:text-[13px] font-black uppercase text-white tracking-wide drop-shadow-md">
                     {current.playerName}
                   </span>
                   {current.teamName && (
                     <>
-                      <span className="w-1 h-1 rounded-full bg-zinc-500" />
-                      <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">
+                      <span className="w-1 h-1 rounded-full bg-zinc-500 shrink-0" />
+                      <span className="text-[9px] sm:text-[10px] font-bold text-zinc-400 uppercase tracking-widest truncate">
                         {current.teamName}
                       </span>
                     </>
                   )}
                 </div>
-                <p className="text-[11px] text-zinc-300/90 leading-relaxed font-medium">
+                <p className="text-[10px] sm:text-[11px] text-zinc-300/90 leading-tight font-medium line-clamp-2">
                   {current.description}
                 </p>
               </div>
