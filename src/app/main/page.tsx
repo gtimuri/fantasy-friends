@@ -56,13 +56,16 @@ export default function MainPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             
             {/* 2. ЛИГА ЧЕМПИОНОВ */}
-            <div className="relative group overflow-hidden rounded-2xl bg-[#09101d] block shadow-xl transition-all duration-500 hover:scale-[1.02] hover:shadow-[0_0_30px_rgba(59,130,246,0.3)] border border-blue-500/30 hover:border-blue-500 cursor-pointer h-[200px]">
+            <Link 
+              href="/ucl/squad"
+              className="relative group overflow-hidden rounded-2xl bg-[#09101d] block shadow-xl transition-all duration-500 hover:scale-[1.02] hover:shadow-[0_0_30px_rgba(59,130,246,0.3)] border border-blue-500/30 hover:border-blue-500 cursor-pointer h-[200px]"
+              >
               <div className="absolute inset-0 bg-[url('/ucl-bg.png')] bg-cover bg-center group-hover:scale-110 transition-transform duration-700 ease-out opacity-40 group-hover:opacity-65" />
               <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/50 to-transparent" />
 
               <div className="absolute bottom-0 left-0 p-5 z-20 w-full">
                 <span className="text-[10px] font-black text-blue-400 uppercase tracking-widest block mb-1">
-                  Скоро
+                  Текущий сезон
                 </span>
                 <h3 className="text-xl md:text-2xl font-black text-white uppercase tracking-tight leading-none mb-1 drop-shadow-md">
                   Лига Чемпионов
@@ -71,7 +74,7 @@ export default function MainPage() {
                   Лучшие клубы Европы
                 </p>
               </div>
-            </div>
+            </Link>
 
             {/* 3. ПРЕДИКТЫ */}
             <Link 
@@ -83,7 +86,7 @@ export default function MainPage() {
 
               <div className="absolute bottom-0 left-0 p-5 z-20 w-full bg-gradient-to-t from-black/90 to-transparent">
                 <span className="text-[10px] font-black text-purple-400 uppercase tracking-widest block mb-1">
-                  АПЛ • Активно
+                  Активно
                 </span>
                 <h3 className="text-xl md:text-2xl font-black text-white uppercase tracking-tight leading-none mb-1">
                   Предикты

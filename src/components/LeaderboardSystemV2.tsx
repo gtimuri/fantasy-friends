@@ -50,12 +50,14 @@ interface RankingRow {
   roundPoints: number;
   totalPoints: number;
   rank: number;
+  hasBallonDorBonus: boolean;
 }
 
 interface RankingDataset {
   teams: TeamRow[];
   squads: SquadRow[];
   profiles: Record<string, ProfileRow>;
+  ballonDorWinners: Set<string>;
 }
 
 interface CurrentGameweeks {
@@ -214,11 +216,6 @@ function buildRankings(
     }
   }
 
-  // "За тур" means the most recent round for which scoring data exists.
-  // This avoids showing a newly-opened current GW as 0 immediately after
-  // the product advances is_current to the next round.
-  // If a competition has not scored yet (e.g. UCL before kickoff), fall
-  // back to current metadata and then to the latest available snapshot.
   const targetGameweek: Record<LeagueKey, number> = {
     epl:
       latestScoredGameweek.epl ||
@@ -281,6 +278,7 @@ function buildRankings(
         roundPoints,
         totalPoints,
         rank: 0,
+        hasBallonDorBonus: dataset.ballonDorWinners.has(userId),
       };
     })
     .sort((a, b) => {
@@ -470,12 +468,11 @@ function TopHero({
           <Avatar row={row} size={compact ? 'md' : 'lg'} />
         </div>
 
-        <div
-          className={`mt-3 max-w-full truncate font-black text-white ${
-            compact ? 'text-xs' : 'text-sm'
-          }`}
-        >
-          {row.userName}
+        <div className={`mt-3 max-w-full font-black text-white flex items-center justify-center gap-1.5 ${compact ? 'text-xs' : 'text-sm'}`}>
+          <span className="truncate">{row.userName}</span>
+          {row.hasBallonDorBonus && (
+            <img src="/ballon-dor.png" alt="Золотой мяч" className="w-3.5 h-3.5 object-contain shrink-0 drop-shadow-[0_0_5px_rgba(245,158,11,0.6)]" title="Угадал обладателя Золотого мяча (+5 очков)" />
+          )}
         </div>
 
         <div
@@ -560,8 +557,11 @@ function MyPosition({
                 {row.rank}
               </div>
               <Avatar row={row} size="sm" />
-              <div className="min-w-0 truncate text-sm font-black text-white">
-                {row.userName}
+              <div className="min-w-0 flex items-center gap-1.5 text-sm font-black text-white">
+                <span className="truncate">{row.userName}</span>
+                {row.hasBallonDorBonus && (
+                  <img src="/ballon-dor.png" alt="Золотой мяч" className="w-3.5 h-3.5 object-contain shrink-0 drop-shadow-[0_0_5px_rgba(245,158,11,0.6)]" title="Угадал обладателя Золотого мяча (+5 очков)" />
+                )}
               </div>
             </div>
 
@@ -659,10 +659,13 @@ function RankingItem({
         </div>
         <div className="flex min-w-0 items-center gap-3">
           <Avatar row={row} size="sm" />
-          <div className="min-w-0 truncate text-sm font-bold text-white">
-            {row.userName}
+          <div className="min-w-0 flex items-center gap-1.5 text-sm font-bold text-white">
+            <span className="truncate">{row.userName}</span>
+            {row.hasBallonDorBonus && (
+              <img src="/ballon-dor.png" alt="Золотой мяч" className="w-3.5 h-3.5 object-contain shrink-0 drop-shadow-[0_0_5px_rgba(245,158,11,0.6)]" title="Угадал обладателя Золотого мяча (+5 очков)" />
+            )}
             {isMe && (
-              <span className="ml-2 text-[10px] font-black text-emerald-300">
+              <span className="text-[10px] font-black text-emerald-300 shrink-0">
                 (Вы)
               </span>
             )}
@@ -718,10 +721,13 @@ function RankingItem({
           </div>
           <Avatar row={row} size="sm" />
           <div className="min-w-0 flex-1">
-            <div className="truncate text-sm font-black text-white">
-              {row.userName}
+            <div className="flex items-center gap-1.5 text-sm font-black text-white">
+              <span className="truncate">{row.userName}</span>
+              {row.hasBallonDorBonus && (
+                <img src="/ballon-dor.png" alt="Золотой мяч" className="w-3.5 h-3.5 object-contain shrink-0 drop-shadow-[0_0_5px_rgba(245,158,11,0.6)]" title="Угадал обладателя Золотого мяча (+5 очков)" />
+              )}
               {isMe && (
-                <span className="ml-1 text-[10px] text-emerald-300">
+                <span className="text-[10px] text-emerald-300 shrink-0">
                   (Вы)
                 </span>
               )}
@@ -972,6 +978,7 @@ export default function LeaderboardSystemV2() {
     teams: [],
     squads: [],
     profiles: {},
+    ballonDorWinners: new Set()
   });
   const [currentGameweeks, setCurrentGameweeks] = useState<CurrentGameweeks>({
     epl: null,
@@ -1017,7 +1024,7 @@ export default function LeaderboardSystemV2() {
         if (!alive) return;
         setCurrentUserId(session.user.id);
 
-        const [teamsResult, squadsResult, membershipsResult, gameweeksResult] =
+        const [teamsResult, squadsResult, membershipsResult, gameweeksResult, bdpResult] =
           await Promise.all([
             supabase
               .from('user_teams')
@@ -1040,6 +1047,10 @@ export default function LeaderboardSystemV2() {
               .select('id, league, season_id, is_current')
               .eq('is_current', true)
               .limit(20),
+            supabase
+              .from('ballon_dor_predictions')
+              .select('user_id')
+              .eq('is_correct', true)
           ]);
 
         if (teamsResult.error) throw teamsResult.error;
@@ -1099,9 +1110,11 @@ export default function LeaderboardSystemV2() {
             );
           }
         }
+        
+        const ballonDorWinners = new Set(((bdpResult.data || []) as any[]).map(r => r.user_id));
 
         if (!alive) return;
-        setGlobalDataset({ teams, squads, profiles });
+        setGlobalDataset({ teams, squads, profiles, ballonDorWinners });
         setCurrentGameweeks(resolvedCurrentGameweeks);
         setPrivateLeagues(memberships);
       } catch (error: any) {
@@ -1165,11 +1178,11 @@ export default function LeaderboardSystemV2() {
       );
 
       if (memberIds.length === 0) {
-        setPrivateDataset({ teams: [], squads: [], profiles: {} });
+        setPrivateDataset({ teams: [], squads: [], profiles: {}, ballonDorWinners: new Set() });
         return;
       }
 
-      const [teamsResult, squadsResult, profilesResult] = await Promise.all([
+      const [teamsResult, squadsResult, profilesResult, bdpResult] = await Promise.all([
         supabase
           .from('user_teams')
           .select('user_id, league, total_points, team_name')
@@ -1188,6 +1201,11 @@ export default function LeaderboardSystemV2() {
           .from('profiles')
           .select('id, nickname, avatar_url')
           .in('id', memberIds),
+        supabase
+          .from('ballon_dor_predictions')
+          .select('user_id')
+          .in('user_id', memberIds)
+          .eq('is_correct', true)
       ]);
 
       if (teamsResult.error) throw teamsResult.error;
@@ -1198,17 +1216,20 @@ export default function LeaderboardSystemV2() {
       for (const profile of (profilesResult.data || []) as ProfileRow[]) {
         profiles[profile.id] = profile;
       }
+      
+      const ballonDorWinners = new Set(((bdpResult.data || []) as any[]).map(r => r.user_id));
 
       setPrivateDataset({
         teams: (teamsResult.data || []) as TeamRow[],
         squads: (squadsResult.data || []) as SquadRow[],
         profiles,
+        ballonDorWinners
       });
     } catch (error: any) {
       setErrorText(
         error?.message || 'Не удалось загрузить выбранную приватную лигу.'
       );
-      setPrivateDataset({ teams: [], squads: [], profiles: {} });
+      setPrivateDataset({ teams: [], squads: [], profiles: {}, ballonDorWinners: new Set() });
     } finally {
       setLoadingPrivate(false);
     }

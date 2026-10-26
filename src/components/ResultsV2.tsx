@@ -223,7 +223,6 @@ function PitchLine({ players, className, onPlayerClick, lineIndex = 0 }: { playe
       {players.map((player, idx) => (
         <div 
           key={player.id} 
-          style={{ animation: `chipFadeIn 0.4s ease-out ${(lineIndex * 0.15) + (idx * 0.05)}s both` }}
         >
           <PlayerChip player={player} onClick={onPlayerClick} />
         </div>
@@ -252,7 +251,6 @@ function ResultsBench({ bench, onPlayerClick }: { bench: ResultsFixture['bench']
             key={player.id} 
             title={player.team ? `${player.name} · ${player.team}` : player.name} 
             onClick={() => onPlayerClick?.(player)}
-            style={{ animation: `chipFadeIn 0.4s ease-out ${0.5 + (index * 0.1)}s both` }}
           >
             <div className="benchPosition">{getRuPosition(player.position)}</div>
             <div className="benchPlayer">
@@ -275,55 +273,130 @@ function ResultsBench({ bench, onPlayerClick }: { bench: ResultsFixture['bench']
   );
 }
 
-function RoundKeyPlayers({ starters, bench }: { starters: ResultsPlayer[]; bench: ResultsFixture['bench']; }) {
-  const playersWithPoints = starters.filter(p => p.points !== null);
-  const bestPlayer = playersWithPoints.reduce<ResultsPlayer | null>((best, player) => {
-    if (!best) return player;
-    return (player.points ?? -Infinity) > (best.points ?? -Infinity) ? player : best;
-  }, null);
+// НОВЫЙ КОМПОНЕНТ ДЛЯ ТОП ИГРОКОВ (в стиле таблицы рейтинга)
+function RoundTopPerformers({ players, onPlayerClick }: { players: ResultsPlayer[]; onPlayerClick?: (player: ResultsPlayer) => void; }) {
+  if (!players || !players.length) return null;
 
-  const captain = starters.find(p => p.captain);
+  return (
+    <section className="rankingSection mt-4">
+      <div className="rankingSectionHeader">
+        <div><span className="sectionEyebrow">Герои тура</span></div>
+      </div>
+      <div className="rankingRows">
+        {players.map((player, index) => (
+          <button 
+            type="button" 
+            key={`top-${player.id}`} 
+            className="rankingRow" 
+            onClick={() => onPlayerClick?.(player)}
+          >
+            <span className="rankingPlace" style={{ color: '#00e676' }}>{index + 1}</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+              <img 
+                src={`/players/${player.id}.png`} 
+                alt={player.name} 
+                style={{ width: '28px', height: '28px', borderRadius: '50%', objectFit: 'cover', background: 'rgba(255,255,255,0.05)', flexShrink: 0 }}
+                onError={(e) => { e.currentTarget.src = '/players/default.png'; }} 
+              />
+              <span className="rankingName" style={{ flex: 1 }}>
+                <span className="rankingNameLine"><strong>{player.name.split(' ').pop()}</strong></span>
+                <span className="rankingMeta">{player.team || getRuPosition(player.position)}</span>
+              </span>
+            </div>
+            <strong className="rankingTotal">{formatPoints(player.points)}</strong>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function RoundKeyPlayers({
+  starters,
+  bench,
+}: {
+  starters: ResultsPlayer[];
+  bench: ResultsBenchPlayer[];
+}) {
+  const playersWithPoints = starters.filter((player) => player.points !== null);
+  const bestPlayer = playersWithPoints.reduce<ResultsPlayer | null>(
+    (best, player) => {
+      if (!best) return player;
+      return (player.points ?? -Infinity) > (best.points ?? -Infinity)
+        ? player
+        : best;
+    },
+    null,
+  );
+  const captain = starters.find((player) => player.captain);
   const captainRaw = captain?.points ?? null;
   const captainContribution = captainRaw === null ? null : captainRaw * 2;
-  const benchContribution = bench.reduce((sum, player) => sum + (player.countedPoints ?? 0), 0);
+  const benchContribution = bench.reduce(
+    (sum, player) => sum + (player.countedPoints ?? 0),
+    0,
+  );
 
   return (
     <section className="keyPlayersSection">
       <div className="sectionHeading">
-        <div><span className="sectionEyebrow">Ключевые игроки</span><strong>Кто сделал тур</strong></div>
+        <div>
+          <span className="sectionEyebrow">Ключевые игроки</span>
+          <strong>Главные события состава</strong>
+        </div>
       </div>
       <div className="keyPlayersGrid">
         <div className="keyPlayerCard">
-          <span className="keyPlayerLabel">Лучший игрок</span><strong>{bestPlayer?.name ?? '—'}</strong>
-          <span className="keyPlayerValue">{formatPoints(bestPlayer?.points ?? null)} очков</span>
+          <span className="keyPlayerLabel">Лучший игрок</span>
+          <strong>{bestPlayer?.name ?? '—'}</strong>
+          <span className="keyPlayerValue">
+            {formatPoints(bestPlayer?.points ?? null)} очк.
+          </span>
         </div>
         <div className="keyPlayerCard">
-          <span className="keyPlayerLabel">Капитан</span><strong>{captain?.name ?? '—'}</strong>
-          <span className="keyPlayerValue">{captainRaw === null ? '—' : `${formatPoints(captainRaw)} → ${formatPoints(captainContribution)}`}</span>
+          <span className="keyPlayerLabel">Капитан</span>
+          <strong>{captain?.name ?? '—'}</strong>
+          <span className="keyPlayerValue">
+            {formatPoints(captain?.points ?? null)} очк.
+          </span>
         </div>
         <div className="keyPlayerCard">
-          <span className="keyPlayerLabel">Скамейка</span><strong>{formatSignedPoints(benchContribution)}</strong>
-          <span className="keyPlayerValue">в итог состава</span>
+          <span className="keyPlayerLabel">Вклад скамейки</span>
+          <strong>{formatSignedPoints(benchContribution)}</strong>
+          <span className="keyPlayerValue">в зачёт</span>
         </div>
       </div>
     </section>
   );
 }
 
-function RoundMatches({ matches }: { matches: ResultsFixture['playedMatches']; }) {
+function RoundMatches({ matches }: { matches: ResultsPlayedMatch[] }) {
   if (!matches.length) return null;
+
   return (
     <section className="matchesSection">
       <div className="sectionHeading">
-        <div><span className="sectionEyebrow">Матчи тура</span><strong>Сыгранные матчи</strong></div>
+        <div>
+          <span className="sectionEyebrow">Матчи тура</span>
+          <strong>Сыгранные матчи</strong>
+        </div>
         <span className="matchesCount">{matches.length}</span>
       </div>
       <div className="matchesGrid">
         {matches.map((match, index) => (
           <div className="matchCard" key={`${match.home}-${match.away}-${match.date}-${index}`}>
             <div className="matchTeams">
-              <div className="matchTeamRow">{match.homeLogo && <img src={match.homeLogo} alt="" className="teamLogoMini" />}<span>{match.home}</span></div>
-              <div className="matchTeamRow">{match.awayLogo && <img src={match.awayLogo} alt="" className="teamLogoMini" />}<span>{match.away}</span></div>
+              <div className="matchTeamRow">
+                {match.homeLogo && (
+                  <img src={match.homeLogo} alt="" className="teamLogoMini" />
+                )}
+                <span>{match.home}</span>
+              </div>
+              <div className="matchTeamRow">
+                {match.awayLogo && (
+                  <img src={match.awayLogo} alt="" className="teamLogoMini" />
+                )}
+                <span>{match.away}</span>
+              </div>
             </div>
             <strong className="matchScore">{match.score}</strong>
             <span className="matchDate">{match.date}</span>
@@ -429,6 +502,67 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
   const [selectedNickname, setSelectedNickname] = useState(fixture.manager.nickname);
   const [selectedCardPlayer, setSelectedCardPlayer] = useState<ResultsPlayer | null>(null);
   const [fullPlayerData, setFullPlayerData] = useState<any>(null);
+
+  // --- НОВОЕ СОСТОЯНИЕ: Топ-5 игроков всего тура ---
+  const [topOverallPlayers, setTopOverallPlayers] = useState<ResultsPlayer[]>([]);
+
+  // --- НОВЫЙ ЭФФЕКТ: Загружаем топ-5 со всех матчей тура ---
+  useEffect(() => {
+    async function fetchTopOverall() {
+      const leagueConfig = getLeagueConfig(fixture.league);
+      
+      // КОСТЫЛЬ ДЛЯ ЛЧ: Если ID тура > 100 (например, 101), превращаем его в реальный тур (1)
+      const actualRound = fixture.league === 'ucl' && fixture.round.id > 100 
+        ? fixture.round.id % 100 
+        : fixture.round.id;
+
+      // 1. Ищем ID матчей (fixtures) для текущего тура
+      const { data: roundFixtures } = await supabase
+        .from('fixtures')
+        .select('id')
+        .eq('season_id', leagueConfig.seasonId)
+        .eq('round', actualRound); // <-- ТЕПЕРЬ ИЩЕМ ПО ПРАВИЛЬНОМУ НОМЕРУ
+
+      if (!roundFixtures || roundFixtures.length === 0) return;
+      const fixtureIds = roundFixtures.map(f => f.id);
+
+      // 2. Достаем 5 лучших игроков по очкам за эти матчи
+      const { data: topStats } = await supabase
+        .from('player_match_stats')
+        .select(`
+          player_id,
+          points_earned,
+          players (
+            id, name, position, team_id,
+            teams (name)
+          )
+        `)
+        .in('fixture_id', fixtureIds)
+        .order('points_earned', { ascending: false })
+        .limit(5);
+
+      if (topStats) {
+        const mapped: ResultsPlayer[] = topStats.map((s: any) => {
+          // Защита от разных структур вложенности Supabase
+          const p = Array.isArray(s.players) ? s.players[0] : s.players;
+          const t = p?.teams;
+          const teamName = Array.isArray(t) ? t[0]?.name : t?.name;
+
+          return {
+            id: p?.id || s.player_id,
+            name: p?.name || 'Неизвестно',
+            position: p?.position || 'MID',
+            teamId: p?.team_id || 0,
+            team: teamName,
+            points: s.points_earned,
+          };
+        });
+        setTopOverallPlayers(mapped);
+      }
+    }
+    
+    fetchTopOverall();
+  }, [fixture.round.id, fixture.league]);
 
   useEffect(() => {
     let cancelled = false;
@@ -599,7 +733,7 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
     <main className="resultsPage">
       <header className="pageHeader">
         <div>
-          <p className="eyebrow">Fantasy &amp; Friends</p>
+          <p className="eyebrow">Fantasy & Friends</p>
           <h1>Итоги тура</h1>
         </div>
 
@@ -624,7 +758,7 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
             players={activeStarters}
             onPlayerClick={setSelectedCardPlayer}
           />
-          
+
           <ResultsBench 
             bench={activeBench} 
             onPlayerClick={(benchPlayer) =>
@@ -638,7 +772,9 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
               })
             }
           />
-          
+
+          {/* УДАЛЕН БЛОК ТОП-5 ИЗ ЛЕВОЙ КОЛОНКИ */}
+
           <RoundKeyPlayers
             starters={activeStarters}
             bench={activeBench}
@@ -655,6 +791,12 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
             fixture={fixture}
             selectedNickname={selectedNickname}
             onSelectNickname={setSelectedNickname}
+          />
+          
+          {/* ТОП-5 ВСЕГО ТУРА ПОД УЧАСТНИКАМИ (ОСТАЕТСЯ ЗДЕСЬ) */}
+          <RoundTopPerformers 
+            players={topOverallPlayers}
+            onPlayerClick={setSelectedCardPlayer}
           />
         </div>
       </div>
@@ -711,11 +853,6 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
             #080b0a;
           color: #f6f7f6;
         }
-
-        /* 
-          УДАЛЕН вредный блок 'button { font: inherit; }', 
-          который ломал шрифты Tailwind 
-        */
           
         /* ЦВЕТА И СВЕЧЕНИЕ ДЛЯ ОЧКОВ */
         .pts-null {
@@ -757,17 +894,6 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
         @keyframes overlayFadeIn {
           from { opacity: 0; }
           to { opacity: 1; }
-        }
-
-        @keyframes chipFadeIn {
-          from { 
-            opacity: 0; 
-            transform: translateY(15px); 
-          }
-          to { 
-            opacity: 1; 
-            transform: translateY(0); 
-          }
         }
 
         .resultsPage {

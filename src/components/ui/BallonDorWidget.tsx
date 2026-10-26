@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { createClient } from '@supabase/supabase-js';
-import { Check, Loader2, Sparkles, Clock, X } from 'lucide-react';
+import { Check, Loader2, Sparkles, Clock, X, Trophy } from 'lucide-react';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -103,8 +103,11 @@ export function BallonDorWidget() {
     );
   }
 
+  // Проверяем, угадал ли пользователь Харри Кейна
+  const isWinner = savedName?.toLowerCase() === 'харри кейн';
+
   return (
-    <div className="relative w-full mt-6 sm:mt-12">
+    <div className="relative w-full mt-6 sm:mt-12 group">
       
       {/* Внутренняя карточка с фоном и свечениями */}
       <div className="relative overflow-hidden bg-[#0c1015] backdrop-blur-xl p-6 sm:p-8 rounded-3xl border border-[#f8b500]/20 shadow-[0_0_40px_rgba(248,181,0,0.08)] min-h-[220px] flex items-center justify-center">
@@ -124,41 +127,56 @@ export function BallonDorWidget() {
           </div>
 
           <p className="text-xs sm:text-sm text-zinc-400 font-medium leading-relaxed mb-6 max-w-sm">
-            Кто заберет главную награду? Выбери имя футболиста. Если угадаешь — получишь{' '}
+            Главная награда разыграна! Победители получают свои{' '}
             <span className="text-[#f8b500] font-black drop-shadow-[0_0_8px_rgba(248,181,0,0.6)] whitespace-nowrap">
               +5 бонусных баллов
             </span>{' '}
-            к рейтингу!
+            к глобальному рейтингу!
           </p>
 
           {/* Состояние: Выбор сделан */}
           {savedName ? (
-            <div className="flex items-center justify-center gap-4 bg-gradient-to-r from-[#f8b500]/10 to-transparent border border-[#f8b500]/30 p-4 rounded-2xl w-full relative overflow-hidden text-left mx-auto">
-              <div className="absolute left-0 top-0 bottom-0 w-1 bg-[#f8b500] shadow-[0_0_15px_rgba(248,181,0,1)]" />
-              <div className="w-10 h-10 rounded-full bg-[#f8b500]/20 flex items-center justify-center shrink-0 border border-[#f8b500]/40">
-                <Check className="w-5 h-5 text-[#f8b500]" />
+            isWinner ? (
+              // Плашка для победителей
+              <div className="flex items-center justify-center gap-4 bg-gradient-to-r from-[#00e676]/10 to-transparent border border-[#00e676]/30 p-4 rounded-2xl w-full relative overflow-hidden text-left mx-auto shadow-[0_0_20px_rgba(0,230,118,0.15)]">
+                <div className="absolute left-0 top-0 bottom-0 w-1 bg-[#00e676] shadow-[0_0_15px_rgba(0,230,118,1)]" />
+                <div className="w-10 h-10 rounded-full bg-[#00e676]/20 flex items-center justify-center shrink-0 border border-[#00e676]/40">
+                  <Check className="w-5 h-5 text-[#00e676]" />
+                </div>
+                <div>
+                  <span className="text-[10px] text-[#00e676]/80 font-black uppercase tracking-widest block mb-0.5">Золотой мяч забрал Харри Кейн</span>
+                  <span className="text-sm font-black text-[#00e676] tracking-wide">Поздравляем! Твои +5 очков начислены 🎉</span>
+                </div>
               </div>
-              <div>
-                <span className="text-[10px] text-[#f8b500]/80 font-black uppercase tracking-widest block mb-0.5">Твой выбор зафиксирован:</span>
-                <span className="text-lg font-black text-[#f8b500] tracking-wide">{savedName}</span>
+            ) : (
+              // Плашка для тех, кто не угадал
+              <div className="flex items-center justify-center gap-4 bg-zinc-900/80 border border-zinc-700/50 p-4 rounded-2xl w-full relative overflow-hidden text-left mx-auto">
+                <div className="absolute left-0 top-0 bottom-0 w-1 bg-zinc-600" />
+                <div className="w-10 h-10 rounded-full bg-zinc-800 flex items-center justify-center shrink-0 border border-zinc-600">
+                  <Trophy className="w-4 h-4 text-zinc-500" />
+                </div>
+                <div>
+                  <span className="text-[10px] text-zinc-400 font-black uppercase tracking-widest block mb-0.5">Мяч забрал Кейн (твой выбор: {savedName})</span>
+                  <span className="text-sm font-bold text-zinc-300 tracking-wide">Спасибо за участие! Жди новые ивенты 🤫</span>
+                </div>
               </div>
-            </div>
+            )
           ) : isDeadlinePassed ? (
             
-            /* Состояние: Дедлайн прошел */
+            /* Состояние: Дедлайн прошел, а юзер не голосовал */
             <div className="flex items-center justify-center gap-4 bg-zinc-900/80 border border-zinc-700/50 p-4 rounded-2xl w-full text-left mx-auto">
               <div className="w-10 h-10 rounded-full bg-zinc-800 flex items-center justify-center shrink-0 border border-zinc-600">
                 <Clock className="w-5 h-5 text-zinc-400" />
               </div>
               <div>
                 <span className="text-base font-black text-zinc-300 tracking-wide block">Голосование завершено</span>
-                <span className="text-xs text-zinc-500 font-bold">Дедлайн прошел</span>
+                <span className="text-xs text-zinc-500 font-bold">Победителем стал Харри Кейн</span>
               </div>
             </div>
             
           ) : (
             
-            /* Состояние: Форма выбора */
+            /* Состояние: Форма выбора (на случай если мы сдвинем дедлайн в будущем) */
             <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row justify-center gap-3 w-full relative z-40">
               
               {isCustom ? (
@@ -227,21 +245,21 @@ export function BallonDorWidget() {
         </div>
       </div>
 
-      {/* 3D Картинка Месси */}
-      <div className="hidden lg:block absolute -left-4 md:-left-6 bottom-0 z-20 pointer-events-none">
+      {/* 3D Картинка Харри Кейна (СЛЕВА) */}
+      <div className="hidden md:block absolute left-0 lg:-left-4 bottom-0 z-30 pointer-events-none transition-transform duration-700 group-hover:scale-[1.02] origin-bottom">
         <img 
-          src="/messi.png" 
-          alt="Лионель Месси" 
-          className="h-[300px] md:h-[380px] w-auto object-contain object-bottom drop-shadow-[25px_20px_30px_rgba(0,0,0,0.6)] filter brightness-105" 
+          src="/kane_1.png" 
+          alt="Харри Кейн" 
+          className="h-[340px] md:h-[430px] w-auto object-contain object-bottom drop-shadow-[25px_20px_30px_rgba(0,0,0,0.8)] filter brightness-105" 
         />
       </div>
 
-      {/* 3D Картинка Роналду */}
-      <div className="hidden lg:block absolute -right-2 md:right-0 bottom-0 z-30 pointer-events-none">
+      {/* 3D Картинка Харри Кейна (СПРАВА) */}
+      <div className="hidden md:block absolute right-0 lg:-right-4 bottom-0 z-30 pointer-events-none transition-transform duration-700 group-hover:scale-[1.02] origin-bottom">
         <img 
-          src="/ronaldo.png" 
-          alt="Криштиану Роналду" 
-          className="h-[340px] md:h-[420px] w-auto object-contain object-bottom drop-shadow-[-25px_20px_30px_rgba(0,0,0,0.8)] filter brightness-110" 
+          src="/kane.png" 
+          alt="Харри Кейн" 
+          className="h-[340px] md:h-[430px] w-auto object-contain object-bottom drop-shadow-[-25px_20px_30px_rgba(0,0,0,0.8)] filter brightness-105" 
         />
       </div>
 
