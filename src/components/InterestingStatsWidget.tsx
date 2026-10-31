@@ -22,76 +22,31 @@ export interface InterestingStatItem {
 
 const LEAGUE_FACTS: Record<string, InterestingStatItem[]> = {
   epl: [
-    // 1. Антирекорд МЮ
-    {
-      id: 'man-united-streak',
-      type: 'highlight',
-      badge: 'Антирекорд',
-      headlineValue: 'ХУДШАЯ',
-      headlineUnit: 'СЕРИЯ',
-      playerName: 'Манчестер Юнайтед',
-      teamName: 'АПЛ',
-      description: '«МЮ» повторил худшую безвыигрышную серию клуба в 21-м веке – рекорд был установлен при ван Гале в 2015 году.',
-      imageUrl: '/facts/man-united_1.jpg',
-      accentColor: '#ef4444' // Красный
-    },
-    // 2. Худший игрок
-    {
-  id: 'gw-worst-performers',
-  type: 'ranking',
-  badge: 'Катастрофа тура',
-  playerName: 'Антисборная',
-  teamName: 'Худшие игроки',
-  description: 'Сразу 6 футболистов ушли в жесткий минус по итогам тура.',
-  imageUrl: '/facts/facepalm.jpg', // Добавь фото разочарованного игрока (например, Палмера)
-  accentColor: '#ef4444', // Красный цвет провала
-  stats: [
-    { label: 'Майк Пендерс', sub: 'Челси • 90 мин', value: '-2' },
-    { label: 'Оливье Боскальи', sub: 'Брайтон • 45 мин', value: '-2' },
-    { label: 'Марк Гехи', sub: 'Манчестер Сити • 45 мин', value: '-2' },
-    { label: 'В. Миколенко', sub: 'Эвертон • 74 мин', value: '-1' },
-    { label: 'Дж. Доннарумма', sub: 'Ман Сити • 90 мин', value: '-1' },
-    { label: 'Коул Палмер', sub: 'Челси • 80 мин', value: '-1' }
-  ]
+    // 1. Арсенал завтра
+   {
+  id: 'arteta-away-record',
+  type: 'highlight',
+  badge: 'Интересная статистика',
+  headlineValue: '19',
+  headlineUnit: 'КЛУБОВ',
+  playerName: 'Микель Артета',
+  teamName: 'Арсенал',
+  description: 'Уже обыграл Артета в АПЛ на выезде, помимо «Ливерпуля» и «Ман Сити».',
+  imageUrl: '/facts/arteta-away.jpg',
+  accentColor: '#ef4444'
 },
     {
-      id: 'tottenham-chelsea',
-      type: 'highlight',
-      badge: 'Сенсация',
-      headlineValue: 'СНОВА',
-      headlineUnit: 'ПОБЕДА',
-      playerName: 'Тоттенхэм',
-      teamName: 'АПЛ',
-      description: '«Тоттенхэм» в гостях неожиданно обыграл «Челси» – это всего лишь вторая победа клуба в АПЛ в этом сезоне.',
-      imageUrl: '/facts/tottenham.jpg',
-      accentColor: '#7f7e8d' 
-    },
-    {
-      id: 'chelsea-streak',
-      type: 'highlight',
-      badge: 'Кризис',
-      headlineValue: '8',
-      headlineUnit: 'МЕСЯЦЕВ',
-      playerName: 'Челси',
-      teamName: 'АПЛ',
-      description: '«Челси» не выигрывал три матча АПЛ подряд уже восемь месяцев.',
-      imageUrl: '/facts/chelsea.jpg',
-      accentColor: '#38bdf8'
-    },
-    {
-      id: 'arsenal-title-race',
-      type: 'classic',
-      badge: 'Гонка за титулом',
-      playerName: 'Арсенал',
-      teamName: 'АПЛ',
-      description: '«Арсенал» сравнялся с «Сити» по очкам в таблице АПЛ! Оба гола забили центральные защитники «канониров».',
-      imageUrl: '/facts/arsenal.jpg',
-      accentColor: '#ef4444',
-      stats: [
-        { value: '=', label: 'ОЧКОВ С СИТИ' },
-        { value: '2', label: 'ГОЛА ЗАЩИТНИКОВ' }
-      ]
-    }
+  id: 'haaland-ballon-dor-absence',
+  type: 'highlight',
+  badge: 'Неожиданный факт',
+  headlineValue: '3',
+  headlineUnit: 'ЦЕРЕМОНИИ',
+  playerName: 'Эрлинг Холанд',
+  teamName: 'Манчестер Сити',
+  description: 'После второго места вслед за Месси в 2023 году Холанд пропустил все три следующие церемонии вручения «Золотого мяча».',
+  imageUrl: '/facts/haaland-ballon-dor.jpg',
+  accentColor: '#fbbf24'
+}
   ],
   ucl: [
     {
