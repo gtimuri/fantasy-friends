@@ -184,10 +184,10 @@ export default function InterestingStatsWidget({ league = 'epl' }: InterestingSt
         </div>
         <div className="flex flex-col justify-center">
           <h3 className="text-xs sm:text-sm font-black uppercase tracking-wider text-white">
-            Перед свистком
+            После свистка
           </h3>
           <p className="text-[10px] text-zinc-500 font-medium mt-0.5">
-            Ключевые цифры и расклады на тур
+            Ключевые цифры и расклады за прошедший тур
           </p>
         </div>
       </div>
