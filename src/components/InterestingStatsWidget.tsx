@@ -22,136 +22,115 @@ export interface InterestingStatItem {
 
 const LEAGUE_FACTS: Record<string, InterestingStatItem[]> = {
   epl: [
-    // 1. Арсенал завтра
+    // Гостевые победы Микеля Артеты
    {
   id: 'arteta-away-record',
   type: 'highlight',
-  badge: 'Интересная статистика',
+  badge: 'Гостевой рекорд',
   headlineValue: '19',
   headlineUnit: 'КЛУБОВ',
   playerName: 'Микель Артета',
   teamName: 'Арсенал',
-  description: 'Уже обыграл Артета в АПЛ на выезде, помимо «Ливерпуля» и «Ман Сити».',
+  description: 'Артета уже добивался гостевых побед над 19 клубами АПЛ. Победа на «Энфилде» позволит расширить этот список.',
   imageUrl: '/facts/arteta-away.jpg',
   accentColor: '#ef4444'
 },
     {
   id: 'haaland-ballon-dor-absence',
   type: 'highlight',
-  badge: 'Неожиданный факт',
+  badge: 'За пределами поля',
   headlineValue: '3',
   headlineUnit: 'ЦЕРЕМОНИИ',
   playerName: 'Эрлинг Холанд',
   teamName: 'Манчестер Сити',
-  description: 'После второго места вслед за Месси в 2023 году Холанд пропустил все три следующие церемонии вручения «Золотого мяча».',
+  description: 'После второго места вслед за Лионелем Месси в 2023 году норвежец не посетил ни одной из трёх следующих церемоний.',
   imageUrl: '/facts/haaland-ballon-dor.jpg',
   accentColor: '#fbbf24'
 }
   ],
   ucl: [
     {
-      id: 'foden-record-21',
+      id: 'ucl-gw4-top-captain',
       type: 'classic',
-      badge: 'Абсолютный рекорд',
-      playerName: 'Фил Фоден',
-      teamName: 'Манчестер Сити',
-      description: 'Фоден уничтожил АЕК: набрал 21 фэнтези-очко за один матч — лучший показатель среди всех игроков лч.',
-      imageUrl: '/facts/foden.jpg',
-      accentColor: '#38bdf8',
-      stats: [
-        { value: '21', label: 'ФЭНТЕЗИ ОЧКО' },
-        { value: '3', label: 'ГОЛА' },
-        { value: '1', label: 'АССИСТ' }
-      ]
-    },
-    {
-      id: 'barcelona-18-conceded',
-      type: 'highlight',
-      badge: 'Антирекорд',
-      headlineValue: '18',
-      headlineUnit: 'МАТЧЕЙ',
-      playerName: 'Барселона',
-      teamName: 'Лига Чемпионов',
-      description: '«Барселона» пропускает 18 матчей ЛЧ подряд – это худшая серия среди испанских клубов.',
-      imageUrl: '/facts/barcelona.jpg',
-      accentColor: '#f87171'
-    },
-    {
-      id: 'bayern-40-home',
-      type: 'highlight',
-      badge: 'Домашняя крепость',
-      headlineValue: '40',
-      headlineUnit: 'МАТЧЕЙ',
-      playerName: 'Бавария',
-      teamName: 'Мюнхен',
-      description: '«Бавария» не проигрывает дома на общем этапе ЛЧ уже 40 матчей подряд – фантастическая серия длится с декабря 2013 года.',
-      imageUrl: '/facts/bayern.jpg',
-      accentColor: '#dc052d'
-    },
-    {
-      id: 'diomande-vs-vini',
-      type: 'classic',
-      badge: 'Эффективность',
-      playerName: 'Ян Диоманде',
+      badge: 'Выбор менеджеров',
+      playerName: 'Килиан Мбаппе',
       teamName: 'Реал Мадрид',
-      description: 'Диоманде за 20 минут оформил столько же голевых действий, сколько Винисиус за последние 9 матчей.',
-      imageUrl: '/facts/diomande.jpg',
-      accentColor: '#00e676',
-      stats: [
-        { value: '20', label: 'МИНУТ' },
-        { value: '9', label: 'МАТЧЕЙ ВИНИ' }
-      ]
-    },
-    {
-      id: 'kane-ronaldo',
-      type: 'highlight',
-      badge: 'В шаге от легенды',
-      headlineValue: '1',
-      headlineUnit: 'МАТЧ',
-      playerName: 'Харри Кейн',
-      teamName: 'Бавария',
-      description: 'Кейн всего в одном матче от того, чтобы сравняться с рекордом Роналду по голам в матчах ЛЧ подряд.',
-      imageUrl: '/facts/kane.jpg',
-      accentColor: '#fbbf24'
-    },
-    {
-      id: 'real-cska',
-      type: 'classic',
-      badge: 'Интересный факт',
-      playerName: 'Реал Мадрид',
-      teamName: 'Еврокубки',
-      description: '«Реал» не смог забить лишь ЦСКА в 2018 году за последние 90 домашних матчей в еврокубках.',
-      imageUrl: '/facts/real.jpg',
+      description: 'В 4-м туре Лиги чемпионов Мбаппе чаще остальных игроков получал капитанскую повязку в фэнтези-составах.',
+      imageUrl: '/facts/mbappe.jpg',
       accentColor: '#c084fc',
       stats: [
-        { value: '90', label: 'МАТЧЕЙ' },
-        { value: '1', label: 'БЕЗ ГОЛОВ' }
+        { value: '3', label: 'ВЫБОРА КАПИТАНА' },
+        { value: '6', label: 'ОЧКОВ ЗА ТУР' }
       ]
     },
     {
-      id: 'man-united-loss',
-      type: 'highlight',
-      badge: 'Провал',
-      headlineValue: '4',
-      headlineUnit: 'ГОЛА',
-      playerName: 'Манчестер Юнайтед',
-      teamName: 'Лига Чемпионов',
-      description: '«Юнайтед» в четвёртый раз в истории проиграл матч ЛЧ, пропустив четыре гола.',
-      imageUrl: '/facts/man-united.jpg',
-      accentColor: '#ef4444'
-    },
-    {
-      id: 'batrakov-record',
+      id: 'ucl-gw4-nico-paz',
       type: 'classic',
-      badge: 'Гордость',
-      playerName: 'Алексей Батраков',
-      teamName: 'Галатасарай',
-      description: 'Батраков стал первым россиянином за 16 лет, забившим в 2 матчах ЛЧ подряд за иностранный клуб, и первым в целом после Антона Миранчука.',
-      imageUrl: '/facts/batrakov.jpg',
+      badge: 'Трансферный прорыв',
+      playerName: 'Нико Паз',
+      teamName: 'Лига Чемпионов',
+      description: 'Главный любимец перед 4-м туром: полузащитник показал максимальный прирост новых покупок в составах.',
+      imageUrl: '/facts/paz.jpg',
       accentColor: '#38bdf8',
       stats: [
-        { value: '16', label: 'ЛЕТ' },
-        { value: '2', label: 'МАТЧА ПОДРЯД' }
+        { value: '+3', label: 'ПРИРОСТ СОСТАВОВ' },
+        { value: '3', label: 'ВСЕГО В СОСТАВАХ' }
+      ]
+    },
+    {
+      id: 'ucl-gw4-ownership',
+      type: 'classic',
+      badge: 'Главный выбор тура',
+      playerName: 'Ламин Ямаль',
+      teamName: 'Барселона',
+      description: 'Игрок «Барселоны» вошёл в каждый из шести фэнтези-составов тура.',
+      imageUrl: '/facts/yamal.jpg',
+      accentColor: '#38bdf8',
+      stats: [
+        { value: '6', label: 'СОСТАВОВ' },
+        { value: '100%', label: 'ВЛАДЕНИЕ' }
+      ]
+    },
+    {
+      id: 'risser-minus-2',
+      type: 'classic',
+      badge: 'Неудача тура',
+      playerName: 'Робин Риссер',
+      teamName: 'Ланс',
+      description: 'Пропущенные мячи обернулись для вратаря «Ланса» худшим результатом среди игроков тура.',
+      imageUrl: '/facts/risser.jpg',
+      accentColor: '#f87171',
+      stats: [
+        { value: '-2', label: 'ОЧКА ЗА ТУР' },
+        { value: '№ 1', label: 'ХУДШИЙ РЕЗУЛЬТАТ' }
+      ]
+    },
+    {
+      id: 'dounbia-bench-hero',
+      type: 'classic',
+      badge: 'Скамейка решила',
+      playerName: 'Иса Думбия',
+      teamName: 'Спортинг',
+      description: 'Полузащитник «Спортинга» остался в запасе, но его 8 очков стали лучшим результатом среди игроков вне стартового состава.',
+      imageUrl: '/facts/doumbia.jpg',
+      accentColor: '#00e676',
+      stats: [
+        { value: '8', label: 'ОЧКОВ В ЗАПАСЕ' },
+        { value: '№ 1', label: 'СРЕДИ ЗАПАСНЫХ' }
+      ]
+    },
+    {
+      id: 'ucl-gw4-predictions-master',
+      type: 'classic',
+      badge: 'Точный расчёт',
+      playerName: 'Yasqa & Anita Max Wynn',
+      teamName: 'Участники ЛЧ',
+      description: 'Три точных прогноза принесли им максимальную награду — все доступные бонусные очки тура.',
+      imageUrl: '/facts/predictions-master.jpg',
+      accentColor: '#c084fc',
+      stats: [
+        { value: '3 / 3', label: 'СОВПАВШИХ ПРОГНОЗА' },
+        { value: '+3', label: 'ДОПОЛНИТЕЛЬНЫХ ОЧКА' }
       ]
     }
   ]
@@ -196,7 +175,7 @@ export default function InterestingStatsWidget({ league = 'epl' }: InterestingSt
   };
 
   return (
-    <div className="bg-[#12141a]/90 backdrop-blur-xl p-4 sm:p-5 rounded-2xl border border-white/[0.08] shadow-2xl relative overflow-hidden">
+    <div className="bg-[#12141a]/90 backdrop-blur-xl p-4 sm:p-5 rounded-2xl border border-white/[0.08] shadow-xl relative overflow-hidden">
       
       {/* Шапка виджета */}
       <div className="flex items-center gap-3 mb-4 relative z-10">
@@ -214,7 +193,7 @@ export default function InterestingStatsWidget({ league = 'epl' }: InterestingSt
       </div>
 
       {/* Карточка (Журнальный стиль) */}
-      <div className="relative w-full h-[250px] rounded-xl overflow-hidden group border border-white/[0.08] bg-[#0c1015] shadow-inner">
+      <div className="relative w-full h-[260px] sm:h-[270px] rounded-xl overflow-hidden group border border-white/[0.08] bg-[#0c1015] shadow-inner">
         
         {/* Кнопки перелистывания (только на ПК при наведении) */}
         <button 
@@ -248,13 +227,13 @@ export default function InterestingStatsWidget({ league = 'epl' }: InterestingSt
             <img 
               src={current.imageUrl} 
               alt={current.playerName || 'Факт'} 
-              className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none opacity-90 transition-transform duration-1000 group-hover:scale-105"
+              className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none opacity-85 transition-transform duration-700 group-hover:scale-[1.02]"
               onError={(e) => { (e.target as HTMLElement).style.opacity = '0.1'; }}
             />
             
             {/* Темный градиент снизу для идеальной читаемости текста */}
             <div className="absolute inset-0 bg-gradient-to-t from-[#0c1015] via-[#0c1015]/60 to-transparent pointer-events-none" />
-            <div className="absolute inset-0 bg-black/20 pointer-events-none" />
+            <div className="absolute inset-0 bg-black/15 pointer-events-none" />
 
             {/* Верхний бар: Бейдж и Счетчик */}
             <div className="relative z-10 p-4 flex justify-between items-start pointer-events-none w-full">
@@ -273,15 +252,15 @@ export default function InterestingStatsWidget({ league = 'epl' }: InterestingSt
             {/* Контент: ЦИФРЫ И ТЕКСТ ПО ЦЕНТРУ/ВНИЗУ */}
             <div className="relative z-10 px-5 pb-5 mt-auto pointer-events-none flex flex-col justify-end h-full">
               
-              {/* Если это хайлайт */}
+              {/* Крупный показатель для фактов-рекордов */}
               {current.type === 'highlight' && (
-                <div className="flex flex-col mb-3">
-                  <div className="flex items-baseline gap-2.5 flex-wrap">
-                    <span className="text-4xl sm:text-5xl font-black text-white tracking-tighter leading-none drop-shadow-lg">
+                <div className="mb-4 min-h-[64px] flex items-end">
+                  <div className="flex items-baseline gap-3 flex-wrap">
+                    <span className="text-[42px] sm:text-5xl font-black text-white tracking-[-0.06em] leading-none tabular-nums drop-shadow-lg">
                       {current.headlineValue}
                     </span>
-                    <span 
-                      className="text-2xl sm:text-3xl font-black tracking-tight drop-shadow-md"
+                    <span
+                      className="text-sm sm:text-base font-extrabold uppercase tracking-[0.16em] leading-tight drop-shadow-md"
                       style={{ color: current.accentColor }}
                     >
                       {current.headlineUnit}
@@ -290,15 +269,15 @@ export default function InterestingStatsWidget({ league = 'epl' }: InterestingSt
                 </div>
               )}
 
-              {/* Если это классика */}
+              {/* Статистика в двух ровных колонках */}
               {current.type === 'classic' && current.stats && (
-                <div className="flex flex-col gap-2 mb-4">
+                <div className="grid grid-cols-2 gap-4 mb-4 min-h-[68px] max-w-[390px]">
                   {current.stats.map((s, idx) => (
-                    <div key={idx} className="flex items-center gap-3">
-                      <span className="text-2xl font-black text-white tracking-tighter w-10 text-left leading-none drop-shadow-md">
+                    <div key={`${current.id}-${idx}`} className="min-w-0 flex flex-col items-start justify-end">
+                      <span className="text-[27px] sm:text-[30px] font-black text-white tracking-[-0.055em] leading-none tabular-nums drop-shadow-md">
                         {s.value}
                       </span>
-                      <span className="text-[11px] font-bold text-zinc-300 uppercase tracking-widest leading-tight">
+                      <span className="mt-1.5 text-[9px] sm:text-[10px] font-bold text-zinc-300/90 uppercase tracking-[0.12em] leading-[1.25] min-h-[24px] max-w-full">
                         {s.label}
                       </span>
                     </div>
@@ -333,21 +312,21 @@ export default function InterestingStatsWidget({ league = 'epl' }: InterestingSt
               )}
 
               {/* Подписи: Имя, Команда, Описание */}
-              <div className="border-t border-white/10 pt-2.5 mt-1.5">
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="text-[12px] sm:text-[13px] font-black uppercase text-white tracking-wide drop-shadow-md">
+              <div className="border-t border-white/10 pt-3 mt-1.5">
+                <div className="flex items-center gap-2 mb-1.5 min-w-0">
+                  <span className="text-[12px] sm:text-[13px] font-extrabold uppercase text-white tracking-[0.045em] leading-tight drop-shadow-md min-w-0">
                     {current.playerName}
                   </span>
                   {current.teamName && (
                     <>
                       <span className="w-1 h-1 rounded-full bg-zinc-500 shrink-0" />
-                      <span className="text-[9px] sm:text-[10px] font-bold text-zinc-400 uppercase tracking-widest truncate">
+                      <span className="text-[9px] sm:text-[10px] font-bold text-zinc-400 uppercase tracking-[0.12em] truncate leading-tight">
                         {current.teamName}
                       </span>
                     </>
                   )}
                 </div>
-                <p className="text-[10px] sm:text-[11px] text-zinc-300/90 leading-tight font-medium line-clamp-2">
+                <p className="text-[11px] sm:text-xs text-zinc-300/90 leading-[1.4] font-medium line-clamp-2 max-w-[720px]">
                   {current.description}
                 </p>
               </div>
