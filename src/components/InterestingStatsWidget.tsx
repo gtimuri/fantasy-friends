@@ -257,7 +257,7 @@ export default function InterestingStatsWidget({ league = 'epl' }: InterestingSt
         </span>
       </div>
 
-      <div className="relative min-h-[315px] overflow-hidden rounded-2xl border border-white/[0.08] bg-[#151d17] sm:min-h-[300px]">
+      <div className="group relative min-h-[315px] overflow-hidden rounded-2xl border border-white/[0.08] bg-[#151d17] sm:min-h-[300px]">
         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(115deg,rgba(215,243,107,0.07),transparent_48%,rgba(255,255,255,0.025))]" />
         <div className="pointer-events-none absolute -right-5 top-1/2 hidden -translate-y-1/2 select-none text-[190px] font-black leading-none tracking-[-0.12em] text-white/[0.035] sm:block">
           {String(activeIndex + 1).padStart(2, '0')}
