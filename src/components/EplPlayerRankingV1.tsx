@@ -104,18 +104,16 @@ function CompetitionMark({ compact = false }: { compact?: boolean }) {
 
 function EplHeaderAtmosphere() {
   return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden">
-      <div className="absolute -right-10 -top-24 h-64 w-64 rounded-full border border-[#4acb78]/15" />
-      <div className="absolute -right-1 -top-16 h-48 w-48 rounded-full border border-[#4acb78]/10" />
-      <div className="absolute right-8 top-0 h-full w-px rotate-[24deg] bg-gradient-to-b from-transparent via-[#4acb78]/20 to-transparent" />
-      <div className="absolute inset-y-0 right-0 w-[62%] opacity-70">
-        <svg className="h-full w-full text-[#4acb78]/20" viewBox="0 0 300 120" preserveAspectRatio="none" fill="none">
-          <path d="M120 0v120M160 0v120M200 0v120M240 0v120M280 0v120" stroke="currentColor" strokeWidth=".7" strokeDasharray="3 8"/>
-          <path d="M105 60h195M205 0v120M205 36a24 24 0 0 0 0 48" stroke="currentColor" strokeWidth="1"/>
-          <path d="M0 108C70 76 130 83 190 48S270 18 300 25" stroke="#83e6a2" strokeWidth="1.3" opacity=".8"/>
-        </svg>
-      </div>
-      <div className="absolute right-12 top-7 h-24 w-24 rounded-full bg-[#36b765]/10 blur-3xl" />
+    <div className="pointer-events-none absolute inset-0 overflow-hidden bg-[#08110b]">
+      <img
+        src="/images/epl-ranking-pattern.svg"
+        alt=""
+        aria-hidden="true"
+        className="absolute inset-0 h-full w-full object-cover object-center opacity-90"
+      />
+      <div className="absolute inset-0 bg-gradient-to-r from-[#08110b]/20 via-[#08110b]/25 to-[#08110b]/65" />
+      <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[#08110b]/55" />
+      <div className="absolute -right-10 -top-16 h-52 w-52 rounded-full bg-[#36b765]/10 blur-3xl" />
     </div>
   );
 }
