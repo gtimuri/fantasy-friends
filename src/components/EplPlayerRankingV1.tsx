@@ -48,19 +48,19 @@ function rankTone(rank: number) {
   if (rank === 1) {
     return {
       badge: 'border-[#ffd75a]/55 bg-[#ffd75a]/12 text-[#ffe78f] shadow-[0_0_18px_rgba(255,201,66,0.14)]',
-      row: 'border-[#ffd75a]/22 bg-[linear-gradient(90deg,rgba(255,200,54,0.09),rgba(0,31,67,0.28)_36%,rgba(0,18,42,0.18))]',
+      row: 'border-[#ffd75a]/22 bg-[linear-gradient(90deg,rgba(255,200,54,0.09),rgba(12,40,22,0.28)_36%,rgba(8,28,15,0.18))]',
     };
   }
   if (rank === 2) {
     return {
       badge: 'border-[#b9c9de]/45 bg-[#c9d8ea]/10 text-[#dce8f7]',
-      row: 'border-[#a8bdd8]/16 bg-[linear-gradient(90deg,rgba(174,196,224,0.055),rgba(0,24,54,0.22)_36%,rgba(0,18,42,0.16))]',
+      row: 'border-[#a8bdd8]/16 bg-[linear-gradient(90deg,rgba(174,196,224,0.055),rgba(12,38,20,0.22)_36%,rgba(8,28,15,0.16))]',
     };
   }
   if (rank === 3) {
     return {
       badge: 'border-[#e49a4a]/50 bg-[#d77e2d]/10 text-[#f3b36e]',
-      row: 'border-[#d77e2d]/18 bg-[linear-gradient(90deg,rgba(196,112,34,0.055),rgba(0,24,54,0.22)_36%,rgba(0,18,42,0.16))]',
+      row: 'border-[#d77e2d]/18 bg-[linear-gradient(90deg,rgba(196,112,34,0.055),rgba(12,38,20,0.22)_36%,rgba(8,28,15,0.16))]',
     };
   }
   return {
@@ -83,7 +83,7 @@ function ClubCrest({ player, size = 'small' }: { player: EplRankingPlayer; size?
   }
 
   return (
-    <span className={`${cls} flex shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-[7px] font-black text-[#8ea9c9]`}>
+    <span className={`${cls} flex shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-[7px] font-black text-[#9ab5a0]`}>
       {(player.teams?.name || '?').slice(0, 1).toUpperCase()}
     </span>
   );
@@ -211,7 +211,7 @@ export function EplPlayerRankingCompact({
       <button
         type="button"
         onClick={onOpenFull}
-        className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-[#00e676]/70 bg-[linear-gradient(180deg,rgba(12,50,101,0.7),rgba(4,24,55,0.88))] px-4 py-3.5 text-[11px] font-black uppercase tracking-[0.08em] text-white shadow-[0_0_22px_rgba(34,197,94,0.10)] transition hover:border-[#74e6a0] hover:bg-[#17452b]"
+        className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-[#00e676]/70 bg-[linear-gradient(180deg,rgba(18,65,34,0.7),rgba(8,30,16,0.88))] px-4 py-3.5 text-[11px] font-black uppercase tracking-[0.08em] text-white shadow-[0_0_22px_rgba(34,197,94,0.10)] transition hover:border-[#74e6a0] hover:bg-[#17452b]"
       >
         Смотреть полный рейтинг
         <ChevronRight className="h-4 w-4 text-[#74e6a0]" strokeWidth={2.2} />
