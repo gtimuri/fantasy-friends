@@ -91,18 +91,13 @@ function ClubCrest({ player, size = 'small' }: { player: EplRankingPlayer; size?
 
 function CompetitionMark({ compact = false }: { compact?: boolean }) {
   return (
-    <div
-      className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-[18px] border border-[#39b765]/45 bg-[radial-gradient(circle_at_50%_18%,rgba(57,183,101,0.24),rgba(10,25,14,0.96)_72%)] shadow-[0_8px_24px_rgba(0,0,0,0.24)] ${compact ? 'h-11 w-11' : 'h-14 w-14'}`}
-      aria-label="Эмблема рейтинга АПЛ"
-    >
-      <svg viewBox="0 0 48 48" className={`${compact ? 'h-8 w-8' : 'h-10 w-10'} relative z-10`} fill="none" aria-hidden="true">
-        <path d="M24 3.5 40 9v13.2c0 10.1-6.6 17.4-16 22.3C14.6 39.6 8 32.3 8 22.2V9l16-5.5Z" fill="#0d1d12" stroke="#64d889" strokeWidth="1.5"/>
-        <path d="m14 12 4-5 5 3 5-3 6 5-3 3H17l-3-3Z" fill="#b8f3c8" stroke="#64d889" strokeWidth="1"/>
-        <path d="M17 18.5c1.8-2.3 4.1-3.5 7-3.5s5.2 1.2 7 3.5l-2 2.2 1.2 4.1-3.4 1.5-2.8-1.5-2.8 1.5-3.4-1.5 1.2-4.1-2-2.2Z" fill="#49c875"/>
-        <path d="m20 21 2.4 1.1M28 21l-2.4 1.1M21 29.5c1.8 1.3 4.2 1.3 6 0M24 19v8" stroke="#0b170e" strokeWidth="1.4" strokeLinecap="round"/>
-        <path d="m14 34 10 5 10-5" stroke="#b8f3c8" strokeWidth="1" strokeLinecap="round" opacity=".8"/>
-      </svg>
-      <span className="absolute inset-x-2 bottom-1 h-px bg-[#64d889]/50" />
+    <div className={`relative flex shrink-0 items-center justify-center ${compact ? 'h-14 w-14' : 'h-[76px] w-[76px]'}`}>
+      <div className="absolute inset-1 rounded-full bg-[#8a2a9b]/20 blur-xl" />
+      <img
+        src="/icons/navigation/epl-lion.svg"
+        alt="Эмблема Премьер-лиги"
+        className={`relative z-10 h-full w-full object-contain drop-shadow-[0_4px_16px_rgba(0,0,0,0.28)]`}
+      />
     </div>
   );
 }
