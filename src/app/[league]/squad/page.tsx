@@ -5,6 +5,7 @@ import PlayerCard from '@/components/PlayerCard';
 import UclPlayerCardV1 from '@/components/UclPlayerCardV1';
 import EplPlayerCardV1 from '@/components/EplPlayerCardV1';
 import { UclPlayerRankingCompact, UclPlayerRankingModal } from '@/components/UclPlayerRankingV1';
+import { EplPlayerRankingCompact, EplPlayerRankingModal } from '@/components/EplPlayerRankingV1';
 import { useEffect, useState, useMemo, useId } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { useRouter, useParams } from 'next/navigation';
@@ -1941,6 +1942,19 @@ export default function SquadPage() {
                   ? 'bg-[#02142b]/92 border border-[#155b98]/40 shadow-[0_0_34px_rgba(19,94,181,0.08)]'
                   : 'bg-[#0c1015] border border-[#00e676]/20 shadow-[0_0_30px_rgba(0,230,118,0.05)]'
               }`}>
+                {league === 'epl' && (
+                  <EplPlayerRankingCompact
+                    players={topPerformers}
+                    onOpenFull={() => setShowFullRanking(true)}
+                    onPlayerClick={(playerId) => {
+                      const player = players.find(item => item.id === playerId);
+                      if (!player) return;
+                      setPlayerCardData(null);
+                      setInfoPlayer(player);
+                    }}
+                  />
+                )}
+
                 {league === 'ucl' && (
                   <UclPlayerRankingCompact
                     players={topPerformers}
@@ -1955,12 +1969,12 @@ export default function SquadPage() {
                 )}
 
                 {/* Эффект световых лучей на всю карточку */}
-                <div className={`${league === 'ucl' ? 'hidden' : ''} absolute inset-0 pointer-events-none opacity-40 z-0`}>
+                <div className={`${league === 'ucl' || league === 'epl' ? 'hidden' : ''} absolute inset-0 pointer-events-none opacity-40 z-0`}>
                   <Rays style={{ zIndex: 0, backgroundColor: 'transparent', width: '100%', height: '100%' }} />
                 </div>
 
                 {/* Шапка виджета ТОП ИГРОКОВ */}
-                <div className={`${league === 'ucl' ? 'hidden' : ''} relative z-10 flex justify-between items-center pb-3 border-b border-white/[0.05]`}>
+                <div className={`${league === 'ucl' || league === 'epl' ? 'hidden' : ''} relative z-10 flex justify-between items-center pb-3 border-b border-white/[0.05]`}>
                   {/* Декоративный фон с волнами */}
                   <div className="absolute top-0 right-0 bottom-3 w-[60%] pointer-events-none flex items-center justify-end z-0 overflow-hidden">
                     <svg className="absolute inset-0 w-full h-full text-[#00e676]/40" preserveAspectRatio="none" viewBox="0 0 200 40" fill="none">
@@ -1988,7 +2002,7 @@ export default function SquadPage() {
                   </div>
                 </div>
 
-                <div className={`${league === 'ucl' ? 'hidden' : ''} relative z-10 flex flex-col gap-3`}>
+                <div className={`${league === 'ucl' || league === 'epl' ? 'hidden' : ''} relative z-10 flex flex-col gap-3`}>
                   {topPerformers.map((player, idx) => {
                     const rank = idx + 1;
                     let fillUrl = "";
@@ -2079,7 +2093,7 @@ export default function SquadPage() {
                   })}
                 </div>
 
-                <button onClick={() => setShowFullRanking(true)} className={`${league === 'ucl' ? 'hidden' : ''} relative z-10 w-full mt-2 py-3.5 flex items-center justify-center gap-2 rounded-2xl hover:bg-white/[0.03] border border-white/[0.05] text-[#00e676] hover:text-[#00c853] text-[11px] font-black uppercase tracking-widest transition`}>
+                <button onClick={() => setShowFullRanking(true)} className={`${league === 'ucl' || league === 'epl' ? 'hidden' : ''} relative z-10 w-full mt-2 py-3.5 flex items-center justify-center gap-2 rounded-2xl hover:bg-white/[0.03] border border-white/[0.05] text-[#00e676] hover:text-[#00c853] text-[11px] font-black uppercase tracking-widest transition`}>
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
                   </svg>
@@ -2176,8 +2190,22 @@ export default function SquadPage() {
         />
       )}
 
-      {/* --- МОДАЛКА ПОЛНОГО РЕЙТИНГА --- */}
-      {showFullRanking && league !== 'ucl' && (
+      {league === 'epl' && (
+        <EplPlayerRankingModal
+          players={fullRankedPlayers}
+          isOpen={showFullRanking}
+          onClose={() => setShowFullRanking(false)}
+          onPlayerClick={(playerId) => {
+            const player = players.find(item => item.id === playerId);
+            if (!player) return;
+            setPlayerCardData(null);
+            setInfoPlayer(player);
+          }}
+        />
+      )}
+
+      {/* --- МОДАЛКА ПОЛНОГО РЕЙТИНГА ДЛЯ ОСТАЛЬНЫХ ЛИГ --- */}
+      {showFullRanking && league !== 'ucl' && league !== 'epl' && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md px-4 animate-fade-in py-10">
           <div className="bg-[#12141a] w-full max-w-2xl h-[90vh] flex flex-col rounded-3xl border border-white/[0.08] shadow-2xl relative overflow-hidden">
             
