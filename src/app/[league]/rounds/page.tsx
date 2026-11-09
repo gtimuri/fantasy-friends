@@ -322,8 +322,8 @@ export default function RoundsPage() {
 
     const getEventPoints = (sq: any) => {
       if (leagueConfig.slug === 'epl' && Number(selectedGwId) === 11) {
-        const goalkeeper = playersMap.get(Number(sq.secret_event_player_id));
-        const defender = playersMap.get(Number(sq.secret_event_player_id_2));
+        const goalkeeper = playersMap.get(Number(sq.clean_sheet_goalkeeper_id));
+        const defender = playersMap.get(Number(sq.clean_sheet_defender_id));
         const sameClub = Boolean(
           goalkeeper?.team_id &&
           defender?.team_id &&
