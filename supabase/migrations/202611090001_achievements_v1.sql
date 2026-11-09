@@ -234,7 +234,7 @@ begin
       updated_at = now()
   where p.user_id = v_user and p.achievement_id = 'global_collector';
 end;
-$;
+$$;
 
 revoke all on function public.refresh_my_achievement_progress() from public, anon;
 grant execute on function public.refresh_my_achievement_progress() to authenticated;
