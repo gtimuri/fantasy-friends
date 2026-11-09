@@ -111,8 +111,7 @@ begin
       ) as place
     from public.user_squads s
     join public.gameweeks g on g.id = s.gameweek_id
-    where s.user_id = v_user
-      and s.league in ('epl','ucl')
+    where s.league in ('epl','ucl')
       and g.is_completed = true
       and g.is_finished = true
   ),
@@ -177,19 +176,19 @@ begin
   )
   select jsonb_build_object(
     'epl_first_squad', (select count(*) from public.user_teams where user_id=v_user and league='epl'),
-    'epl_first_win', (select count(*) from ranked where league='epl' and place=1),
-    'epl_podium_3', (select count(*) from ranked where league='epl' and place<=3),
+    'epl_first_win', (select count(*) from ranked where user_id=v_user and league='epl' and place=1),
+    'epl_podium_3', (select count(*) from ranked where user_id=v_user and league='epl' and place<=3),
     'epl_wins_5', (select count(*) from ranked where league='epl' and place=1),
-    'epl_haul_100', coalesce((select max(points) from ranked where league='epl'),0),
+    'epl_haul_100', coalesce((select max(points) from ranked where user_id=v_user and league='epl'),0),
     'epl_captain_20', coalesce((select max(captain_points) from captain_rounds where league='epl'),0),
     'epl_streak_10', coalesce((select max(streak) from streak_counts where league='epl'),0),
     'epl_champion', coalesce((select max(case when st.points=sl.top_points and done.season_complete then 1 else 0 end) from season_totals st join season_leaders sl using(league,season_id) join (select league,season_id,bool_and(is_completed and is_finished) as season_complete from public.gameweeks group by league,season_id) done using(league,season_id) where st.user_id=v_user and st.league='epl'),0),
 
     'ucl_first_squad', (select count(*) from public.user_teams where user_id=v_user and league='ucl'),
-    'ucl_first_win', (select count(*) from ranked where league='ucl' and place=1),
-    'ucl_podium_3', (select count(*) from ranked where league='ucl' and place<=3),
+    'ucl_first_win', (select count(*) from ranked where user_id=v_user and league='ucl' and place=1),
+    'ucl_podium_3', (select count(*) from ranked where user_id=v_user and league='ucl' and place<=3),
     'ucl_wins_5', (select count(*) from ranked where league='ucl' and place=1),
-    'ucl_haul_100', coalesce((select max(points) from ranked where league='ucl'),0),
+    'ucl_haul_100', coalesce((select max(points) from ranked where user_id=v_user and league='ucl'),0),
     'ucl_captain_20', coalesce((select max(captain_points) from captain_rounds where league='ucl'),0),
     'ucl_no_misses', coalesce((select max(streak) from streak_counts where league='ucl'),0),
     'ucl_champion', coalesce((select max(case when st.points=sl.top_points and done.season_complete then 1 else 0 end) from season_totals st join season_leaders sl using(league,season_id) join (select league,season_id,bool_and(is_completed and is_finished) as season_complete from public.gameweeks group by league,season_id) done using(league,season_id) where st.user_id=v_user and st.league='ucl'),0),
