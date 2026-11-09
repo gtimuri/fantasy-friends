@@ -1,5 +1,5 @@
 -- Fantasy Friends achievements v1
--- Safe to apply only to a dedicated Supabase preview branch.
+-- Additive migration: creates achievement-only objects and reads existing fantasy data; does not modify existing squads, scores, predictions, or users.
 
 create table if not exists public.achievements (
   id text primary key,
