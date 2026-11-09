@@ -238,6 +238,7 @@ export default function AchievementsSection() {
               <p className="mt-1 text-xs text-zinc-600">Награды и прогресс появятся после подключения миграции базы данных.</p>
             </div>
           ) : (
+            <>
             {visibleItems.length === 0 ? (
               <div className="rounded-xl border border-white/[0.06] px-4 py-8 text-center text-xs text-zinc-500">В этой категории пока нет достижений</div>
             ) : (
@@ -276,6 +277,7 @@ export default function AchievementsSection() {
                   className="rounded-lg border border-white/[0.07] px-3 py-1.5 text-[10px] font-semibold text-zinc-400 transition hover:text-white disabled:cursor-not-allowed disabled:opacity-30">Далее</button>
               </div>
             )}
+            </>
           )}
         </div>
       )}
