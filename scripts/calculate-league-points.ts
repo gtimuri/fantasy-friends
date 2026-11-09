@@ -237,7 +237,7 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
         }
 
         if (goalkeeper && defender) {
-          const sameClub = Number(goalkeeper.team_id) === Number(defender.team_id);
+          const sameClub = Boolean(goalkeeper.team_id && defender.team_id && Number(goalkeeper.team_id) === Number(defender.team_id));
           const pointsPerSuccess = sameClub ? 1 : 2;
           if (squad.secret_event_player_1_success) eventBonus += pointsPerSuccess;
           if (squad.secret_event_player_2_success) eventBonus += pointsPerSuccess;
