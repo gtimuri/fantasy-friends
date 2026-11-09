@@ -47,7 +47,7 @@ function PlayerPortrait({ player, className = "h-11 w-11 rounded-lg" }: { player
           onError={() => setFailed(true)}
         />
       ) : (
-        <span className="text-xs font-black text-[#58a9ff]">
+        <span className="text-xs font-black text-[#00e676]">
           {player.name.slice(0, 1).toUpperCase()}
         </span>
       )}
@@ -60,7 +60,7 @@ function MiniPlayerCard({ player, onRemove, canRemove }: { player: SecretEventPl
   const shortName = player.name.split(' ').pop(); // Оставляем только фамилию
 
   return (
-    <div className="group relative flex flex-col items-center justify-center gap-2 rounded-xl border border-[#162740] bg-[#0E1726]/60 p-3 shadow-inner transition-all hover:border-[#2182ff]/50">
+    <div className="group relative flex flex-col items-center justify-center gap-2 rounded-xl border border-[#2b493d] bg-[#0c2117]/60 p-3 shadow-inner transition-all hover:border-[#2182ff]/50">
       
       {/* Кнопка удаления (крестик) */}
       {canRemove && onRemove && (
@@ -164,7 +164,7 @@ export default function SecretEventDoubleHit({
   const canRemove = !deadlinePassed && stage !== 'confirmed' && stage !== 'idle';
 
   return (
-    <aside className="relative overflow-hidden rounded-[24px] border border-[#162740] bg-[#0A111C] p-5 shadow-2xl">
+    <aside className="relative overflow-hidden rounded-[24px] border border-[#2b493d] bg-[#07140f] p-5 shadow-2xl">
       <div className="relative z-10">
         
         <div className="flex items-center gap-4 border-b border-[#162740] pb-4">
@@ -293,7 +293,7 @@ export default function SecretEventDoubleHit({
           <button
             type="button"
             onClick={onStartSelection}
-            className="mt-6 w-full rounded-xl border border-[#203a5e] bg-[#142338] px-4 py-3.5 text-xs font-black uppercase tracking-wide text-white transition hover:bg-[#192b45]"
+            className="mt-6 w-full rounded-xl border border-[#00e676]/30 bg-[#00e676] px-4 py-3.5 text-xs font-black uppercase tracking-wide text-white transition hover:bg-[#19f080]"
           >
             Выбрать игроков
           </button>
