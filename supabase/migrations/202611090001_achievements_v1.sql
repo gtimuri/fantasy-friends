@@ -183,7 +183,7 @@ begin
     'epl_haul_100', coalesce((select max(points) from ranked where league='epl'),0),
     'epl_captain_20', coalesce((select max(captain_points) from captain_rounds where league='epl'),0),
     'epl_streak_10', coalesce((select max(streak) from streak_counts where league='epl'),0),
-    'epl_champion', coalesce((select count(*) from season_totals st join season_leaders sl using(league,season_id) join public.gameweeks g on g.season_id=st.season_id and g.league=st.league group by st.league,st.season_id,sl.top_points having bool_and(g.is_completed and g.is_finished) and st.user_id=v_user and st.points=sl.top_points),0),
+    'epl_champion', coalesce((select max(case when st.points=sl.top_points and done.season_complete then 1 else 0 end) from season_totals st join season_leaders sl using(league,season_id) join (select league,season_id,bool_and(is_completed and is_finished) as season_complete from public.gameweeks group by league,season_id) done using(league,season_id) where st.user_id=v_user and st.league='epl'),0),
 
     'ucl_first_squad', (select count(*) from public.user_teams where user_id=v_user and league='ucl'),
     'ucl_first_win', (select count(*) from ranked where league='ucl' and place=1),
@@ -192,7 +192,7 @@ begin
     'ucl_haul_100', coalesce((select max(points) from ranked where league='ucl'),0),
     'ucl_captain_20', coalesce((select max(captain_points) from captain_rounds where league='ucl'),0),
     'ucl_no_misses', coalesce((select max(streak) from streak_counts where league='ucl'),0),
-    'ucl_champion', coalesce((select count(*) from season_totals st join season_leaders sl using(league,season_id) join public.gameweeks g on g.season_id=st.season_id and g.league=st.league group by st.league,st.season_id,sl.top_points having bool_and(g.is_completed and g.is_finished) and st.user_id=v_user and st.points=sl.top_points),0),
+    'ucl_champion', coalesce((select max(case when st.points=sl.top_points and done.season_complete then 1 else 0 end) from season_totals st join season_leaders sl using(league,season_id) join (select league,season_id,bool_and(is_completed and is_finished) as season_complete from public.gameweeks group by league,season_id) done using(league,season_id) where st.user_id=v_user and st.league='ucl'),0),
 
     'global_welcome', 1,
     'global_both_leagues', (select count(distinct league) from public.user_teams where user_id=v_user and league in ('epl','ucl')),
