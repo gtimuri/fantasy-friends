@@ -36,6 +36,8 @@ async function createSquadSnapshots(gameweekId: number) {
     vice_captain_id: team.vice_captain_id,
     secret_event_player_id: team.secret_event_player_id ?? null,
     secret_event_player_id_2: team.secret_event_player_id_2 ?? null,
+    clean_sheet_goalkeeper_id: team.clean_sheet_goalkeeper_id ?? null,
+    clean_sheet_defender_id: team.clean_sheet_defender_id ?? null,
     total_points: 0 // Очки пока 0, они посчитаются после матчей
   }));
 
