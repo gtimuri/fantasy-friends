@@ -62,7 +62,7 @@ function MiniPlayerCard({ player, onRemove, canRemove }: { player: SecretEventPl
   const shortName = player.name.split(' ').pop(); // Оставляем только фамилию
 
   return (
-    <div className="group relative flex flex-col items-center justify-center gap-2 rounded-xl border border-[#162740] bg-[#0E1726]/60 p-3 shadow-inner transition-all hover:border-[#2182ff]/50">
+    <div className={`group relative flex flex-col items-center justify-center gap-2 rounded-xl border p-3 shadow-inner transition-all ${player.position === "G" || player.position === "GK" ? "border-[#294638] bg-[#0d2017]" : "border-[#162740] bg-[#0E1726]/60"} hover:border-[#55e58c]/50`}>
       
       {/* Кнопка удаления (крестик) */}
       {canRemove && onRemove && (
@@ -85,11 +85,11 @@ function MiniPlayerCard({ player, onRemove, canRemove }: { player: SecretEventPl
           {shortName}
         </div>
         <div className="mt-1.5 flex items-center justify-center gap-1.5">
-          <span className="rounded bg-white/[0.05] px-1.5 py-0.5 text-[9px] font-bold text-[#8b9cba]">
+          <span className="rounded bg-white/[0.08] px-1.5 py-0.5 text-[10px] font-bold text-[#c1d2c6]">
             {player.position}
           </span>
           {player.price > 0 && (
-            <span className="rounded bg-[#2182ff]/15 px-1.5 py-0.5 text-[9.5px] font-black text-[#58a9ff]">
+            <span className="rounded bg-[#00e676]/10 px-1.5 py-0.5 text-[10px] font-extrabold text-[#55e58c]">
               {player.price.toFixed(1)}
             </span>
           )}
@@ -121,7 +121,7 @@ export default function SecretEventDoubleHit({
       ]
     : doubleHitSelectionRules;
   const resolved = resolvedPoints !== null;
-  const success = resolvedPoints !== null && resolvedPoints >= 14;
+  const success = resolvedPoints !== null && (isCleanSheetLink ? resolvedPoints > 0 : resolvedPoints >= 14);
   const eventPhaseLabel = resolved
     ? 'завершён'
     : deadlinePassed
