@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import WelcomeScreen from '@/components/WelcomeScreen'; 
 import Loader from '@/components/ui/loader';
+import AchievementsSection from '@/components/profile/AchievementsSection';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -350,6 +351,8 @@ export default function ProfilePage() {
             </div>
           )}
         </div>
+
+        <AchievementsSection />
 
         {/* Турниры / Команда и Обновления */}
         <div className="space-y-4">
