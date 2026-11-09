@@ -485,12 +485,18 @@ export default function SquadPage() {
     .map(id => players.find(p => p.id === id))
     .filter((p): p is Player => p !== undefined);
 
-  // ИЗМЕНЕНИЕ: Включаем ивент для 103 тура ЛЧ
-  const secretEventActive = league === 'ucl' && currentGameweekId === 103;
-  
-  // Для двойного удара нет лимитов по ценам, только проверка, что игрок не капитан
+  // Секретные ивенты: ЛЧ — «Двойной удар», АПЛ 11 — «Сухая связка».
+  const isCleanSheetEvent = league === 'epl' && currentGameweekId === 11;
+  const secretEventActive = (league === 'ucl' && currentGameweekId === 103) || isCleanSheetEvent;
+
   const isSecretEventEligible = (player: Player): boolean => {
-    return secretEventActive && player.id !== captainId;
+    if (!secretEventActive) return false;
+    if (isCleanSheetEvent) {
+      if (player.position !== 'G' && player.position !== 'D') return false;
+      if (secretPlayerIds.includes(player.id)) return true;
+      return !secretPlayerIds.some(id => players.find(p => p.id === id)?.position === player.position);
+    }
+    return player.id !== captainId;
   };
   
   // Собираем выбранных игроков для передачи в виджет
@@ -1073,17 +1079,29 @@ export default function SquadPage() {
   // --- ИЗМЕНЕНИЯ: Сохраняем сразу двух игроков в БД ---
   const handleConfirmSecretEvent = async () => {
     if (!user || secretPlayerIds.length !== 2) {
-       alert("Нужно выбрать 2 игроков!");
+       alert(isCleanSheetEvent ? "Нужно выбрать одного вратаря и одного защитника!" : "Нужно выбрать 2 игроков!");
        return;
     }
-    
+
+    const savedIds = isCleanSheetEvent
+      ? [
+          secretPlayerIds.find(id => players.find(p => p.id === id)?.position === 'G'),
+          secretPlayerIds.find(id => players.find(p => p.id === id)?.position === 'D'),
+        ]
+      : secretPlayerIds;
+
+    if (savedIds.some(id => !id)) {
+      alert("Для ивента нужны один вратарь и один защитник.");
+      return;
+    }
+
     setSecretEventStage('confirmed');
-    
+
     const { error } = await supabase
       .from('user_teams')
-      .update({ 
-         secret_event_player_id: secretPlayerIds[0],
-         secret_event_player_id_2: secretPlayerIds[1]
+      .update({
+         secret_event_player_id: savedIds[0],
+         secret_event_player_id_2: savedIds[1]
       })
       .eq('user_id', user.id)
       .eq('league', league);
@@ -1340,11 +1358,11 @@ export default function SquadPage() {
     const handleSlotClick = () => {
       if (secretEventSelectionMode) {
         if (player && isSecretEligible) {
-          if (player.id === captainId) {
+          if (!isCleanSheetEvent && player.id === captainId) {
              alert("Капитана выбирать нельзя!");
              return;
           }
-          
+
           if (secretPlayerIds.includes(player.id)) {
             // Если уже выбран, убираем
             setSecretPlayerIds(prev => prev.filter(id => id !== player.id));
@@ -1352,6 +1370,10 @@ export default function SquadPage() {
             // Иначе добавляем, если еще не выбрано 2
             if (secretPlayerIds.length >= 2) {
                alert("Можно выбрать только двух игроков!");
+               return;
+            }
+            if (isCleanSheetEvent && secretPlayerIds.some(id => players.find(p => p.id === id)?.position === player.position)) {
+               alert("Нужен один вратарь и один защитник.");
                return;
             }
             const newIds = [...secretPlayerIds, player.id];
@@ -1624,6 +1646,7 @@ export default function SquadPage() {
           {secretEventActive && (
   <div className="w-full lg:sticky lg:top-24">
     <SecretEventDoubleHit
+  eventVariant={isCleanSheetEvent ? 'clean-sheet-link' : 'double-hit'}
   stage={
     secretEventSelectedPlayers.length > 0 
       ? secretEventStage 
@@ -1758,16 +1781,20 @@ export default function SquadPage() {
                               <button
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  if (player.id === captainId) {
+                                  if (!isCleanSheetEvent && player.id === captainId) {
                                      alert("Капитана выбирать нельзя!");
                                      return;
                                   }
-                                  
+
                                   if (secretPlayerIds.includes(player.id)) {
                                     setSecretPlayerIds(prev => prev.filter(id => id !== player.id));
                                   } else {
                                     if (secretPlayerIds.length >= 2) {
                                        alert("Можно выбрать только двух игроков!");
+                                       return;
+                                    }
+                                    if (isCleanSheetEvent && secretPlayerIds.some(id => players.find(p => p.id === id)?.position === player.position)) {
+                                       alert("Нужен один вратарь и один защитник.");
                                        return;
                                     }
                                     const newIds = [...secretPlayerIds, player.id];
