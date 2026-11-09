@@ -158,7 +158,7 @@ begin
     group by s.league, s.gameweek_id, s.captain_id, s.vice_captain_id
   ),
   all_team_totals as (
-    select user_id, sum(coalesce(total_points,0) + coalesce(prediction_points,0)) as points
+    select user_id, sum(coalesce(total_points,0)) as points
     from public.user_teams group by user_id
   ),
   global_rank as (
@@ -216,8 +216,25 @@ begin
       earned_at = coalesce(public.user_achievement_progress.earned_at, excluded.earned_at),
       updated_at = now();
   end loop;
+
+  update public.user_achievement_progress p
+  set current_value = least(
+        (select count(*) from public.user_achievement_progress earned
+         where earned.user_id = v_user and earned.earned_at is not null
+           and earned.achievement_id <> 'global_collector'),
+        p.target_value
+      ),
+      earned_at = coalesce(
+        p.earned_at,
+        case when (select count(*) from public.user_achievement_progress earned
+                   where earned.user_id = v_user and earned.earned_at is not null
+                     and earned.achievement_id <> 'global_collector') >= p.target_value
+             then now() else null end
+      ),
+      updated_at = now()
+  where p.user_id = v_user and p.achievement_id = 'global_collector';
 end;
-$$;
+$;
 
 revoke all on function public.refresh_my_achievement_progress() from public, anon;
 grant execute on function public.refresh_my_achievement_progress() to authenticated;
