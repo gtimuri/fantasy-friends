@@ -35,8 +35,12 @@ interface SquadRow {
   total_points: number | string | null;
   gameweek_id: number;
   secret_event_player_id: number | null;
-  secret_event_player_id_2: number | null; // Добавлено для ЛЧ "Двойной удар"
+  secret_event_player_id_2: number | null; // Второй игрок секретного ивента
   secret_event_success: boolean | null;
+  secret_event_player_1_success: boolean | null;
+  secret_event_player_2_success: boolean | null;
+  clean_sheet_goalkeeper_id: number | null;
+  clean_sheet_defender_id: number | null;
 }
 
 interface PredictionQuestion {
@@ -159,8 +163,8 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
   let allPlayers: any[] = [];
   let leagueDataMap = new Map<number, number>();
 
-  if (LEAGUE === 'epl' && dbGameweekId === SECRET_EVENT_GW) {
-    const { data: pData } = await supabase.from('players').select('id, name, position, price');
+  if (LEAGUE === 'epl' && (dbGameweekId === SECRET_EVENT_GW || dbGameweekId === 11)) {
+    const { data: pData } = await supabase.from('players').select('id, name, position, price, team_id');
     allPlayers = pData || [];
 
     const { data: ldData } = await supabase.from('player_league_data').select('player_id, price').eq('league', 'epl');
@@ -170,7 +174,7 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
   const { data: allSquadsData, error: squadsError } = await supabase
     .from('user_squads')
     .select(
-      'id, user_id, starters, bench, captain_id, vice_captain_id, total_points, gameweek_id, secret_event_player_id, secret_event_player_id_2, secret_event_success',
+      'id, user_id, starters, bench, captain_id, vice_captain_id, total_points, gameweek_id, secret_event_player_id, secret_event_player_id_2, secret_event_success, secret_event_player_1_success, secret_event_player_2_success, clean_sheet_goalkeeper_id, clean_sheet_defender_id',
     )
     .eq('season_id', SEASON_ID)
     .eq('league', LEAGUE);
@@ -225,7 +229,23 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
     let isNewlySuccessful = false;
 
     // 3. Серверная логика ивентов
-    if (LEAGUE === 'epl' && Number(squad.gameweek_id) === SECRET_EVENT_GW) {
+    if (LEAGUE === 'epl' && Number(squad.gameweek_id) === 11) {
+      if (dbGameweekId === 11 && squad.clean_sheet_goalkeeper_id && squad.clean_sheet_defender_id) {
+        const goalkeeper = allPlayers.find(p => Number(p.id) === Number(squad.clean_sheet_goalkeeper_id));
+        const defender = allPlayers.find(p => Number(p.id) === Number(squad.clean_sheet_defender_id));
+
+        if ((squad.secret_event_player_1_success || squad.secret_event_player_2_success) && (!goalkeeper || !defender)) {
+          throw new Error(`Не удалось определить клубы игроков секретного ивента для состава ${squad.id}`);
+        }
+
+        if (goalkeeper && defender) {
+          const sameClub = Boolean(goalkeeper.team_id && defender.team_id && Number(goalkeeper.team_id) === Number(defender.team_id));
+          const pointsPerSuccess = sameClub ? 1 : 2;
+          if (squad.secret_event_player_1_success) eventBonus += pointsPerSuccess;
+          if (squad.secret_event_player_2_success) eventBonus += pointsPerSuccess;
+        }
+      }
+    } else if (LEAGUE === 'epl' && Number(squad.gameweek_id) === SECRET_EVENT_GW) {
       if (dbGameweekId === SECRET_EVENT_GW) {
         if (squad.secret_event_player_id) {
           const eventPlayerId = squad.secret_event_player_id;
@@ -310,7 +330,7 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
         user: `${squad.user_id.slice(0, 8)}...`,
         gameweek: dbGameweekId,
         squad_points: roundToHalfPointPrecision(finalSquadPoints),
-        event_bonus: eventBonus > 0 ? '+2' : '0',
+        event_bonus: eventBonus > 0 ? `+${eventBonus}` : '0',
         prediction_points: predictions,
         gameweek_total: roundToHalfPointPrecision(finalSquadPoints + predictions),
       });

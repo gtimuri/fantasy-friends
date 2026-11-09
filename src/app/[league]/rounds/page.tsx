@@ -320,10 +320,27 @@ export default function RoundsPage() {
     const captainBonus = captain ? (captain.points || 0) : 0;
     const benchContribution = myBench.reduce((acc: number, p: any) => acc + (p.countedPoints || 0), 0);
 
+    const getEventPoints = (sq: any) => {
+      if (leagueConfig.slug === 'epl' && Number(selectedGwId) === 11) {
+        const goalkeeper = playersMap.get(Number(sq.clean_sheet_goalkeeper_id));
+        const defender = playersMap.get(Number(sq.clean_sheet_defender_id));
+        const sameClub = Boolean(
+          goalkeeper?.team_id &&
+          defender?.team_id &&
+          goalkeeper.team_id === defender.team_id
+        );
+        const pointsPerSuccess = sameClub ? 1 : 2;
+        return (sq.secret_event_player_1_success ? pointsPerSuccess : 0) +
+          (sq.secret_event_player_2_success ? pointsPerSuccess : 0);
+      }
+      return sq.secret_event_success ? 2 : 0;
+    };
+
     const ranking = allSquads.map((sq: any) => {
       const isCurrent = sq.user_id === currentUser.id;
-      const eventPts = sq.secret_event_success ? 2 : 0;
-      const total = (sq.total_points || 0) + (sq.prediction_points || 0) + eventPts;
+      const eventPts = getEventPoints(sq);
+      const eventAlreadyIncludedInSquadPoints = leagueConfig.slug === 'epl' && Number(selectedGwId) === 11;
+      const total = (sq.total_points || 0) + (sq.prediction_points || 0) + (eventAlreadyIncludedInSquadPoints ? 0 : eventPts);
       const nick = isCurrent ? 'Вы' : (profilesMap.get(sq.user_id) || `Менеджер ${String(sq.user_id).substring(0, 4)}`);
       
       return {
@@ -339,7 +356,7 @@ export default function RoundsPage() {
 
     const myRank = ranking.find((r: any) => r.currentUser)?.rank || 1;
     const myNickname = ranking.find((r: any) => r.currentUser)?.nickname || 'Вы';
-    const myEventPts = sourceData.secret_event_success ? 2 : 0;
+    const myEventPts = getEventPoints(sourceData);
 
     const participantSquads: Record<string, any> = {};
     ranking.forEach((r: any) => {
@@ -397,7 +414,8 @@ export default function RoundsPage() {
         nickname: myNickname,
         rank: myRank,
         participants: Math.max(ranking.length, 1),
-        totalPoints: (sourceData.total_points || 0) + (sourceData.prediction_points || 0) + myEventPts,
+        totalPoints: (sourceData.total_points || 0) + (sourceData.prediction_points || 0) +
+          (leagueConfig.slug === 'epl' && Number(selectedGwId) === 11 ? 0 : myEventPts),
         squadPoints: sourceData.total_points || 0,
         predictionPoints: sourceData.prediction_points || 0,
         eventPoints: myEventPts,
