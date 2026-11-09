@@ -688,8 +688,17 @@ export default function SquadPage() {
           setTempTeamName(teamData.team_name);
         }
         
-        // --- STEP 2: Загрузка Secret Event из базы (Теперь 2 игрока) ---
-        if (teamData.secret_event_player_id) {
+        // Загружаем выбор именно для текущего ивента, не смешивая его с прошлыми секретными событиями.
+        if (league === 'epl' && activeGameweekId === 11) {
+          const ids = [
+            teamData.clean_sheet_goalkeeper_id,
+            teamData.clean_sheet_defender_id,
+          ].filter((id): id is number => Number.isFinite(Number(id)) && id !== null);
+          if (ids.length > 0) {
+            setSecretPlayerIds(ids);
+            setSecretEventStage('confirmed');
+          }
+        } else if (teamData.secret_event_player_id) {
           const ids = [teamData.secret_event_player_id];
           if (teamData.secret_event_player_id_2) {
              ids.push(teamData.secret_event_player_id_2);
@@ -697,7 +706,6 @@ export default function SquadPage() {
           setSecretPlayerIds(ids);
           setSecretEventStage('confirmed');
         }
-        // ---------------------------------------------
         
         const loadedStarters = teamData.starters || [];
         const loadedBench = teamData.bench || [];
@@ -1097,12 +1105,19 @@ export default function SquadPage() {
 
     setSecretEventStage('confirmed');
 
+    const eventSelectionUpdate = isCleanSheetEvent
+      ? {
+          clean_sheet_goalkeeper_id: savedIds[0],
+          clean_sheet_defender_id: savedIds[1],
+        }
+      : {
+          secret_event_player_id: savedIds[0],
+          secret_event_player_id_2: savedIds[1],
+        };
+
     const { error } = await supabase
       .from('user_teams')
-      .update({
-         secret_event_player_id: savedIds[0],
-         secret_event_player_id_2: savedIds[1]
-      })
+      .update(eventSelectionUpdate)
       .eq('user_id', user.id)
       .eq('league', league);
 
@@ -1119,9 +1134,13 @@ export default function SquadPage() {
     setSecretEventStage('idle');
     setSecretEventResolvedPoints(null);
     
+    const resetSelection = isCleanSheetEvent
+      ? { clean_sheet_goalkeeper_id: null, clean_sheet_defender_id: null }
+      : { secret_event_player_id: null, secret_event_player_id_2: null };
+
     await supabase
       .from('user_teams')
-      .update({ secret_event_player_id: null, secret_event_player_id_2: null })
+      .update(resetSelection)
       .eq('user_id', user.id)
       .eq('league', league);
   };
