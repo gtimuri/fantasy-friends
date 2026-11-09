@@ -15,6 +15,7 @@ export interface SecretEventPlayerView {
 }
 
 interface SecretEventDoubleHitProps {
+  eventVariant?: 'double-hit' | 'clean-sheet-link';
   stage: SecretEventStage;
   resolvedPoints: number | null;
   deadlinePassed: boolean;
@@ -27,7 +28,7 @@ interface SecretEventDoubleHitProps {
   onRemovePlayer?: (playerId: number) => void;
 }
 
-const selectionRules = [
+const doubleHitSelectionRules = [
   ['Количество', '2 игрока'],
   ['Капитан', 'Запрещён'],
   ['Ограничения', 'Без лимитов'],
@@ -97,6 +98,7 @@ function MiniPlayerCard({ player, onRemove, canRemove }: { player: SecretEventPl
 }
 
 export default function SecretEventDoubleHit({
+  eventVariant = 'double-hit',
   stage,
   resolvedPoints,
   deadlinePassed,
@@ -108,6 +110,14 @@ export default function SecretEventDoubleHit({
   onEdit,
   onRemovePlayer,
 }: SecretEventDoubleHitProps) {
+  const isCleanSheetLink = eventVariant === 'clean-sheet-link';
+  const selectionRules = isCleanSheetLink
+    ? [
+        ['Количество', '1 вратарь + 1 защитник'],
+        ['Условие', 'Сухой матч у игрока'],
+        ['Клубы', 'Один или разные'],
+      ]
+    : doubleHitSelectionRules;
   const resolved = resolvedPoints !== null;
   const success = resolvedPoints !== null && resolvedPoints >= 14;
   const eventPhaseLabel = resolved
@@ -167,16 +177,20 @@ export default function SecretEventDoubleHit({
             <div className="text-[10px] font-black uppercase tracking-[0.15em] text-[#58a9ff]">
               Секретный ивент
             </div>
-            <div className="mt-0.5 text-[11px] font-bold text-[#5c6e8c]">Тур 3 · {eventPhaseLabel}</div>
+            <div className="mt-0.5 text-[11px] font-bold text-[#5c6e8c]">{isCleanSheetLink ? 'Тур 11' : 'Тур 3'} · {eventPhaseLabel}</div>
           </div>
         </div>
 
         <h2 className="mt-5 text-[22px] font-black uppercase tracking-wide text-white">
-          Двойной удар
+          {isCleanSheetLink ? 'Сухая связка' : 'Двойной удар'}
         </h2>
 
         <p className="mt-2 text-[13px] font-medium leading-relaxed text-[#7c90b0]">
-          Выбери <b className="text-[#58a9ff]">двух любых игроков</b> из своего состава, кроме капитана. Если в сумме они наберут 14+ очков за тур, ты получишь бонус.
+          {isCleanSheetLink ? (
+            <>Выбери <b className="text-[#58a9ff]">одного вратаря и одного защитника</b>. Если они из одного клуба, каждый сухой матч принесёт +1. Если из разных — +2 каждому.</>
+          ) : (
+            <>Выбери <b className="text-[#58a9ff]">двух любых игроков</b> из своего состава, кроме капитана. Если в сумме они наберут 14+ очков за тур, ты получишь бонус.</>
+          )}
         </p>
 
         <div className="mt-6 border-t border-[#162740] pt-5">
@@ -202,12 +216,12 @@ export default function SecretEventDoubleHit({
 
         <div className="mt-4 grid grid-cols-2 overflow-hidden rounded-xl border border-[#162740] bg-[#0E1726]">
           <div className="border-r border-[#162740] px-4 py-3.5">
-            <div className="text-[9px] font-black uppercase tracking-wider text-[#5c6e8c]">Условие (Сумма)</div>
-            <div className="mt-1 text-[15px] font-black text-white">14+ очков</div>
+            <div className="text-[9px] font-black uppercase tracking-wider text-[#5c6e8c]">{isCleanSheetLink ? 'Условие' : 'Условие (Сумма)'}</div>
+            <div className="mt-1 text-[15px] font-black text-white">{isCleanSheetLink ? '60+ минут · 0 голов' : '14+ очков'}</div>
           </div>
           <div className="px-4 py-3.5">
             <div className="text-[9px] font-black uppercase tracking-wider text-[#5c6e8c]">Награда</div>
-            <div className="mt-1 text-[15px] font-black text-[#00e676]">+2 очка</div>
+            <div className="mt-1 text-[15px] font-black text-[#00e676]">{isCleanSheetLink ? '+1 / +2 за игрока' : '+2 очка'}</div>
           </div>
         </div>
 
