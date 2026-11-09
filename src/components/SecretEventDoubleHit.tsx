@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { X } from 'lucide-react';
+import { X, ShieldCheck } from 'lucide-react';
 
 export type SecretEventStage = 'idle' | 'selecting' | 'picked' | 'confirmed';
 
@@ -168,11 +168,17 @@ export default function SecretEventDoubleHit({
       <div className="relative z-10">
         
         <div className="flex items-center gap-4 border-b border-[#162740] pb-4">
-          <img
-            src="/icons/secret-events/double-hit-ucl.png"
-            alt="Двойной удар"
-            className="h-12 w-12 rounded-xl object-cover shadow-[0_0_15px_rgba(33,130,255,0.2)]"
-          />
+          {isCleanSheetLink ? (
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#00e676]/20 bg-[#00e676]/10 text-[#00e676] shadow-[0_0_15px_rgba(0,230,118,0.12)]">
+              <ShieldCheck size={25} strokeWidth={1.8} />
+            </div>
+          ) : (
+            <img
+              src="/icons/secret-events/double-hit-ucl.png"
+              alt="Двойной удар"
+              className="h-12 w-12 rounded-xl object-cover shadow-[0_0_15px_rgba(33,130,255,0.2)]"
+            />
+          )}
           <div className="min-w-0">
             <div className="text-[10px] font-black uppercase tracking-[0.15em] text-[#58a9ff]">
               Секретный ивент
