@@ -27,6 +27,7 @@ type Achievement = {
   target_value: number;
   sort_order: number;
   progress?: Array<{
+    user_id: string;
     current_value: number;
     target_value: number;
     earned_at: string | null;
@@ -111,8 +112,9 @@ export default function AchievementsSection() {
 
       const { data, error: queryError } = await supabase
         .from('achievements')
-        .select('id, scope, category, title, description, rarity, icon, target_value, sort_order, progress:user_achievement_progress(current_value, target_value, earned_at)')
+        .select('id, scope, category, title, description, rarity, icon, target_value, sort_order, progress:user_achievement_progress(user_id, current_value, target_value, earned_at)')
         .eq('is_active', true)
+        .eq('progress.user_id', session.user.id)
         .order('sort_order', { ascending: true });
 
       if (!active) return;
