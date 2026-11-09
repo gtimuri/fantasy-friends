@@ -47,7 +47,7 @@ function PlayerPortrait({ player, className = "h-11 w-11 rounded-lg" }: { player
           onError={() => setFailed(true)}
         />
       ) : (
-        <span className="text-xs font-black text-[#00e676]">
+        <span className="text-xs font-black text-[#58a9ff]">
           {player.name.slice(0, 1).toUpperCase()}
         </span>
       )}
@@ -60,7 +60,7 @@ function MiniPlayerCard({ player, onRemove, canRemove }: { player: SecretEventPl
   const shortName = player.name.split(' ').pop(); // Оставляем только фамилию
 
   return (
-    <div className="group relative flex flex-col items-center justify-center gap-2 rounded-xl border border-[#2b493d] bg-[#0c2117]/60 p-3 shadow-inner transition-all hover:border-[#2182ff]/50">
+    <div className="group relative flex flex-col items-center justify-center gap-2 rounded-xl border border-[#162740] bg-[#0E1726]/60 p-3 shadow-inner transition-all hover:border-[#2182ff]/50">
       
       {/* Кнопка удаления (крестик) */}
       {canRemove && onRemove && (
@@ -164,7 +164,7 @@ export default function SecretEventDoubleHit({
   const canRemove = !deadlinePassed && stage !== 'confirmed' && stage !== 'idle';
 
   return (
-    <aside className="relative overflow-hidden rounded-[24px] border border-[#2b493d] bg-[#07140f] p-5 shadow-2xl">
+    <aside className={`relative overflow-hidden rounded-[24px] border p-5 shadow-2xl ${isCleanSheetLink ? "border-[#28513c] bg-[#07140f]" : "border-[#162740] bg-[#0A111C]"}`}>
       <div className="relative z-10">
         
         <div className="flex items-center gap-4 border-b border-[#162740] pb-4">
@@ -180,7 +180,7 @@ export default function SecretEventDoubleHit({
             />
           )}
           <div className="min-w-0">
-            <div className="text-[10px] font-black uppercase tracking-[0.15em] text-[#58a9ff]">
+            <div className={`text-[10px] font-black uppercase tracking-[0.15em] ${isCleanSheetLink ? "text-[#00e676]" : "text-[#58a9ff]"}`}>
               Секретный ивент
             </div>
             <div className="mt-0.5 text-[11px] font-bold text-[#5c6e8c]">{isCleanSheetLink ? 'Тур 11' : 'Тур 3'} · {eventPhaseLabel}</div>
@@ -193,7 +193,7 @@ export default function SecretEventDoubleHit({
 
         <p className="mt-2 text-[13px] font-medium leading-relaxed text-[#7c90b0]">
           {isCleanSheetLink ? (
-            <>Выбери <b className="text-[#58a9ff]">одного вратаря и одного защитника</b>. Если они из одного клуба, каждый сухой матч принесёт +1. Если из разных — +2 каждому.</>
+            <>Выбери <b className="text-[#00e676]">одного вратаря и одного защитника</b>. Если они из одного клуба, каждый сухой матч принесёт +1. Если из разных — +2 каждому.</>
           ) : (
             <>Выбери <b className="text-[#58a9ff]">двух любых игроков</b> из своего состава, кроме капитана. Если в сумме они наберут 14+ очков за тур, ты получишь бонус.</>
           )}
@@ -293,7 +293,7 @@ export default function SecretEventDoubleHit({
           <button
             type="button"
             onClick={onStartSelection}
-            className="mt-6 w-full rounded-xl border border-[#00e676]/30 bg-[#00e676] px-4 py-3.5 text-xs font-black uppercase tracking-wide text-white transition hover:bg-[#19f080]"
+            className={`mt-6 w-full rounded-xl border px-4 py-3.5 text-xs font-black uppercase tracking-wide text-white transition ${isCleanSheetLink ? "border-[#00e676]/30 bg-[#00e676] !text-[#04130b] hover:bg-[#19f080]" : "border-[#203a5e] bg-[#142338] hover:bg-[#192b45]"}`}
           >
             Выбрать игроков
           </button>
@@ -306,7 +306,7 @@ export default function SecretEventDoubleHit({
             <button
               type="button"
               onClick={onConfirm}
-              className="rounded-xl border border-[#203a5e] bg-[#142338] px-4 py-3.5 text-xs font-black uppercase tracking-wide text-white transition hover:bg-[#192b45]"
+              className={`rounded-xl border px-4 py-3.5 text-xs font-black uppercase tracking-wide text-white transition ${isCleanSheetLink ? "border-[#00e676]/30 bg-[#00e676] !text-[#04130b] hover:bg-[#19f080]" : "border-[#203a5e] bg-[#142338] hover:bg-[#192b45]"}`}
             >
               Подтвердить выбор
             </button>
@@ -322,7 +322,7 @@ export default function SecretEventDoubleHit({
           <button
             type="button"
             onClick={onEdit}
-            className="mt-6 w-full rounded-xl border border-[#162740] bg-[#0E1726] px-4 py-3.5 text-[11px] font-black uppercase tracking-wide text-[#58a9ff] transition hover:bg-[#162438]"
+            className={`mt-6 w-full rounded-xl border px-4 py-3.5 text-[11px] font-black uppercase tracking-wide transition ${isCleanSheetLink ? "border-[#28513c] bg-[#0c2117] text-[#00e676] hover:bg-[#12301f]" : "border-[#162740] bg-[#0E1726] text-[#58a9ff] hover:bg-[#162438]"}`}
           >
             Изменить до дедлайна
           </button>
