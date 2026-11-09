@@ -39,6 +39,8 @@ interface SquadRow {
   secret_event_success: boolean | null;
   secret_event_player_1_success: boolean | null;
   secret_event_player_2_success: boolean | null;
+  clean_sheet_goalkeeper_id: number | null;
+  clean_sheet_defender_id: number | null;
 }
 
 interface PredictionQuestion {
@@ -172,7 +174,7 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
   const { data: allSquadsData, error: squadsError } = await supabase
     .from('user_squads')
     .select(
-      'id, user_id, starters, bench, captain_id, vice_captain_id, total_points, gameweek_id, secret_event_player_id, secret_event_player_id_2, secret_event_success, secret_event_player_1_success, secret_event_player_2_success',
+      'id, user_id, starters, bench, captain_id, vice_captain_id, total_points, gameweek_id, secret_event_player_id, secret_event_player_id_2, secret_event_success, secret_event_player_1_success, secret_event_player_2_success, clean_sheet_goalkeeper_id, clean_sheet_defender_id',
     )
     .eq('season_id', SEASON_ID)
     .eq('league', LEAGUE);
@@ -228,9 +230,9 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
 
     // 3. Серверная логика ивентов
     if (LEAGUE === 'epl' && Number(squad.gameweek_id) === 11) {
-      if (dbGameweekId === 11 && squad.secret_event_player_id && squad.secret_event_player_id_2) {
-        const goalkeeper = allPlayers.find(p => Number(p.id) === Number(squad.secret_event_player_id));
-        const defender = allPlayers.find(p => Number(p.id) === Number(squad.secret_event_player_id_2));
+      if (dbGameweekId === 11 && squad.clean_sheet_goalkeeper_id && squad.clean_sheet_defender_id) {
+        const goalkeeper = allPlayers.find(p => Number(p.id) === Number(squad.clean_sheet_goalkeeper_id));
+        const defender = allPlayers.find(p => Number(p.id) === Number(squad.clean_sheet_defender_id));
 
         if ((squad.secret_event_player_1_success || squad.secret_event_player_2_success) && (!goalkeeper || !defender)) {
           throw new Error(`Не удалось определить клубы игроков секретного ивента для состава ${squad.id}`);
