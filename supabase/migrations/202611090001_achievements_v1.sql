@@ -62,10 +62,9 @@ values
 ('ucl_wins_5','ucl','Результаты','Король Европы','Пять раз занять первое место в туре UCL.','epic','crown',5,4),
 ('ucl_haul_100','ucl','Мастерство','Звёздный тур','Набрать 100 или больше очков за один тур UCL.','rare','flame',100,5),
 ('ucl_captain_20','ucl','Мастерство','Капитан Лиги чемпионов','Активный капитан принёс не менее 20 очков с учётом удвоения.','rare','star',20,6),
-('ucl_no_misses','ucl','Постоянство','Без пропусков','Сохранить состав во всех турах UCL, начиная с первого своего тура сезона.','legendary','calendar-check',8,7),
+('ucl_no_misses','ucl','Постоянство','Без пропусков','Сохранить состав в семи последовательных турах UCL.','legendary','calendar-check',7,7),
 ('ucl_champion','ucl','Результаты','Чемпион Европы','Завершить сезон на первом месте общего рейтинга UCL.','legendary','award',1,8),
 
-('global_welcome','global','Fantasy Friends','Добро пожаловать','Создать профиль Fantasy Friends и начать играть.','common','sparkles',1,1),
 ('global_both_leagues','global','Fantasy Friends','Универсальный менеджер','Сохранить хотя бы один состав и в АПЛ, и в UCL.','rare','layers',2,2),
 ('global_30_rounds','global','Постоянство','Долгая дистанция','Принять участие в 30 разных игровых турах суммарно.','epic','route',30,3),
 ('global_two_fronts','global','Мастерство','Два фронта','Набрать 80 или больше очков за один тур и в АПЛ, и в UCL.','epic','swords',2,4),
@@ -193,7 +192,6 @@ begin
     'ucl_no_misses', coalesce((select max(streak) from streak_counts where league='ucl'),0),
     'ucl_champion', coalesce((select max(case when st.points=sl.top_points and done.season_complete then 1 else 0 end) from season_totals st join season_leaders sl using(league,season_id) join (select league,season_id,bool_and(is_completed and is_finished) as season_complete from public.gameweeks group by league,season_id) done using(league,season_id) where st.user_id=v_user and st.league='ucl'),0),
 
-    'global_welcome', 1,
     'global_both_leagues', (select count(distinct league) from public.user_teams where user_id=v_user and league in ('epl','ucl')),
     'global_30_rounds', (select count(distinct (league,gameweek_id)) from public.user_squads where user_id=v_user),
     'global_two_fronts', (select count(distinct league) from public.user_squads where user_id=v_user and coalesce(total_points,0)+coalesce(prediction_points,0)>=80),
