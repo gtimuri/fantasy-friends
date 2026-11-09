@@ -165,7 +165,7 @@ export default function SecretEventDoubleHit({
   // Флаг: можно ли удалять игроков крестиком (только в процессе выбора до дедлайна)
   const canRemove = !deadlinePassed && stage !== 'confirmed' && stage !== 'idle';
 
-  return (
+  const legacyCard = (
     <aside className={`relative overflow-hidden rounded-[24px] border p-5 shadow-2xl ${isCleanSheetLink ? "border-[#28513c] bg-[#07140f]" : "border-[#162740] bg-[#0A111C]"}`}>
       <div className="relative z-10">
         
@@ -329,6 +329,157 @@ export default function SecretEventDoubleHit({
             Изменить до дедлайна
           </button>
         ) : null}
+      </div>
+    </aside>
+  );
+
+  if (!isCleanSheetLink) return legacyCard;
+
+  const cleanSheetPlayerSlots = [0, 1];
+  const cleanSheetRoles = ['ВРАТАРЬ', 'ЗАЩИТНИК'];
+
+  return (
+    <aside className="relative isolate overflow-hidden rounded-[26px] border border-[#24543b] bg-[#07130d] p-4 shadow-[0_24px_70px_rgba(0,0,0,0.42)] sm:p-5">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top_right,rgba(0,230,118,0.13),transparent_48%),linear-gradient(145deg,rgba(13,39,25,0.72),transparent_58%)]" />
+      <div aria-hidden="true" className="pointer-events-none absolute -right-14 -top-16 -z-10 h-44 w-44 rounded-full border border-[#35d879]/10" />
+      <div className="relative">
+        <div className="flex items-center justify-between gap-3 border-b border-[#244633] pb-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-[#34764e] bg-[#0d2417] p-1.5 shadow-[0_0_28px_rgba(0,230,118,0.10)]">
+              <img src={cleanSheetLogo} alt="Логотип Сухой связки" className="h-full w-full object-contain" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-[10px] font-black uppercase tracking-[0.19em] text-[#55e58c]">Секретный ивент</div>
+              <div className="mt-1 text-[12px] font-semibold text-[#b4c9ba]">АПЛ <span className="px-1 text-[#52745e]">/</span> 11-й тур</div>
+            </div>
+          </div>
+          <span className={`shrink-0 rounded-full border px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wider ${resolved ? (success ? 'border-[#2d8050] bg-[#10351f] text-[#69e99a]' : 'border-white/10 bg-white/[0.04] text-[#a7b7ab]') : deadlinePassed ? 'border-[#876b32]/40 bg-[#4a3715]/30 text-[#e8c778]' : 'border-[#2d8050]/70 bg-[#10351f] text-[#69e99a]'}`}>
+            {eventPhaseLabel}
+          </span>
+        </div>
+
+        <div className="mt-5">
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#72947b]">Твой выбор решает</div>
+              <h2 className="mt-1 text-[26px] font-black leading-none tracking-[-0.04em] text-white sm:text-[29px]">Сухая связка</h2>
+            </div>
+            <div className="hidden rounded-xl border border-[#2b6843] bg-[#0d2417] px-3 py-2 text-right sm:block">
+              <div className="text-[9px] font-bold uppercase tracking-widest text-[#7fa88a]">Бонус</div>
+              <div className="mt-0.5 text-[17px] font-black text-[#55e58c]">+1 / +2</div>
+            </div>
+          </div>
+          <p className="mt-3 max-w-[38rem] text-[13px] leading-[1.65] text-[#c1d0c5]">
+            Выбери в составе <strong className="font-extrabold text-white">вратаря и защитника</strong>. За сухой матч каждый получит бонус — его размер зависит от клубов игроков.
+          </p>
+        </div>
+
+        <div className="mt-5 grid grid-cols-3 gap-2">
+          <div className="rounded-xl border border-[#28543a] bg-[#0b2014]/90 px-2 py-3 text-center">
+            <div className="text-[17px] font-black leading-none text-white">1</div>
+            <div className="mt-1.5 text-[9px] font-extrabold uppercase tracking-wider text-[#8eaa96]">Вратарь</div>
+          </div>
+          <div className="rounded-xl border border-[#28543a] bg-[#0b2014]/90 px-2 py-3 text-center">
+            <div className="text-[17px] font-black leading-none text-white">1</div>
+            <div className="mt-1.5 text-[9px] font-extrabold uppercase tracking-wider text-[#8eaa96]">Защитник</div>
+          </div>
+          <div className="rounded-xl border border-[#28543a] bg-[#0b2014]/90 px-2 py-3 text-center">
+            <div className="text-[17px] font-black leading-none text-[#55e58c]">60+</div>
+            <div className="mt-1.5 text-[9px] font-extrabold uppercase tracking-wider text-[#8eaa96]">Минут</div>
+          </div>
+        </div>
+
+        <div className="mt-5">
+          <div className="mb-2.5 flex items-center justify-between gap-2">
+            <div className="text-[10px] font-black uppercase tracking-[0.18em] text-[#8eaa96]">Твоя связка</div>
+            <div className="text-[10px] font-bold text-[#6f8e78]">{finalPlayers.length}/2 выбрано</div>
+          </div>
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+            {cleanSheetPlayerSlots.map((slot) => {
+              const player = finalPlayers[slot];
+              return (
+                <div key={slot} className={`relative flex min-h-[142px] min-w-0 flex-col items-center justify-center rounded-2xl border p-3 text-center ${player ? 'border-[#34764e] bg-[linear-gradient(160deg,rgba(19,58,34,0.9),rgba(8,25,15,0.95))]' : 'border-dashed border-[#31533c] bg-[#0a1b11]/70'}`}>
+                  {player ? (
+                    <>
+                      {canRemove && onRemovePlayer && (
+                        <button type="button" onClick={() => onRemovePlayer(player.id)} aria-label="Убрать игрока" title="Убрать игрока" className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-black/30 text-[#a8c5b1] transition hover:bg-red-500 hover:text-white">
+                          <X size={12} strokeWidth={3} />
+                        </button>
+                      )}
+                      <PlayerPortrait player={player} className="h-[58px] w-[58px] rounded-full border-2 border-[#4c9868] shadow-[0_5px_18px_rgba(0,0,0,0.35)]" />
+                      <div className="mt-2 w-full truncate text-[13px] font-extrabold text-white" title={player.name}>{player.name.split(' ').pop()}</div>
+                      <div className="mt-1 max-w-full truncate text-[10px] font-semibold text-[#9fbaa7]">{player.club || cleanSheetRoles[slot]}</div>
+                      <div className="mt-2 rounded-md bg-[#153d25] px-2 py-1 text-[9px] font-black uppercase tracking-wider text-[#72e69b]">{slot === 0 ? 'ВРАТАРЬ' : 'ЗАЩИТНИК'}</div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex h-[58px] w-[58px] items-center justify-center rounded-full border border-dashed border-[#42664c] bg-[#102419] text-[25px] font-light text-[#6f997b]">+</div>
+                      <div className="mt-2 text-[12px] font-extrabold text-[#d4e0d7]">{cleanSheetRoles[slot]}</div>
+                      <div className="mt-1 text-[10px] text-[#718c78]">Игрок не выбран</div>
+                    </>
+                  )}
+                </div>
+              );
+            })}
+            <div className="col-start-2 row-start-1 flex h-8 w-8 items-center justify-center rounded-full border border-[#3b7650] bg-[#102b1a] text-[12px] font-black text-[#65df91]">+</div>
+          </div>
+        </div>
+
+        <div className="mt-5 overflow-hidden rounded-2xl border border-[#28543a] bg-[#0a1d12]">
+          <div className="border-b border-[#244633] px-4 py-3">
+            <div className="text-[10px] font-black uppercase tracking-[0.17em] text-[#8eaa96]">Как начисляется бонус</div>
+          </div>
+          <div className="grid grid-cols-2 divide-x divide-[#244633]">
+            <div className="px-4 py-3.5">
+              <div className="text-[10px] font-bold text-[#9ab1a0]">Один клуб</div>
+              <div className="mt-1 text-[21px] font-black leading-none text-[#55e58c]">+1</div>
+              <div className="mt-1 text-[10px] leading-snug text-[#91a99a]">за каждого успешного игрока</div>
+            </div>
+            <div className="px-4 py-3.5">
+              <div className="text-[10px] font-bold text-[#9ab1a0]">Разные клубы</div>
+              <div className="mt-1 text-[21px] font-black leading-none text-[#55e58c]">+2</div>
+              <div className="mt-1 text-[10px] leading-snug text-[#91a99a]">за каждого успешного игрока</div>
+            </div>
+          </div>
+          <div className="border-t border-[#244633] px-4 py-2.5 text-[10px] font-semibold text-[#91a99a]">
+            Сухой матч: 60+ минут на поле и 0 пропущенных голов
+          </div>
+        </div>
+
+        <div className="mt-4 flex items-center gap-2 text-[11px] font-bold">
+          <span className={`h-2 w-2 rounded-full ${resolved ? (success ? 'bg-[#55e58c]' : 'bg-[#77867a]') : stage === 'selecting' ? 'animate-pulse bg-[#55e58c]' : stage === 'confirmed' || deadlinePassed ? 'bg-[#70a8ff]' : 'bg-[#647b69]'}`} />
+          <span className={success ? 'text-[#65e391]' : 'text-[#a0b5a5]'}>{statusLabel}</span>
+        </div>
+
+        {resolvedPoints !== null && finalPlayers.length > 0 && (
+          <div className={`mt-3 rounded-xl border px-4 py-3 ${resolvedPoints > 0 ? 'border-[#34764e] bg-[#10351f]' : 'border-white/10 bg-white/[0.04]'}`}>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[#9ab1a0]">Итог секретного ивента</div>
+            <div className={`mt-1 text-[22px] font-black ${resolvedPoints > 0 ? 'text-[#65e391]' : 'text-white'}`}>{resolvedPoints > 0 ? '+' : ''}{resolvedPoints} <span className="text-[12px] font-bold">очков</span></div>
+            <div className="text-[11px] font-semibold text-[#b4c9ba]">{resolvedPoints > 0 ? 'Бонус начислен' : 'В этот раз без бонуса'}</div>
+          </div>
+        )}
+
+        {!resolved && !deadlinePassed && stage === 'idle' && (
+          <button type="button" onClick={onStartSelection} className="mt-5 w-full rounded-xl bg-[#55e58c] px-4 py-3.5 text-[11px] font-black uppercase tracking-[0.12em] text-[#06150b] shadow-[0_8px_24px_rgba(0,230,118,0.16)] transition hover:bg-[#75efa4]">
+            Выбрать игроков
+          </button>
+        )}
+        {!resolved && !deadlinePassed && stage === 'selecting' && (
+          <div className="mt-5 rounded-xl border border-[#34764e] bg-[#10351f]/70 px-4 py-3 text-[11px] font-semibold leading-relaxed text-[#b4c9ba]">
+            Выбери одного вратаря и одного защитника среди игроков основного состава или скамейки.
+          </div>
+        )}
+        {!resolved && !deadlinePassed && (stage === 'picked' || (finalPlayers.length === 2 && stage !== 'confirmed')) && (
+          <div className="mt-5 grid grid-cols-2 gap-2">
+            <button type="button" onClick={onConfirm} className="rounded-xl bg-[#55e58c] px-3 py-3.5 text-[10px] font-black uppercase tracking-wide text-[#06150b] transition hover:bg-[#75efa4]">Подтвердить</button>
+            <button type="button" onClick={onReset} className="rounded-xl border border-[#31533c] bg-[#0b2014] px-3 py-3.5 text-[10px] font-black uppercase tracking-wide text-[#a5bba9] transition hover:bg-[#153522] hover:text-white">Сбросить</button>
+          </div>
+        )}
+        {!resolved && !deadlinePassed && stage === 'confirmed' && (
+          <button type="button" onClick={onEdit} className="mt-5 w-full rounded-xl border border-[#34764e] bg-[#0d2417] px-4 py-3.5 text-[10px] font-black uppercase tracking-wide text-[#65e391] transition hover:bg-[#153522]">
+            Изменить выбор до дедлайна
+          </button>
+        )}
       </div>
     </aside>
   );
