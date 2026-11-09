@@ -81,6 +81,8 @@ function formatProgress(value: number) {
 export default function AchievementsSection() {
   const [items, setItems] = useState<Achievement[]>([]);
   const [filter, setFilter] = useState<'all' | Scope>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'earned' | 'in-progress'>('all');
+  const [page, setPage] = useState(0);
   const [isExpanded, setIsExpanded] = useState(false);
   const [selected, setSelected] = useState<Achievement | null>(null);
   const [loading, setLoading] = useState(true);
@@ -133,10 +135,15 @@ export default function AchievementsSection() {
     return () => { active = false; };
   }, []);
 
-  const filteredItems = useMemo(
-    () => items.filter((item) => filter === 'all' || item.scope === filter),
-    [items, filter]
-  );
+  const filteredItems = useMemo(() => items.filter((item) => {
+    const earned = Boolean(item.progress?.[0]?.earned_at);
+    const scopeMatches = filter === 'all' || item.scope === filter;
+    const statusMatches = statusFilter === 'all' || (statusFilter === 'earned' ? earned : !earned);
+    return scopeMatches && statusMatches;
+  }), [items, filter, statusFilter]);
+  const pageSize = 12;
+  const pageCount = Math.max(1, Math.ceil(filteredItems.length / pageSize));
+  const visibleItems = filteredItems.slice(page * pageSize, (page + 1) * pageSize);
 
   const earnedCount = items.filter((item) => Boolean(item.progress?.[0]?.earned_at)).length;
   const totalCount = items.length;
@@ -192,17 +199,26 @@ export default function AchievementsSection() {
           </div>
         )}
         {isExpanded && (
-          <div className="mt-4 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {FILTERS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setFilter(item.id)}
-                className={`shrink-0 rounded-lg border px-3 py-1.5 text-[9px] font-black uppercase tracking-wider transition ${filter === item.id ? 'border-white/20 bg-white/[0.09] text-white' : 'border-white/[0.06] bg-black/10 text-zinc-500 hover:text-zinc-200'}`}
-              >
-                {item.label}
-              </button>
-            ))}
+          <div className="mt-4 space-y-2.5">
+            <div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {FILTERS.map((item) => (
+                <button key={item.id} type="button" onClick={() => { setFilter(item.id); setPage(0); }}
+                  className={`shrink-0 rounded-lg border px-3 py-1.5 text-[10px] font-bold transition ${filter === item.id ? 'border-[#36d98b]/30 bg-[#36d98b]/[0.09] text-[#8ce8bb]' : 'border-white/[0.06] bg-black/10 text-zinc-500 hover:text-zinc-200'}`}>
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex gap-1.5">
+                {([{id:'all',label:'Все'}, {id:'earned',label:'Полученные'}, {id:'in-progress',label:'В процессе'}] as const).map((item) => (
+                  <button key={item.id} type="button" onClick={() => { setStatusFilter(item.id); setPage(0); }}
+                    className={`rounded-md px-2 py-1 text-[9px] font-semibold transition ${statusFilter === item.id ? 'bg-white/[0.09] text-zinc-200' : 'text-zinc-600 hover:text-zinc-300'}`}>
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+              <span className="shrink-0 text-[9px] tabular-nums text-zinc-600">{filteredItems.length} наград</span>
+            </div>
           </div>
         )}
       </div>
@@ -210,9 +226,9 @@ export default function AchievementsSection() {
       {isExpanded && (
         <div className="border-t border-white/[0.06] p-3 sm:p-5">
           {loading ? (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8">
               {Array.from({ length: 8 }).map((_, index) => (
-                <div key={index} className="h-36 animate-pulse rounded-xl border border-white/[0.05] bg-white/[0.025]" />
+                <div key={index} className="h-24 animate-pulse rounded-xl border border-white/[0.05] bg-white/[0.025]" />
               ))}
             </div>
           ) : error ? (
@@ -222,49 +238,44 @@ export default function AchievementsSection() {
               <p className="mt-1 text-xs text-zinc-600">Награды и прогресс появятся после подключения миграции базы данных.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
-              {filteredItems.map((item) => {
-                const progress = item.progress?.[0];
-                const earned = Boolean(progress?.earned_at);
-                const current = Number(progress?.current_value ?? 0);
-                const target = Number(progress?.target_value ?? item.target_value);
-                const ratio = target > 0 ? Math.min(100, (current / target) * 100) : 0;
-                const Icon = ICONS[item.icon] || Award;
-                const rarity = RARITY_META[item.rarity];
-
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setSelected(item)}
-                    className={`group flex min-h-[145px] flex-col rounded-xl border p-3 text-left transition duration-200 hover:-translate-y-0.5 hover:bg-white/[0.045] sm:min-h-[158px] sm:p-4 ${earned ? 'border-white/[0.11] bg-white/[0.035]' : 'border-white/[0.055] bg-black/15'}`}
-                  >
-                    <div className="flex w-full items-start justify-between gap-2">
-                      <div className={`flex h-9 w-9 items-center justify-center rounded-lg border ${earned ? 'border-white/[0.09] bg-white/[0.06]' : 'border-white/[0.045] bg-black/20'}`}>
-                        <Icon className={`h-4 w-4 ${earned ? 'text-[#d4b46d]' : 'text-zinc-600'}`} strokeWidth={1.7} />
-                      </div>
-                      {earned ? <span className="rounded-full bg-emerald-400/10 p-1 text-emerald-300"><Check className="h-3 w-3" /></span> : <ChevronRight className="h-4 w-4 text-zinc-700 transition group-hover:translate-x-0.5 group-hover:text-zinc-400" />}
-                    </div>
-                    <div className="mt-2.5 line-clamp-2 text-[11px] font-black leading-4 text-zinc-100 sm:text-xs">{item.title}</div>
-                    <div className="mt-1 text-[9px] font-bold uppercase tracking-wider text-zinc-600">{SCOPE_META[item.scope].label}</div>
-                    <div className="mt-auto pt-2.5">
-                      <div className={`inline-flex rounded-md border px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wide ${rarity.className}`}>{rarity.label}</div>
-                      {!earned && (
-                        <div className="mt-2">
-                          <div className="mb-1 flex justify-between text-[9px] tabular-nums text-zinc-600">
-                            <span>Прогресс</span><span>{formatProgress(current)} / {formatProgress(target)}</span>
-                          </div>
-                          <div className="h-1 overflow-hidden rounded-full bg-white/[0.07]">
-                            <div className="h-full rounded-full bg-zinc-500" style={{ width: `${ratio}%` }} />
-                          </div>
-                        </div>
-                      )}
-                      {earned && <div className="mt-2 text-[9px] font-bold uppercase tracking-wider text-emerald-400">Получено</div>}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+            {visibleItems.length === 0 ? (
+              <div className="rounded-xl border border-white/[0.06] px-4 py-8 text-center text-xs text-zinc-500">В этой категории пока нет достижений</div>
+            ) : (
+              <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 sm:gap-2.5 lg:grid-cols-8">
+                {visibleItems.map((item) => {
+                  const progress = item.progress?.[0];
+                  const earned = Boolean(progress?.earned_at);
+                  const current = Number(progress?.current_value ?? 0);
+                  const target = Number(progress?.target_value ?? item.target_value);
+                  const ratio = target > 0 ? Math.min(100, (current / target) * 100) : 0;
+                  const Icon = ICONS[item.icon] || Award;
+                  const rarity = RARITY_META[item.rarity];
+                  return (
+                    <button key={item.id} type="button" onClick={() => setSelected(item)}
+                      title={item.title}
+                      className={`group relative flex min-w-0 flex-col items-center rounded-xl border px-1.5 py-2.5 text-center transition hover:-translate-y-0.5 hover:bg-white/[0.05] ${earned ? 'border-white/[0.11] bg-white/[0.035]' : 'border-white/[0.055] bg-black/15'}`}>
+                      <span className={`relative flex h-10 w-10 items-center justify-center rounded-xl border transition sm:h-12 sm:w-12 ${earned ? 'border-amber-300/20 bg-gradient-to-br from-amber-300/[0.16] to-amber-600/[0.04] shadow-[0_0_18px_rgba(212,180,109,0.08)]' : 'border-white/[0.05] bg-black/20 grayscale'}`}>
+                        <Icon className={`h-5 w-5 sm:h-6 sm:w-6 ${earned ? 'text-[#d4b46d]' : 'text-zinc-600'}`} strokeWidth={1.6} />
+                        {earned && <span className="absolute -right-1 -top-1 rounded-full border border-[#101319] bg-emerald-400 p-0.5 text-[#07130d]"><Check className="h-2 w-2" /></span>}
+                      </span>
+                      <span className="mt-2 line-clamp-2 min-h-[2rem] w-full break-words text-[9px] font-bold leading-4 text-zinc-300 group-hover:text-white sm:text-[10px]">{item.title}</span>
+                      <span className="mt-1 text-[8px] font-semibold uppercase tracking-wide text-zinc-600">{SCOPE_META[item.scope].label}</span>
+                      {!earned && <span className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-white/[0.07]"><span className="block h-full rounded-full bg-zinc-500" style={{width:`${ratio}%`}} /></span>}
+                      {earned && <span className={`mt-1.5 rounded border px-1 py-0.5 text-[7px] font-bold uppercase tracking-wide ${rarity.className}`}>{rarity.label}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {pageCount > 1 && (
+              <div className="mt-4 flex items-center justify-between border-t border-white/[0.06] pt-3">
+                <button type="button" disabled={page === 0} onClick={() => setPage((value) => Math.max(0, value - 1))}
+                  className="rounded-lg border border-white/[0.07] px-3 py-1.5 text-[10px] font-semibold text-zinc-400 transition hover:text-white disabled:cursor-not-allowed disabled:opacity-30">Назад</button>
+                <span className="text-[9px] tabular-nums text-zinc-600">Страница {page + 1} из {pageCount}</span>
+                <button type="button" disabled={page >= pageCount - 1} onClick={() => setPage((value) => Math.min(pageCount - 1, value + 1))}
+                  className="rounded-lg border border-white/[0.07] px-3 py-1.5 text-[10px] font-semibold text-zinc-400 transition hover:text-white disabled:cursor-not-allowed disabled:opacity-30">Далее</button>
+              </div>
+            )}
           )}
         </div>
       )}
