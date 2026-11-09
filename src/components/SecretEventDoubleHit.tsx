@@ -349,8 +349,11 @@ export default function SecretEventDoubleHit({
               <img src={cleanSheetLogo} alt="Логотип Сухой связки" className="h-full w-full object-contain" />
             </div>
             <div className="min-w-0">
-              <div className="text-[10px] font-black uppercase tracking-[0.19em] text-[#55e58c]">Секретный ивент</div>
-              <div className="mt-1 text-[12px] font-semibold text-[#b4c9ba]">АПЛ <span className="px-1 text-[#52745e]">/</span> 11-й тур</div>
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-[#34764e]/70 bg-[#10351f]/70 px-2.5 py-1 text-[9px] font-black uppercase tracking-[0.14em] text-[#70e99b] whitespace-nowrap">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#55e58c] shadow-[0_0_8px_rgba(85,229,140,0.8)]" />
+                Секретный ивент
+              </div>
+              <div className="mt-1.5 whitespace-nowrap text-[11px] font-bold tracking-[0.08em] text-[#b4c9ba]">АПЛ <span className="px-1 text-[#52745e]">·</span> 11-Й ТУР</div>
             </div>
           </div>
           <span className={`shrink-0 rounded-full border px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wider ${resolved ? (success ? 'border-[#2d8050] bg-[#10351f] text-[#69e99a]' : 'border-white/10 bg-white/[0.04] text-[#a7b7ab]') : deadlinePassed ? 'border-[#876b32]/40 bg-[#4a3715]/30 text-[#e8c778]' : 'border-[#2d8050]/70 bg-[#10351f] text-[#69e99a]'}`}>
@@ -361,12 +364,15 @@ export default function SecretEventDoubleHit({
         <div className="mt-5">
           <div className="flex items-end justify-between gap-3">
             <div>
-              <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#72947b]">Твой выбор решает</div>
-              <h2 className="mt-1 text-[26px] font-black leading-none tracking-[-0.04em] text-white sm:text-[29px]">Сухая связка</h2>
+              <div className="text-[9px] font-extrabold uppercase tracking-[0.18em] text-[#72947b]">Секретный тур АПЛ</div>
+              <h2 className="mt-1.5 text-[25px] font-black leading-[1.05] tracking-[-0.045em] text-white sm:text-[29px]">Сухая связка</h2>
             </div>
-            <div className="hidden rounded-xl border border-[#2b6843] bg-[#0d2417] px-3 py-2 text-right sm:block">
-              <div className="text-[9px] font-bold uppercase tracking-widest text-[#7fa88a]">Бонус</div>
-              <div className="mt-0.5 text-[17px] font-black text-[#55e58c]">+1 / +2</div>
+            <div className="shrink-0 rounded-2xl border border-[#34764e] bg-[linear-gradient(145deg,rgba(19,62,36,0.95),rgba(8,29,17,0.98))] px-3.5 py-2.5 text-center shadow-[0_8px_24px_rgba(0,0,0,0.18)]">
+              <div className="text-[8px] font-black uppercase tracking-[0.18em] text-[#8fb99a]">Бонус игроку</div>
+              <div className="mt-1 flex items-center justify-center gap-1.5 whitespace-nowrap text-[17px] font-black leading-none tracking-tight text-[#65e391]">
+                <span>+1</span><span className="text-[11px] text-[#5b936d]">/</span><span>+2</span>
+              </div>
+              <div className="mt-1 text-[8px] font-bold uppercase tracking-wider text-[#7fa88a]">за сухой матч</div>
             </div>
           </div>
           <p className="mt-3 max-w-[38rem] text-[13px] leading-[1.65] text-[#c1d0c5]">
