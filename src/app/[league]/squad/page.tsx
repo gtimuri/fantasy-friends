@@ -1562,7 +1562,7 @@ export default function SquadPage() {
     backgroundPosition: 'center 15%'
   }}
 />
-      <div className="fixed inset-0 bg-black/65 pointer-events-none z-0" />
+      <div className="fixed inset-0 bg-black/55 pointer-events-none z-0" />
 
       <div className="w-full max-w-[1600px] px-3 sm:px-6 lg:px-10 space-y-9 sm:space-y-12 relative z-10">
 
@@ -2153,6 +2153,7 @@ export default function SquadPage() {
                   Смотреть полный рейтинг <span className="text-lg leading-none">&rsaquo;</span>
                 </button>
 
+                { <div className="grid grid-cols-1 xl:grid-cols-[1.15fr_0.85fr] gap-10 xl:gap-14 items-start">
                 {/* --- БЛОК БЛИЖАЙШИХ МАТЧЕЙ --- */}
 {upcomingFixtures.length > 0 && (
   <div id="squad-fixtures" className="relative z-10 mt-8 pt-7 border-t border-white/[0.12] scroll-mt-24">
@@ -2173,7 +2174,7 @@ export default function SquadPage() {
       </button>
     </div>
     
-    <div className="grid grid-cols-1 gap-x-12 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-x-12">
       {(showAllUpcomingFixtures ? upcomingFixtures : upcomingFixtures.slice(0, 6)).map(fixture => (
         <div key={fixture.id} className="group flex items-center justify-between gap-3 border-b border-white/[0.10] px-2 py-5 transition-colors hover:bg-white/[0.025]">
           <div className="flex min-w-0 flex-1 items-center justify-end gap-3">
@@ -2202,8 +2203,8 @@ export default function SquadPage() {
                   <div id="squad-predictions" className="relative z-10 mt-8 pt-7 border-t border-white/[0.10] scroll-mt-24">
                     <div className="flex items-center justify-between mb-3">
                       <div>
-                        <h3 className="text-sm font-black uppercase tracking-wider text-white">Мои предикты</h3>
-                        <p className="text-[10px] text-zinc-500 mt-1">Тур {predictionsGameweek > 100 ? predictionsGameweek % 100 : predictionsGameweek}</p>
+                        <h3 className="text-base sm:text-lg font-black uppercase tracking-wider text-white">Мои предикты</h3>
+                        <p className="text-[11px] text-zinc-500 mt-1">Ваши ответы · тур {predictionsGameweek > 100 ? predictionsGameweek % 100 : predictionsGameweek}</p>
                       </div>
                       <button onClick={() => router.push(`/${league}/predictions`)} className="text-[10px] font-black uppercase text-[#00e676] hover:text-white transition">Открыть</button>
                     </div>
@@ -2211,7 +2212,7 @@ export default function SquadPage() {
                       <div className="space-y-2">
                         {userPredictions.map(prediction => (
                           <div key={prediction.id} className="group flex items-center gap-4 border-b border-white/[0.10] px-2 py-4 transition-colors hover:bg-white/[0.025]">
-                            <CheckCircle2 className={`w-4 h-4 shrink-0 ${prediction.answer ? 'text-[#00e676]' : 'text-red-400'}`} />
+                            {prediction.answer ? <CheckCircle2 className="h-4 w-4 shrink-0 text-[#00e676]" /> : <X className="h-4 w-4 shrink-0 text-red-300" />}
                             <span className="text-[12px] sm:text-[13px] leading-relaxed text-zinc-200 flex-1">{prediction.question}</span>
                             <span className={`text-[10px] font-black uppercase tracking-wider px-3 py-1.5 rounded-full border ${prediction.answer ? 'border-[#00e676]/30 bg-[#00e676]/10 text-[#00e676]' : 'border-red-400/30 bg-red-400/10 text-red-300'}`}>{prediction.answer ? 'ДА' : 'НЕТ'}</span>
                           </div>
@@ -2222,6 +2223,7 @@ export default function SquadPage() {
                     )}
                   </div>
                 )}
+              </div>
               </div>
             )}
           </div>
