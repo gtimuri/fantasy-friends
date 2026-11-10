@@ -1659,7 +1659,7 @@ export default function SquadPage() {
         {/* --- ГЛАВНЫЙ СЕТКА-КОНТЕЙНЕР --- */}
         <div className="flex w-full flex-col gap-8 sm:gap-10">
 
-          <div className="w-full space-y-7 sm:space-y-8">>
+          <div className="w-full space-y-7 sm:space-y-8">
 
             {squadView === 'pitch' && (
               <div className="relative w-full bg-gradient-to-b from-[#0a2614]/55 via-[#0d331b]/55 to-[#0a2614]/55 backdrop-blur-md rounded-[24px] sm:rounded-[30px] border border-white/[0.12] shadow-[0_18px_70px_rgba(0,0,0,0.22)] py-5 px-1.5 sm:px-6 lg:px-10 overflow-hidden">
@@ -1824,7 +1824,7 @@ export default function SquadPage() {
           </div>
 
           {secretEventActive && (
-  <div className="w-full lg:sticky lg:top-24">
+  <div className="w-full">
     <SecretEventDoubleHit
   eventVariant={isCleanSheetEvent ? 'clean-sheet-link' : 'double-hit'}
   stage={
@@ -1980,11 +1980,7 @@ export default function SquadPage() {
                 </div>
               </div>
             ) : (
-              <div id="squad-ranking" className={`relative w-full py-7 sm:py-9 space-y-7 border-y border-white/[0.10] scroll-mt-24 ${
-                league === 'ucl'
-                  ? 'bg-[#02142b]/92 border border-[#155b98]/40 shadow-[0_0_34px_rgba(19,94,181,0.08)]'
-                  : 'bg-[#0c1015] border border-[#00e676]/20 shadow-[0_0_30px_rgba(0,230,118,0.05)]'
-              }`}>
+              <div id="squad-ranking" className="relative w-full py-7 sm:py-9 space-y-7 border-y border-white/[0.10] scroll-mt-24">
                 {league === 'epl' && (
                   <EplPlayerRankingCompact
                     players={topPerformers}
@@ -2165,7 +2161,7 @@ export default function SquadPage() {
     
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {(showAllUpcomingFixtures ? upcomingFixtures : upcomingFixtures.slice(0, 6)).map(fixture => (
-        <div key={fixture.id} className="flex items-center justify-between gap-2 rounded-xl bg-black/30 border border-white/[0.04] px-4 py-3 hover:border-white/10 transition-colors">
+        <div key={fixture.id} className="flex items-center justify-between gap-2 border-b border-white/[0.08] px-2 py-4 hover:bg-white/[0.025] transition-colors">
           <div className="flex min-w-0 flex-1 items-center justify-end gap-3">
             <span className="truncate text-right text-xs font-bold text-white">{fixture.homeTeam}</span>
             <CompactTeamLogo teamId={fixture.homeTeamId} teamName={fixture.homeTeam} />
@@ -2200,7 +2196,7 @@ export default function SquadPage() {
                     {userPredictions.length > 0 ? (
                       <div className="space-y-2">
                         {userPredictions.map(prediction => (
-                          <div key={prediction.id} className="flex items-center gap-2 rounded-xl bg-black/30 border border-white/[0.04] px-3 py-2.5">
+                          <div key={prediction.id} className="flex items-center gap-3 border-b border-white/[0.08] px-2 py-3">
                             <CheckCircle2 className={`w-4 h-4 shrink-0 ${prediction.answer ? 'text-[#00e676]' : 'text-red-400'}`} />
                             <span className="text-[11px] leading-snug text-zinc-300 flex-1">{prediction.question}</span>
                             <span className={`text-[10px] font-black uppercase ${prediction.answer ? 'text-[#00e676]' : 'text-red-400'}`}>{prediction.answer ? 'Да' : 'Нет'}</span>
