@@ -2153,7 +2153,7 @@ export default function SquadPage() {
                   Смотреть полный рейтинг <span className="text-lg leading-none">&rsaquo;</span>
                 </button>
 
-                { <div className="grid grid-cols-1 xl:grid-cols-[1.15fr_0.85fr] gap-10 xl:gap-14 items-start">
+                <div className="grid grid-cols-1 xl:grid-cols-[1.15fr_0.85fr] gap-10 xl:gap-14 items-start">
                 {/* --- БЛОК БЛИЖАЙШИХ МАТЧЕЙ --- */}
 {upcomingFixtures.length > 0 && (
   <div id="squad-fixtures" className="relative z-10 mt-8 pt-7 border-t border-white/[0.12] scroll-mt-24">
