@@ -290,8 +290,7 @@ export default function ManagerCareerSection() {
   if (loading) {
     return (
       <section className="rounded-2xl border border-white/[0.07] bg-[#101720]/90 p-6 shadow-2xl">
-        <div className="text-[10px] font-black uppercase tracking-[.2em] text-slate-500">История и рекорды</div>
-        <div className="mt-3 text-sm text-slate-400">Собираем карьеру менеджера...</div>
+        <div className="text-sm text-slate-400">Собираем карьеру менеджера...</div>
       </section>
     );
   }
@@ -310,38 +309,36 @@ export default function ManagerCareerSection() {
   return (
     <section className="overflow-hidden rounded-2xl border border-white/[0.07] bg-[#101720]/90 shadow-2xl">
       <div className="border-b border-white/[0.06] px-5 py-5 sm:px-6">
-        <div className="text-[10px] font-black uppercase tracking-[.2em] text-slate-500">История и рекорды</div>
-        <div className="mt-1 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 className="text-xl font-black text-white sm:text-2xl">Карьера менеджера</h2>
-            <p className="mt-1 text-xs text-slate-400">Твоя история в Fantasy Friends — турнир за турниром</p>
-          </div>
-          <div className="rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-[10px] font-bold text-slate-400">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-black tracking-tight text-white sm:text-2xl">Карьера менеджера</h2>
+          <div className="text-[10px] font-semibold tabular-nums text-slate-500">
             {career.totalRounds} сохранённых туров
           </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-4 sm:p-6">
-        <div className="rounded-xl border border-white/[0.06] bg-black/20 p-3">
-          <div className="text-[9px] font-black uppercase tracking-wider text-slate-500">Участия</div>
-          <div className="mt-1 text-2xl font-black tabular-nums text-white">{career.tournamentCount}</div>
-          <div className="text-[10px] text-slate-500">турниров</div>
-        </div>
-        <div className="rounded-xl border border-white/[0.06] bg-black/20 p-3">
-          <div className="text-[9px] font-black uppercase tracking-wider text-slate-500">Победы</div>
-          <div className="mt-1 text-2xl font-black tabular-nums text-white">{career.hasArchivedResults ? career.titles : '—'}</div>
-          <div className="text-[10px] text-slate-500">титулов</div>
-        </div>
-        <div className="rounded-xl border border-white/[0.06] bg-black/20 p-3">
-          <div className="text-[9px] font-black uppercase tracking-wider text-slate-500">Топ-3</div>
-          <div className="mt-1 text-2xl font-black tabular-nums text-white">{career.hasArchivedResults ? career.podiums : '—'}</div>
-          <div className="text-[10px] text-slate-500">призовых мест</div>
-        </div>
-        <div className="rounded-xl border border-white/[0.06] bg-black/20 p-3">
-          <div className="text-[9px] font-black uppercase tracking-wider text-slate-500">Рекорд турнира</div>
-          <div className="mt-1 text-2xl font-black tabular-nums text-white">{career.bestTournament ? format(career.bestTournament.points) : '—'}</div>
-          <div className="truncate text-[10px] text-slate-500">{career.bestTournament ? `${career.bestTournament.name} ${career.bestTournament.season}` : 'Нет данных'}</div>
+      <div className="px-5 py-5 sm:px-6 sm:py-6">
+        <div className="grid grid-cols-2 gap-y-6 sm:grid-cols-4 sm:divide-x sm:divide-white/[0.08]">
+          <div className="sm:px-5 sm:first:pl-0">
+            <div className="text-[9px] font-black uppercase tracking-[.16em] text-slate-500">Участия</div>
+            <div className="mt-1 text-3xl font-black tabular-nums tracking-tight text-white">{career.tournamentCount}</div>
+            <div className="mt-0.5 text-[10px] text-slate-500">турниров</div>
+          </div>
+          <div className="sm:px-5">
+            <div className="text-[9px] font-black uppercase tracking-[.16em] text-slate-500">Победы</div>
+            <div className="mt-1 text-3xl font-black tabular-nums tracking-tight text-white">{career.hasArchivedResults ? career.titles : '—'}</div>
+            <div className="mt-0.5 text-[10px] text-slate-500">титулов</div>
+          </div>
+          <div className="sm:px-5">
+            <div className="text-[9px] font-black uppercase tracking-[.16em] text-slate-500">Топ-3</div>
+            <div className="mt-1 text-3xl font-black tabular-nums tracking-tight text-white">{career.hasArchivedResults ? career.podiums : '—'}</div>
+            <div className="mt-0.5 text-[10px] text-slate-500">призовых мест</div>
+          </div>
+          <div className="sm:px-5 sm:last:pr-0">
+            <div className="text-[9px] font-black uppercase tracking-[.16em] text-slate-500">Рекорд турнира</div>
+            <div className="mt-1 text-3xl font-black tabular-nums tracking-tight text-white">{career.bestTournament ? format(career.bestTournament.points) : '—'}</div>
+            <div className="mt-0.5 truncate text-[10px] text-slate-500">{career.bestTournament ? `${career.bestTournament.name} ${career.bestTournament.season}` : 'Нет данных'}</div>
+          </div>
         </div>
       </div>
 
