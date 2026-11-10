@@ -441,6 +441,7 @@ export default function SquadPage() {
   
   const [showFullRanking, setShowFullRanking] = useState<boolean>(false);
   const [activeSquadSection, setActiveSquadSection] = useState<'overview' | 'ranking' | 'fixtures' | 'predictions' | 'market'>('overview');
+  const [activeSquadSection, setActiveSquadSection] = useState<'overview' | 'ranking' | 'fixtures' | 'predictions' | 'market'>('overview');
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTeamId, setSelectedTeamId] = useState<string>('all');
@@ -1632,7 +1633,7 @@ export default function SquadPage() {
                 </button>
               </div>
             ) : (
-              <button onClick={() => { if(!isDeadlinePassed) { setIsTransferMode(true); setTargetBenchIndex(null); } }} disabled={isDeadlinePassed} className={`py-2.5 px-6 rounded-xl text-xs font-black uppercase tracking-wider transition shadow-lg ${isDeadlinePassed ? 'border border-white/[0.06] text-zinc-600 cursor-not-allowed' : (league === 'ucl' ? 'bg-[linear-gradient(180deg,rgba(12,50,101,0.7),rgba(4,24,55,0.88))] border border-[#2182ff]/70 text-[#58a9ff] hover:bg-[#0b3263] hover:border-[#57a6ff] hover:text-white shadow-[0_0_22px_rgba(20,106,255,0.12)]' : 'bg-white/[0.05] border border-[#00e676]/40 text-[#00e676] hover:bg-[#00e676] hover:text-black hover:shadow-[0_0_20px_rgba(0,230,118,0.25)]')}`}>Трансферы</button>
+              <button onClick={() => { if(!isDeadlinePassed) { setIsTransferMode(true); setActiveSquadSection('market'); setTargetBenchIndex(null); } }} disabled={isDeadlinePassed} className={`py-2.5 px-6 rounded-xl text-xs font-black uppercase tracking-wider transition shadow-lg ${isDeadlinePassed ? 'border border-white/[0.06] text-zinc-600 cursor-not-allowed' : (league === 'ucl' ? 'bg-[linear-gradient(180deg,rgba(12,50,101,0.7),rgba(4,24,55,0.88))] border border-[#2182ff]/70 text-[#58a9ff] hover:bg-[#0b3263] hover:border-[#57a6ff] hover:text-white shadow-[0_0_22px_rgba(20,106,255,0.12)]' : 'bg-white/[0.05] border border-[#00e676]/40 text-[#00e676] hover:bg-[#00e676] hover:text-black hover:shadow-[0_0_20px_rgba(0,230,118,0.25)]')}`}>Трансферы</button>
             )}
             {hasTransferLimit && (
               <div className={`flex items-center gap-3 rounded-xl border px-3 py-2 text-[10px] font-black uppercase tracking-wider ${transferLimitExceeded ? 'border-red-500/30 bg-red-500/10 text-red-300' : 'border-white/[0.08] bg-white/[0.03] text-zinc-300'}`}>
@@ -1874,9 +1875,25 @@ export default function SquadPage() {
         <div className="w-full flex flex-col gap-4">
             
     {/* ПЕРЕДАЕМ ПАРАМЕТР ЛИГИ ВОТ ТАК: */}
-    <InterestingStatsWidget league={league} />
+    <div className="flex flex-col gap-3 rounded-2xl border border-white/[0.08] bg-[#12141a]/85 p-2 backdrop-blur-xl sm:flex-row sm:flex-wrap">
+      {([
+        { id: 'overview', label: 'Обзор' }, { id: 'ranking', label: 'Рейтинг' },
+        { id: 'fixtures', label: 'Матчи' }, { id: 'predictions', label: 'Предикты' },
+        { id: 'market', label: 'Трансферы' },
+      ] as const).map((item) => (
+        <button key={item.id} type="button" disabled={item.id === 'market' && isDeadlinePassed}
+          onClick={() => {
+            if (item.id === 'market') { setActiveSquadSection('market'); setIsTransferMode(true); setTargetBenchIndex(null); return; }
+            if (isTransferMode) handleExitTransferMode();
+            setActiveSquadSection(item.id);
+          }}
+          className={`flex-1 rounded-xl px-3 py-2.5 text-[11px] font-black uppercase tracking-wider transition sm:min-w-[110px] ${activeSquadSection === item.id ? (league === 'ucl' ? 'bg-[#2182ff] text-white shadow-[0_0_16px_rgba(33,130,255,0.22)]' : 'bg-[#00e676] text-black shadow-[0_0_16px_rgba(0,230,118,0.16)]') : 'text-zinc-400 hover:bg-white/[0.05] hover:text-white'} disabled:cursor-not-allowed disabled:opacity-35`}
+        >{item.label}</button>
+      ))}
+    </div>
+    {activeSquadSection === 'overview' && <InterestingStatsWidget league={league} />}
 
-    {isTransferMode ? (
+    {activeSquadSection === 'market' && isTransferMode ? (
               <div id="player-market" className="bg-[#12141a]/90 backdrop-blur-xl p-4 rounded-2xl border border-white/[0.08] shadow-2xl space-y-4 animate-fade-in sticky top-6">
                 <div className="flex justify-between items-center border-b border-white/[0.06] pb-3">
                   <div className="flex items-center gap-2">
@@ -1887,7 +1904,7 @@ export default function SquadPage() {
                       </span>
                     )}
                   </div>
-                  <button onClick={() => { setIsTransferMode(false); setTargetBenchIndex(null); }} className="text-zinc-400 hover:text-white"><CloseIcon /></button>
+                  <button onClick={() => { setIsTransferMode(false); setTargetBenchIndex(null); setActiveSquadSection('overview'); }} className="text-zinc-400 hover:text-white"><CloseIcon /></button>
                 </div>
 
                 <div className="space-y-3">
@@ -1981,11 +1998,12 @@ export default function SquadPage() {
                 </div>
               </div>
             ) : (
-              <div className={`relative overflow-hidden backdrop-blur-xl p-5 rounded-3xl space-y-5 ${
+              <div className={`relative overflow-hidden backdrop-blur-xl p-5 rounded-3xl space-y-5 ${activeSquadSection === 'overview' ? 'hidden' : ''} ${
                 league === 'ucl'
                   ? 'bg-[#02142b]/92 border border-[#155b98]/40 shadow-[0_0_34px_rgba(19,94,181,0.08)]'
                   : 'bg-[#0c1015] border border-[#00e676]/20 shadow-[0_0_30px_rgba(0,230,118,0.05)]'
               }`}>
+                <div className={activeSquadSection === 'ranking' ? 'space-y-5' : 'hidden'}>
                 {league === 'epl' && (
                   <EplPlayerRankingCompact
                     players={topPerformers}
@@ -2144,9 +2162,10 @@ export default function SquadPage() {
                   Смотреть полный рейтинг <span className="text-lg leading-none">&rsaquo;</span>
                 </button>
 
+                </div>
                 {/* --- БЛОК БЛИЖАЙШИХ МАТЧЕЙ --- */}
 {upcomingFixtures.length > 0 && (
-  <div className="relative z-10 mt-8 pt-6 border-t border-white/[0.05]">
+  <div className={activeSquadSection === 'fixtures' ? 'relative z-10 mt-8 pt-6 border-t border-white/[0.05]' : 'hidden'}>
     <div className="flex items-center justify-between mb-4">
       <div>
         <h3 className="text-sm font-black uppercase tracking-wider text-white">
@@ -2190,7 +2209,7 @@ export default function SquadPage() {
 )}
 
                 {predictionsGameweek && (
-                  <div className="relative z-10 mt-5 pt-4 border-t border-white/[0.05]">
+                  <div className={activeSquadSection === 'predictions' ? 'relative z-10 mt-5 pt-4 border-t border-white/[0.05]' : 'hidden'}>
                     <div className="flex items-center justify-between mb-3">
                       <div>
                         <h3 className="text-sm font-black uppercase tracking-wider text-white">Мои предикты</h3>
