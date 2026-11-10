@@ -106,6 +106,10 @@ export default function ManagerCareerSection() {
             .eq('user_id', session.user.id)
             .in('league', ['epl', 'ucl'])
             .limit(1000),
+          supabase.from('user_teams')
+            .select('user_id, competition_id, total_points')
+            .in('league', ['epl', 'ucl'])
+            .limit(5000),
           supabase.from('competitions')
             .select('id, slug, name, season, is_active')
             .limit(1000),
