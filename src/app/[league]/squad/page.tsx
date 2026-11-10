@@ -1833,15 +1833,41 @@ export default function SquadPage() {
 
             <div className="rounded-[26px] border border-white/10 bg-[#08111d]/85 p-5 shadow-xl backdrop-blur-xl">
               <p className="text-[10px] font-black uppercase tracking-[.2em] text-zinc-500">Следующий шаг</p>
-              <div className="mt-3 flex items-center justify-between gap-3"><div><p className="text-sm font-extrabold text-white">Матчи тура</p><p className="mt-1 text-[11px] text-zinc-500">{upcomingFixtures.length ? `${upcomingFixtures.length} матчей в расписании` : 'Расписание появится позже'}</p></div><a href="#squad-fixtures" className={`flex h-9 w-9 items-center justify-center rounded-full ${league === 'ucl' ? 'bg-blue-500/15 text-blue-300' : 'bg-emerald-500/15 text-emerald-300'}`}>↘</a></div>
-              <div className="my-4 h-px bg-white/10" />
-              <div className="flex items-center justify-between gap-3"><div><p className="text-sm font-extrabold text-white">Мои предикты</p><p className="mt-1 text-[11px] text-zinc-500">{userPredictions.length ? `${userPredictions.length} ответов сохранено` : 'Ты ещё не сделал выбор'}</p></div><a href="#squad-predictions" className={`flex h-9 w-9 items-center justify-center rounded-full ${league === 'ucl' ? 'bg-blue-500/15 text-blue-300' : 'bg-emerald-500/15 text-emerald-300'}`}>↘</a></div>
+              {selectedPlayerIds.length < MAX_PLAYERS ? (
+                <>
+                  <p className="mt-3 text-sm font-extrabold text-white">Дополни состав</p>
+                  <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">Выбрано {selectedPlayerIds.length} из {MAX_PLAYERS} игроков. Осталось добавить {MAX_PLAYERS - selectedPlayerIds.length}.</p>
+                  <button type="button" disabled={isDeadlinePassed} onClick={() => {
+                    if (isDeadlinePassed) return;
+                    setIsTransferMode(true);
+                    setTimeout(() => document.getElementById('player-market')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+                  }} className={`mt-4 w-full rounded-xl px-4 py-3 text-xs font-black uppercase tracking-wider transition disabled:cursor-not-allowed disabled:opacity-40 ${league === 'ucl' ? 'bg-[#2182ff] text-white hover:bg-[#1a6bde]' : 'bg-[#00e676] text-black hover:bg-[#00c853]'}`}>Перейти к игрокам</button>
+                </>
+              ) : !captainId || !viceCaptainId ? (
+                <>
+                  <p className="mt-3 text-sm font-extrabold text-white">Назначь капитана и вице-капитана</p>
+                  <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">Выбери лидеров среди игроков стартового состава — капитан получит двойные очки.</p>
+                  <a href="#squad-pitch" className={`mt-4 flex w-full items-center justify-center rounded-xl border px-4 py-3 text-xs font-black uppercase tracking-wider transition ${league === 'ucl' ? 'border-[#2182ff]/40 bg-[#2182ff]/10 text-[#8fc5ff] hover:bg-[#2182ff]/20' : 'border-[#00e676]/40 bg-[#00e676]/10 text-[#7df0ad] hover:bg-[#00e676]/20'}`}>К стартовому составу</a>
+                </>
+              ) : hasUnsavedChanges ? (
+                <>
+                  <p className="mt-3 text-sm font-extrabold text-white">Сохрани изменения</p>
+                  <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">Состав обновлён, но изменения ещё не сохранены.</p>
+                  <button type="button" onClick={handleSaveTeam} disabled={!canSave || isDeadlinePassed || transferLimitExceeded} className={`mt-4 w-full rounded-xl px-4 py-3 text-xs font-black uppercase tracking-wider transition disabled:cursor-not-allowed disabled:opacity-40 ${league === 'ucl' ? 'bg-[#2182ff] text-white hover:bg-[#1a6bde]' : 'bg-[#00e676] text-black hover:bg-[#00c853]'}`}>Сохранить состав</button>
+                </>
+              ) : (
+                <>
+                  <p className="mt-3 text-sm font-extrabold text-white">Состав готов к туру</p>
+                  <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">Все 15 игроков выбраны, капитан и вице-капитан назначены. Можно следить за матчами тура.</p>
+                  <a href="#squad-fixtures" className={`mt-4 flex w-full items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-xs font-black uppercase tracking-wider text-zinc-300 transition hover:bg-white/[0.08] hover:text-white`}>К матчам тура</a>
+                </>
+              )}
             </div>
           </aside>
         </div>
 
         {secretEventActive && (
-          <div id="secret-event" className="scroll-mt-24">
+          <div id="secret-event" className="mt-12 scroll-mt-24 sm:mt-16">
             <SecretEventDoubleHit
               eventVariant={isCleanSheetEvent ? 'clean-sheet-link' : 'double-hit'}
               stage={secretEventSelectedPlayers.length > 0 ? secretEventStage : (secretEventStage === 'selecting' ? 'selecting' : 'idle')}
@@ -1882,18 +1908,7 @@ export default function SquadPage() {
         )}
 
         <div id="squad-content" className="w-full flex flex-col gap-10 sm:gap-14">
-        {!isTransferMode ? (
-        <nav aria-label="Разделы состава" className="flex items-center gap-7 sm:gap-10 overflow-x-auto border-b border-white/[0.12] py-1">
-          <a href="#squad-ranking" className="shrink-0 py-3 text-xs sm:text-sm font-bold text-zinc-300 hover:text-white transition">Рейтинг</a>
-          {upcomingFixtures.length > 0 && <a href="#squad-fixtures" className="shrink-0 py-3 text-xs sm:text-sm font-bold text-zinc-300 hover:text-white transition">Матчи тура</a>}
-          {predictionsGameweek && <a href="#squad-predictions" className="shrink-0 py-3 text-xs sm:text-sm font-bold text-zinc-300 hover:text-white transition">Предикты</a>}
-          <button type="button" onClick={() => {
-            if (isDeadlinePassed) return;
-            setIsTransferMode(true);
-            setTimeout(() => document.getElementById('player-market')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
-          }} disabled={isDeadlinePassed} className={`shrink-0 py-3 text-xs sm:text-sm font-bold transition disabled:opacity-40 ${league === 'ucl' ? 'text-[#58a9ff] hover:text-white' : 'text-[#00e676] hover:text-white'}`}>Трансферы</button>
-        </nav>
-
+        {!isTransferMode ? null : (
         ) : (
           <div className="flex items-center justify-between border-b border-white/[0.10] py-3">
             <span className="text-sm font-bold text-white">Рынок игроков</span>
