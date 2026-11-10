@@ -183,7 +183,7 @@ export default function RivalrySection() {
           <div>
             <div className="text-[10px] font-black uppercase tracking-[.2em] text-slate-500">Личное противостояние</div>
             <h2 className="mt-1 text-xl font-black text-white sm:text-2xl">Дуэль менеджеров</h2>
-            <p className="mt-1 text-xs text-slate-400">Сравни свою форму и историю встреч с любым участником</p>
+            
           </div>
           <div className="flex rounded-xl border border-white/10 bg-black/20 p-1">
             {(['overall', 'epl', 'ucl'] as LeagueKey[]).map((item) => (
@@ -223,17 +223,19 @@ export default function RivalrySection() {
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-2">
+            <div className="flex items-center justify-between gap-3">
               {[myManager, opponent].map((manager, index) => {
                 const points = index === 0 ? stats.mySeason : stats.opponentSeason;
                 const leading = index === 0 ? stats.seasonDiff > 0 : stats.seasonDiff < 0;
                 return (
-                  <div key={manager.id} className="rounded-xl border border-white/[0.07] bg-black/20 p-3 text-center">
-                    <div className="flex justify-center"><Avatar src={manager.avatar} name={manager.name} size="lg" /></div>
-                    <div className="mt-2 truncate text-xs font-black text-white">{manager.name}{index === 0 ? ' · Вы' : ''}</div>
-                    <div className="mt-1 text-xl font-black tabular-nums text-white">{fmt(points)}</div>
-                    <div className="text-[9px] font-bold uppercase tracking-wider text-slate-500">очков за сезон</div>
-                    {leading && <div className="mt-2 text-[9px] font-black uppercase tracking-wider" style={{ color: accent }}>Впереди</div>}
+                  <div key={manager.id} className={`flex min-w-0 flex-1 items-center gap-2 ${index === 1 ? 'justify-end text-right' : ''}`}>
+                    {index === 0 && <Avatar src={manager.avatar} name={manager.name} size="lg" />}
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-black text-white">{manager.name}{index === 0 ? ' · Вы' : ''}</div>
+                      <div className="mt-0.5 text-xl font-black tabular-nums text-white">{fmt(points)}</div>
+                      {leading && <div className="text-[9px] font-black uppercase tracking-wider" style={{ color: accent }}>Впереди</div>}
+                    </div>
+                    {index === 1 && <Avatar src={manager.avatar} name={manager.name} size="lg" />}
                   </div>
                 );
               })}
@@ -251,15 +253,66 @@ export default function RivalrySection() {
       </div>
 
       {!loading && !error && opponent && myManager && stats && (
-        <div className="grid grid-cols-2 gap-3 border-t border-white/[0.06] p-4 sm:grid-cols-4 sm:p-6">
-          <div className="rounded-xl bg-black/20 p-3"><div className="text-[9px] font-black uppercase tracking-wider text-slate-500">Победы в турах</div><div className="mt-1 text-lg font-black text-white">{stats.mineWins} : {stats.theirWins}</div><div className="text-[10px] text-slate-500">ничьих: {stats.draws}</div></div>
-          <div className="rounded-xl bg-black/20 p-3"><div className="text-[9px] font-black uppercase tracking-wider text-slate-500">Последний общий тур</div><div className="mt-1 text-lg font-black text-white">{stats.last ? `№${stats.last.league === 'ucl' ? stats.last.gameweek - 100 : stats.last.gameweek} · ${stats.last.league === 'ucl' ? 'ЛЧ' : 'АПЛ'}` : '—'}</div><div className="text-[10px] text-slate-500">{stats.last ? `${fmt(stats.last.mine)} : ${fmt(stats.last.theirs)} очков` : 'Нет общих результатов'}</div></div>
-          <div className="rounded-xl bg-black/20 p-3"><div className="text-[9px] font-black uppercase tracking-wider text-slate-500">Лучший тур</div><div className="mt-1 text-lg font-black text-white">{fmt(stats.myBest)} : {fmt(stats.theirBest)}</div><div className="text-[10px] text-slate-500">твой : соперника</div></div>
-          <div className="rounded-xl bg-black/20 p-3"><div className="text-[9px] font-black uppercase tracking-wider text-slate-500">Крупнейшая победа</div><div className="mt-1 text-lg font-black text-white">{fmt(Math.max(stats.maxMineMargin, stats.maxTheirMargin))}</div><div className="text-[10px] text-slate-500">{stats.maxMineMargin > stats.maxTheirMargin ? 'твой рекорд' : stats.maxTheirMargin > stats.maxMineMargin ? 'рекорд соперника' : 'разница очков'}</div></div>
-          <div className="col-span-2 rounded-xl bg-black/20 p-3 sm:col-span-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div><div className="text-[9px] font-black uppercase tracking-wider text-slate-500">Текущая серия</div><div className="mt-1 text-sm font-black text-white">{stats.currentStreak ? `${stats.currentStreak.owner === 'mine' ? 'Ты' : opponent.name} выиграл(а) ${stats.currentStreak.count} ${stats.currentStreak.count === 1 ? 'тур подряд' : 'тура подряд'}` : 'Серия пока не сформировалась'}</div></div>
-              <div className="text-xs font-bold text-slate-500">Всего общих туров: {stats.sharedRounds.length}</div>
+        <div className="border-t border-white/[0.07] px-5 py-5 sm:px-6 sm:py-6">
+          <div className="grid gap-6 lg:grid-cols-[1fr_1.25fr]">
+            <div className="space-y-5">
+              <div>
+                <div className="mb-3 flex items-center justify-between">
+                  <span className="text-[10px] font-black uppercase tracking-[.17em] text-slate-500">История встреч</span>
+                  <span className="text-[10px] font-semibold text-slate-500">{stats.sharedRounds.length} общих туров</span>
+                </div>
+                <div className="flex h-3 overflow-hidden rounded-full bg-white/[0.06]">
+                  {stats.mineWins > 0 && <div style={{ width: `${stats.mineWins / Math.max(1, stats.sharedRounds.length) * 100}%`, background: accent }} />}
+                  {stats.draws > 0 && <div style={{ width: `${stats.draws / Math.max(1, stats.sharedRounds.length) * 100}%`, background: '#64748b' }} />}
+                  {stats.theirWins > 0 && <div className="bg-slate-300/70" style={{ width: `${stats.theirWins / Math.max(1, stats.sharedRounds.length) * 100}%` }} />}
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[10px] font-semibold text-slate-400">
+                  <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full" style={{ background: accent }} />Твои победы <b className="text-white">{stats.mineWins}</b></span>
+                  <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-slate-500" />Ничьи <b className="text-white">{stats.draws}</b></span>
+                  <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-slate-300" />Победы соперника <b className="text-white">{stats.theirWins}</b></span>
+                </div>
+              </div>
+              <div className="flex items-end justify-between gap-3 border-t border-white/[0.07] pt-4">
+                <div>
+                  <div className="text-[9px] font-black uppercase tracking-[.16em] text-slate-500">Текущая серия</div>
+                  <div className="mt-1 text-sm font-extrabold text-white">
+                    {stats.currentStreak ? (stats.currentStreak.owner === 'mine' ? 'Ты' : opponent.name) + ` выиграл(а) ${stats.currentStreak.count} ${stats.currentStreak.count === 1 ? 'тур подряд' : 'тура подряд'}` : 'Серия пока не сформировалась'}
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {Array.from({ length: Math.min(stats.currentStreak?.count || 0, 6) }).map((_, i) => (
+                    <span key={i} className="h-5 w-1.5 rounded-full" style={{ background: stats.currentStreak?.owner === 'mine' ? accent : '#94a3b8' }} />
+                  ))}
+                  <span className="ml-1 text-lg font-black tabular-nums text-white">{stats.currentStreak?.count || 0}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="border-t border-white/[0.07] pt-5 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+              <div className="mb-3 flex items-center justify-between">
+                <span className="text-[10px] font-black uppercase tracking-[.17em] text-slate-500">Форма в последних турах</span>
+                <span className="text-[10px] text-slate-500">последние {Math.min(stats.sharedRounds.length, 8)}</span>
+              </div>
+              {stats.sharedRounds.length > 0 ? (
+                <div className="flex h-24 items-end gap-1.5">
+                  {stats.sharedRounds.slice(-8).map((round) => {
+                    const max = Math.max(round.mine, round.theirs, 1);
+                    return (
+                      <div key={round.gameweek + round.league} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1">
+                        <div className="flex h-[76px] w-full items-end justify-center gap-0.5">
+                          <div className="w-1/2 max-w-4 rounded-t-sm" title={`Ты: ${fmt(round.mine)}`} style={{ height: `${Math.max(5, round.mine / max * 100)}%`, background: accent }} />
+                          <div className="w-1/2 max-w-4 rounded-t-sm bg-slate-400/70" title={`${opponent.name}: ${fmt(round.theirs)}`} style={{ height: `${Math.max(5, round.theirs / max * 100)}%` }} />
+                        </div>
+                        <span className="text-[8px] font-semibold text-slate-500">{round.league === 'ucl' ? round.gameweek - 100 : round.gameweek}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : <div className="py-8 text-xs text-slate-500">Пока нет общих завершённых туров</div>}
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[9px] font-semibold text-slate-500">
+                <span>Последний тур: {stats.last ? `№${stats.last.league === 'ucl' ? stats.last.gameweek - 100 : stats.last.gameweek} · ${stats.last.league === 'ucl' ? 'ЛЧ' : 'АПЛ'}` : '—'}</span>
+                <span>Лучший тур: {fmt(Math.max(stats.myBest, stats.theirBest))} очков</span>
+              </div>
             </div>
           </div>
         </div>
