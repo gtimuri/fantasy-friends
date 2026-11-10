@@ -197,8 +197,8 @@ export default function InterestingStatsWidget({ league = 'epl' }: InterestingSt
   };
 
   return (
-    <section className="relative w-full overflow-hidden border-y border-white/10 py-6 sm:py-8">
-      <div className="mb-5 flex items-end justify-between gap-3">
+    <section className="relative w-full overflow-hidden rounded-[30px] border border-white/10 bg-[#07101a]/75 p-4 shadow-[0_24px_70px_rgba(0,0,0,.22)] backdrop-blur-xl sm:rounded-[34px] sm:p-6">
+      <div className="mb-5 flex items-end justify-between gap-3 px-1">
         <div>
           <div className="text-[13px] font-black uppercase tracking-[0.2em] text-white">После свистка</div>
           <p className="mt-1 text-[10px] text-zinc-400">{isUcl ? 'Лига чемпионов' : 'АПЛ · итоги 10-го тура'}</p>
@@ -212,74 +212,40 @@ export default function InterestingStatsWidget({ league = 'epl' }: InterestingSt
         <AnimatePresence mode="wait">
           <motion.article
             key={current.id}
-            initial={{ opacity: 0, scale: 1.015 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.25 }}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.28 }}
             drag="x"
             dragConstraints={{ left: 0, right: 0 }}
             dragElastic={0.12}
             onDragEnd={handleDragEnd}
-            className="relative flex min-h-[350px] cursor-grab flex-col justify-between overflow-hidden p-6 active:cursor-grabbing sm:min-h-[390px] sm:p-9"
+            className="relative grid min-h-[390px] overflow-hidden rounded-[28px] border border-white/10 bg-[#0a111b] shadow-[0_24px_80px_rgba(0,0,0,.3)] md:min-h-[410px] md:grid-cols-[1.12fr_.88fr]"
           >
-            {current.imageUrl && (
-              <img
-                src={current.imageUrl}
-                alt=""
-                aria-hidden="true"
-                className="absolute inset-0 h-full w-full object-cover"
-                onError={(event) => { event.currentTarget.style.display = 'none'; }}
-              />
-            )}
-            <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/60 to-black/20" />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/15" />
-
-            <div className="relative z-10 flex items-center justify-between gap-3">
-              <span className="rounded-full border border-white/20 bg-black/25 px-3 py-1.5 text-[9px] font-bold uppercase tracking-[0.17em] text-white backdrop-blur-sm">
-                {current.badge || 'Статистика тура'}
-              </span>
-              <span className="text-[10px] font-semibold tabular-nums text-white/75">{activeIndex + 1} / {facts.length}</span>
-            </div>
-
-            <div className="relative z-10 max-w-[560px] py-6">
-              {current.headlineValue && (
-                <div className="mb-3 flex flex-wrap items-end gap-x-3 gap-y-1">
-                  <span className="text-[72px] font-black leading-[0.82] tracking-[-0.075em] text-white drop-shadow-lg sm:text-[100px]">
-                    {current.headlineValue}
-                  </span>
-                  {current.headlineUnit && (
-                    <span className="pb-1 text-[11px] font-extrabold uppercase tracking-[0.16em] sm:text-[13px]" style={{ color: current.accentColor }}>
-                      {current.headlineUnit}
-                    </span>
-                  )}
-                </div>
-              )}
-              {current.playerName && (
-                <h4 className="text-[19px] font-bold leading-tight tracking-tight text-white sm:text-[23px]">
-                  {current.playerName}
-                </h4>
-              )}
-              <p className="mt-3 max-w-[560px] text-[13px] leading-relaxed text-white/85 sm:text-[15px]">{current.description}</p>
-              {current.stats && (
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {current.stats.map((stat, index) => (
-                    <div key={current.id + '-' + index} className="border-l-2 border-white/35 bg-black/25 px-3 py-2.5 backdrop-blur-sm">
-                      <span className="mr-2 text-[15px] font-black text-white">{stat.value}</span>
-                      <span className="text-[9px] font-bold uppercase tracking-wider text-white/65">{stat.label}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="relative z-20 flex items-center justify-between">
-              <span className="text-[9px] font-semibold uppercase tracking-[0.15em] text-white/50">
-                {isUcl ? 'UEFA Champions League' : 'Premier League'}
-              </span>
-              <div className="hidden gap-2 sm:flex">
-                <button type="button" aria-label="Предыдущая карточка" onClick={handlePrev} className="flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-black/30 text-white transition hover:bg-white/20">‹</button>
-                <button type="button" aria-label="Следующая карточка" onClick={handleNext} className="flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-black/30 text-white transition hover:bg-white/20">›</button>
+            <div className="relative z-10 flex min-w-0 flex-col justify-between p-6 sm:p-9">
+              <div className="flex items-center justify-between gap-3">
+                <span className="inline-flex items-center gap-2 text-[9px] font-black uppercase tracking-[.2em] text-white/65"><span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: current.accentColor }} />{current.badge || 'Статистика тура'}</span>
+                <span className="text-[10px] font-semibold tabular-nums text-white/40">{activeIndex + 1} / {facts.length}</span>
               </div>
+              <div className="py-7">
+                <p className="mb-3 text-[9px] font-black uppercase tracking-[.22em] text-white/35">Главная цифра</p>
+                {current.headlineValue && <div className="flex flex-wrap items-end gap-x-3 gap-y-1"><span className="text-[76px] font-black leading-[.78] tracking-[-.085em] text-white sm:text-[104px]">{current.headlineValue}</span>{current.headlineUnit && <span className="pb-1 text-[10px] font-black uppercase tracking-[.18em]" style={{ color: current.accentColor }}>{current.headlineUnit}</span>}</div>}
+                {current.playerName && <h4 className="mt-5 text-xl font-black leading-tight tracking-[-.035em] text-white sm:text-2xl">{current.playerName}</h4>}
+                <p className="mt-3 max-w-[540px] text-[13px] leading-[1.75] text-white/65 sm:text-sm">{current.description}</p>
+                {current.stats && <div className="mt-6 flex flex-wrap gap-x-6 gap-y-3 border-t border-white/10 pt-4">{current.stats.map((stat,index)=><div key={current.id+'-'+index}><div className="text-lg font-black tabular-nums text-white">{stat.value}</div><div className="mt-0.5 text-[8px] font-bold uppercase tracking-[.16em] text-white/40">{stat.label}</div></div>)}</div>}
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[8px] font-bold uppercase tracking-[.2em] text-white/30">{isUcl ? 'UEFA Champions League' : 'Premier League'}</span>
+                <div className="hidden gap-2 sm:flex">
+                  <button type="button" aria-label="Предыдущая карточка" onClick={handlePrev} className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-white transition hover:bg-white/10">‹</button>
+                  <button type="button" aria-label="Следующая карточка" onClick={handleNext} className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-white transition hover:bg-white/10">›</button>
+                </div>
+              </div>
+            </div>
+            <div className="relative min-h-[190px] overflow-hidden border-t border-white/10 md:min-h-full md:border-l md:border-t-0">
+              {current.imageUrl ? <img src={current.imageUrl} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover" onError={(event)=>{event.currentTarget.style.display='none';}} /> : <div className="absolute inset-0" style={{ background: `radial-gradient(circle at 65% 35%, ${current.accentColor}55, transparent 58%), linear-gradient(135deg,#172333,#09111b)` }} />}
+              <div className="absolute inset-0 bg-gradient-to-t from-[#0a111b]/65 via-transparent to-transparent md:bg-gradient-to-r md:from-[#0a111b]/30 md:via-transparent md:to-transparent" />
+              <div className="absolute bottom-5 right-5 rounded-full border border-white/15 bg-black/25 px-3 py-1.5 text-[8px] font-black uppercase tracking-[.18em] text-white/70 backdrop-blur-md">Тур · {isUcl ? 'ЛЧ' : 'АПЛ'}</div>
             </div>
           </motion.article>
         </AnimatePresence>
