@@ -18,7 +18,6 @@ import { getRussianTeamName, getTeamLogoUrl } from '@/lib/team-names';
 import { ScoringEngine } from '@/lib/scoring';
 import { getLeagueConfig } from '@/lib/league-config';
 import SecretEventDoubleHit, { type SecretEventStage } from '@/components/SecretEventDoubleHit';
-import InterestingStatsWidget from '@/components/InterestingStatsWidget';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -2250,7 +2249,6 @@ export default function SquadPage() {
             )}
           </div>
 
-          <InterestingStatsWidget league={league} />
         </div>
       </div>
 
