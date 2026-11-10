@@ -1692,12 +1692,12 @@ export default function SquadPage() {
             )}
 
             {squadView === 'list' && (
-              <div className="bg-[#12141a]/80 backdrop-blur-xl w-full p-5 rounded-2xl border border-white/[0.06] shadow-2xl">
+              <div className="w-full py-6 sm:py-8 border-y border-white/[0.10]">
                 <div className="text-xs text-zinc-500 mb-3 font-extrabold uppercase tracking-widest">Основа</div>
                 <div className="flex flex-col gap-2 mb-4">
                   {['G', 'D', 'M', 'F'].flatMap(role => {
                     return starterPlayers.filter(p => p.position === role).map(p => (
-                      <div key={p.id} className="flex justify-between items-center bg-[#060709] p-3 rounded-xl border border-white/[0.04] text-sm">
+                      <div key={p.id} className="flex justify-between items-center border-b border-white/[0.08] py-3 text-sm">
                         <div className="flex items-center gap-3">
                           <span className="text-zinc-500 font-black text-xs w-7 bg-white/[0.03] py-1 text-center rounded-lg">{getRuPosition(p.position)}</span> 
                           <button onClick={() => setInfoPlayer(p)} className="w-6 h-6 flex items-center justify-center text-blue-400 bg-blue-500/10 rounded-lg text-xs font-black shrink-0 hover:bg-blue-500/20 transition">
@@ -1871,8 +1871,17 @@ export default function SquadPage() {
 )}
 
         <div id="squad-content" className="w-full flex flex-col gap-8 sm:gap-10">
-            
-    {/* ПЕРЕДАЕМ ПАРАМЕТР ЛИГИ ВОТ ТАК: */}
+        <nav aria-label="Разделы состава" className="flex items-center gap-6 sm:gap-8 overflow-x-auto border-b border-white/[0.10] py-1">
+          <a href="#squad-ranking" className="shrink-0 py-3 text-xs sm:text-sm font-bold text-zinc-300 hover:text-white transition">Рейтинг</a>
+          {upcomingFixtures.length > 0 && <a href="#squad-fixtures" className="shrink-0 py-3 text-xs sm:text-sm font-bold text-zinc-300 hover:text-white transition">Матчи тура</a>}
+          {predictionsGameweek && <a href="#squad-predictions" className="shrink-0 py-3 text-xs sm:text-sm font-bold text-zinc-300 hover:text-white transition">Предикты</a>}
+          <button type="button" onClick={() => {
+            if (isDeadlinePassed) return;
+            setIsTransferMode(true);
+            setTimeout(() => document.getElementById('player-market')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+          }} disabled={isDeadlinePassed} className={`shrink-0 py-3 text-xs sm:text-sm font-bold transition disabled:opacity-40 ${league === 'ucl' ? 'text-[#58a9ff] hover:text-white' : 'text-[#00e676] hover:text-white'}`}>Трансферы</button>
+        </nav>
+    {/* ПЕРЕДАЕМ ПАРАМЕТР ЛИГИ ВОТ ТАК: */
     <InterestingStatsWidget league={league} />
 
     {isTransferMode ? (
@@ -1952,7 +1961,7 @@ export default function SquadPage() {
                   {filteredAndSortedPlayers.length > 0 ? filteredAndSortedPlayers.map(player => {
                     const isSelected = selectedPlayerIds.includes(player.id);
                     return (
-                      <div key={player.id} className="flex items-center justify-between bg-[#060709] p-2.5 rounded-xl border border-white/[0.04] hover:border-white/10 transition">
+                      <div key={player.id} className="flex items-center justify-between border-b border-white/[0.08] py-3 hover:bg-white/[0.025] transition">
                         <div className="flex items-center gap-2.5">
                           <button onClick={() => setInfoPlayer(player)} className="w-6 h-6 flex items-center justify-center text-blue-400 bg-blue-500/10 rounded-lg text-xs font-black"><InfoIcon /></button>
                           <div>
@@ -2058,11 +2067,7 @@ export default function SquadPage() {
                       <div 
                         key={player.id} 
                         onClick={() => setInfoPlayer(player)}
-                        className={`group flex items-center justify-between p-3 rounded-2xl border transition cursor-pointer ${
-                          rank === 1 
-                            ? 'bg-gradient-to-r from-yellow-500/10 to-transparent border-yellow-500/30 shadow-[inset_0_0_20px_rgba(234,179,8,0.05)]' 
-                            : 'bg-transparent border-transparent hover:bg-white/[0.03] hover:border-white/[0.05]'
-                        }`}
+                        className={`group flex items-center justify-between gap-3 py-4 border-b border-white/[0.08] transition cursor-pointer ${rank === 1 ? 'bg-yellow-500/[0.035]' : 'hover:bg-white/[0.025]'}`}
                       >
                         <div className="flex items-center gap-4">
                           
@@ -2159,7 +2164,7 @@ export default function SquadPage() {
       </button>
     </div>
     
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-x-10 sm:grid-cols-2">
       {(showAllUpcomingFixtures ? upcomingFixtures : upcomingFixtures.slice(0, 6)).map(fixture => (
         <div key={fixture.id} className="flex items-center justify-between gap-2 border-b border-white/[0.08] px-2 py-4 hover:bg-white/[0.025] transition-colors">
           <div className="flex min-w-0 flex-1 items-center justify-end gap-3">
