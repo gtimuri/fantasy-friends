@@ -197,10 +197,10 @@ export default function InterestingStatsWidget({ league = 'epl' }: InterestingSt
   };
 
   return (
-    <section className="relative overflow-hidden rounded-[24px] border border-white/10 bg-[#101610] p-3 shadow-xl sm:p-4">
-      <div className="mb-3 flex items-center justify-between gap-3">
+    <section className="relative w-full overflow-hidden border-y border-white/10 py-6 sm:py-8">
+      <div className="mb-5 flex items-end justify-between gap-3">
         <div>
-          <div className="text-[12px] font-black uppercase tracking-[0.18em] text-white">После свистка</div>
+          <div className="text-[13px] font-black uppercase tracking-[0.2em] text-white">После свистка</div>
           <p className="mt-1 text-[10px] text-zinc-400">{isUcl ? 'Лига чемпионов' : 'АПЛ · итоги 10-го тура'}</p>
         </div>
         <span className="rounded-full border border-white/10 px-3 py-1 text-[9px] font-bold uppercase tracking-widest text-zinc-300">
@@ -208,7 +208,7 @@ export default function InterestingStatsWidget({ league = 'epl' }: InterestingSt
         </span>
       </div>
 
-      <div className="group relative min-h-[300px] overflow-hidden rounded-[18px] border border-white/10 bg-[#18231b] sm:min-h-[320px]">
+      <div className="group relative min-h-[350px] overflow-hidden rounded-[26px] border border-white/10 bg-[#18231b] sm:min-h-[390px]">
         <AnimatePresence mode="wait">
           <motion.article
             key={current.id}
@@ -220,7 +220,7 @@ export default function InterestingStatsWidget({ league = 'epl' }: InterestingSt
             dragConstraints={{ left: 0, right: 0 }}
             dragElastic={0.12}
             onDragEnd={handleDragEnd}
-            className="relative flex min-h-[300px] cursor-grab flex-col justify-between overflow-hidden p-5 active:cursor-grabbing sm:min-h-[320px] sm:p-7"
+            className="relative flex min-h-[350px] cursor-grab flex-col justify-between overflow-hidden p-6 active:cursor-grabbing sm:min-h-[390px] sm:p-9"
           >
             {current.imageUrl && (
               <img
@@ -231,7 +231,7 @@ export default function InterestingStatsWidget({ league = 'epl' }: InterestingSt
                 onError={(event) => { event.currentTarget.style.display = 'none'; }}
               />
             )}
-            <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/65 to-black/25" />
+            <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/60 to-black/20" />
             <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/15" />
 
             <div className="relative z-10 flex items-center justify-between gap-3">
@@ -244,7 +244,7 @@ export default function InterestingStatsWidget({ league = 'epl' }: InterestingSt
             <div className="relative z-10 max-w-[560px] py-6">
               {current.headlineValue && (
                 <div className="mb-3 flex flex-wrap items-end gap-x-3 gap-y-1">
-                  <span className="text-[64px] font-black leading-[0.85] tracking-[-0.075em] text-white drop-shadow-lg sm:text-[82px]">
+                  <span className="text-[72px] font-black leading-[0.82] tracking-[-0.075em] text-white drop-shadow-lg sm:text-[100px]">
                     {current.headlineValue}
                   </span>
                   {current.headlineUnit && (
@@ -259,11 +259,11 @@ export default function InterestingStatsWidget({ league = 'epl' }: InterestingSt
                   {current.playerName}
                 </h4>
               )}
-              <p className="mt-2 max-w-[440px] text-[12px] leading-relaxed text-white/80 sm:text-[13px]">{current.description}</p>
+              <p className="mt-3 max-w-[560px] text-[13px] leading-relaxed text-white/85 sm:text-[15px]">{current.description}</p>
               {current.stats && (
                 <div className="mt-4 flex flex-wrap gap-2">
                   {current.stats.map((stat, index) => (
-                    <div key={current.id + '-' + index} className="rounded-lg border border-white/15 bg-black/30 px-3 py-2 backdrop-blur-sm">
+                    <div key={current.id + '-' + index} className="border-l-2 border-white/35 bg-black/25 px-3 py-2.5 backdrop-blur-sm">
                       <span className="mr-2 text-[15px] font-black text-white">{stat.value}</span>
                       <span className="text-[9px] font-bold uppercase tracking-wider text-white/65">{stat.label}</span>
                     </div>
@@ -285,7 +285,7 @@ export default function InterestingStatsWidget({ league = 'epl' }: InterestingSt
         </AnimatePresence>
       </div>
 
-      <div className="mt-3 flex items-center justify-between gap-3">
+      <div className="mt-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-1.5">
           {facts.map((fact, index) => (
             <button
