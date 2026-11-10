@@ -441,7 +441,12 @@ export default function SquadPage() {
   
   const [showFullRanking, setShowFullRanking] = useState<boolean>(false);
   const [activeSquadSection, setActiveSquadSection] = useState<'overview' | 'ranking' | 'fixtures' | 'predictions' | 'market'>('overview');
-  const [activeSquadSection, setActiveSquadSection] = useState<'overview' | 'ranking' | 'fixtures' | 'predictions' | 'market'>('overview');
+
+  useEffect(() => {
+    if (!isTransferMode && activeSquadSection === 'market') {
+      setActiveSquadSection('overview');
+    }
+  }, [isTransferMode, activeSquadSection]);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTeamId, setSelectedTeamId] = useState<string>('all');
