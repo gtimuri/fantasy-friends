@@ -377,9 +377,9 @@ export default function ProfilePage() {
                 league: 'ucl',
                 title: 'Лига чемпионов',
                 href: '/ucl/squad',
-                accent: '#8b7cff',
-                accentClass: 'text-[#a99cff] bg-[#8b7cff]/10 border-[#8b7cff]/20',
-                buttonClass: 'bg-[#8b7cff] hover:bg-[#7865ef] shadow-[0_0_20px_rgba(139,124,255,0.18)]',
+                accent: '#2563eb',
+                accentClass: 'text-[#60a5fa] bg-[#2563eb]/10 border-[#2563eb]/25',
+                buttonClass: 'bg-[#2563eb] hover:bg-[#1d4ed8] shadow-[0_0_20px_rgba(37,99,235,0.22)]',
               },
             ].map((tournament) => {
               const tournamentTeam = teams.find(
