@@ -440,6 +440,7 @@ export default function SquadPage() {
   } | null>(null);
   
   const [showFullRanking, setShowFullRanking] = useState<boolean>(false);
+  const [activeSquadSection, setActiveSquadSection] = useState<'overview' | 'ranking' | 'fixtures' | 'predictions' | 'market'>('overview');
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTeamId, setSelectedTeamId] = useState<string>('all');
@@ -1657,59 +1658,9 @@ export default function SquadPage() {
         </div>
 
         {/* --- ГЛАВНЫЙ СЕТКА-КОНТЕЙНЕР --- */}
-        <div className={secretEventActive
-          ? "grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)_400px] gap-6 items-start"
-          : "grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
-        }>
+        <div className="flex w-full flex-col gap-4">
 
-          {secretEventActive && (
-  <div className="w-full lg:sticky lg:top-24">
-    <SecretEventDoubleHit
-  eventVariant={isCleanSheetEvent ? 'clean-sheet-link' : 'double-hit'}
-  stage={
-    secretEventSelectedPlayers.length > 0 
-      ? secretEventStage 
-      : (secretEventStage === 'selecting' ? 'selecting' : 'idle')
-  }
-  resolvedPoints={secretEventSelectedPlayers.length > 0 ? secretEventResolvedPoints : null}
-  deadlinePassed={isDeadlinePassed}
-  selectedPlayer={null}
-  selectedPlayers={secretEventSelectedPlayers.map(p => ({
-    id: p.id,
-    name: p.name,
-    club: p.teams?.name || 'Клуб',
-    position: getRuPosition(p.position),
-    price: p.price || 0,
-    imageUrl: `/players/${p.id}.png`
-  }))}
-  onStartSelection={() => {
-    setIsTransferMode(false);
-    setSwapSourceId(null);
-    setTargetBenchIndex(null);
-    setSecretEventResolvedPoints(null);
-    setSecretEventStage('selecting');
-  }}
-  onConfirm={handleConfirmSecretEvent}
-  onReset={handleResetSecretEvent}
-  onEdit={() => {
-    setSecretEventResolvedPoints(null);
-    setSecretEventStage('selecting');
-  }}
-  // ДОБАВЛЕННЫЙ ПРОП:
-  onRemovePlayer={(playerIdToRemove) => {
-    setSecretPlayerIds(prev => {
-      const newIds = prev.filter(id => id !== playerIdToRemove);
-      if (newIds.length < 2) {
-        setSecretEventStage('selecting');
-      }
-      return newIds;
-    });
-  }}
-/>
-  </div>
-)}
-
-          <div className={`${secretEventActive ? '' : 'lg:col-span-7'} space-y-6 w-full`}>
+          <div className="w-full space-y-6">>
 
             {squadView === 'pitch' && (
               <div className="relative w-full bg-gradient-to-b from-[#0a2614]/60 via-[#0d331b]/60 to-[#0a2614]/60 backdrop-blur-md rounded-2xl border border-[#00e676]/25 shadow-[0_0_35px_rgba(0,230,118,0.1)] py-4 px-6 overflow-hidden">
@@ -1873,7 +1824,54 @@ export default function SquadPage() {
 
           </div>
 
-        <div className={`${secretEventActive ? '' : 'lg:col-span-5'} w-full flex flex-col gap-6`}>
+          {secretEventActive && (
+  <div className="w-full lg:sticky lg:top-24">
+    <SecretEventDoubleHit
+  eventVariant={isCleanSheetEvent ? 'clean-sheet-link' : 'double-hit'}
+  stage={
+    secretEventSelectedPlayers.length > 0 
+      ? secretEventStage 
+      : (secretEventStage === 'selecting' ? 'selecting' : 'idle')
+  }
+  resolvedPoints={secretEventSelectedPlayers.length > 0 ? secretEventResolvedPoints : null}
+  deadlinePassed={isDeadlinePassed}
+  selectedPlayer={null}
+  selectedPlayers={secretEventSelectedPlayers.map(p => ({
+    id: p.id,
+    name: p.name,
+    club: p.teams?.name || 'Клуб',
+    position: getRuPosition(p.position),
+    price: p.price || 0,
+    imageUrl: `/players/${p.id}.png`
+  }))}
+  onStartSelection={() => {
+    setIsTransferMode(false);
+    setSwapSourceId(null);
+    setTargetBenchIndex(null);
+    setSecretEventResolvedPoints(null);
+    setSecretEventStage('selecting');
+  }}
+  onConfirm={handleConfirmSecretEvent}
+  onReset={handleResetSecretEvent}
+  onEdit={() => {
+    setSecretEventResolvedPoints(null);
+    setSecretEventStage('selecting');
+  }}
+  // ДОБАВЛЕННЫЙ ПРОП:
+  onRemovePlayer={(playerIdToRemove) => {
+    setSecretPlayerIds(prev => {
+      const newIds = prev.filter(id => id !== playerIdToRemove);
+      if (newIds.length < 2) {
+        setSecretEventStage('selecting');
+      }
+      return newIds;
+    });
+  }}
+/>
+  </div>
+)}
+
+          {secretEventActive && <div className="w-full">        <div className="w-full flex flex-col gap-4">
             
     {/* ПЕРЕДАЕМ ПАРАМЕТР ЛИГИ ВОТ ТАК: */}
     <InterestingStatsWidget league={league} />
