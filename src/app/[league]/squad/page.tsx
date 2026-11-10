@@ -1552,7 +1552,7 @@ export default function SquadPage() {
   );
 
   return (
-    <div className="min-h-screen bg-transparent font-sans text-gray-200 flex flex-col items-center pt-6 pb-20 overflow-x-hidden relative">
+    <div className="min-h-screen bg-transparent font-sans text-gray-200 flex flex-col items-center pt-3 sm:pt-4 pb-12 overflow-x-hidden relative">
 
       {/* ФОНОВАЯ КАРТИНКА СТРАНИЦЫ КОМАНДЫ */}
 <div
@@ -1564,10 +1564,10 @@ export default function SquadPage() {
 />
       <div className="fixed inset-0 bg-black/75 pointer-events-none z-0" />
 
-      <div className="w-full max-w-7xl px-4 space-y-6 relative z-10">
+      <div className="w-full max-w-[1440px] px-2.5 sm:px-4 space-y-3 sm:space-y-4 relative z-10">
 
         {/* Шапка команды, переключатели и кнопки управления */}
-        <div className="bg-[#12141a]/80 backdrop-blur-xl p-5 rounded-2xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shadow-2xl relative z-20 border border-white/[0.06]">
+        <div className="bg-[#12141a]/85 backdrop-blur-xl p-3 sm:p-4 rounded-xl sm:rounded-2xl flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 shadow-xl relative z-20 border border-white/[0.07]">
           <div className="w-full sm:w-auto">
             <span className="text-[10px] font-black uppercase text-zinc-500 tracking-wider">Моя команда</span>
 
@@ -1659,7 +1659,7 @@ export default function SquadPage() {
         {/* --- ГЛАВНЫЙ СЕТКА-КОНТЕЙНЕР --- */}
         <div className={secretEventActive
           ? "grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)_400px] gap-6 items-start"
-          : "grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
+           : "grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-5 items-start"
         }>
 
           {secretEventActive && (
@@ -1712,7 +1712,7 @@ export default function SquadPage() {
           <div className={`${secretEventActive ? '' : 'lg:col-span-7'} space-y-6 w-full`}>
 
             {squadView === 'pitch' && (
-              <div className="relative w-full bg-gradient-to-b from-[#0a2614]/60 via-[#0d331b]/60 to-[#0a2614]/60 backdrop-blur-md rounded-2xl border border-[#00e676]/25 shadow-[0_0_35px_rgba(0,230,118,0.1)] py-4 px-6 overflow-hidden">
+              <div className={`relative w-full backdrop-blur-md rounded-2xl border shadow-[0_0_35px_rgba(0,230,118,0.08)] py-3 px-2.5 sm:px-5 overflow-hidden ${league === 'ucl' ? 'bg-gradient-to-b from-[#071b35]/85 via-[#0a2b50]/75 to-[#071b35]/85 border-[#2182ff]/25' : 'bg-gradient-to-b from-[#0a2614]/75 via-[#0d331b]/75 to-[#0a2614]/75 border-[#00e676]/25'}`}>
                 <div className="absolute inset-0 pointer-events-none opacity-20">
                   <svg className="w-full h-full" viewBox="0 0 800 550" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <rect x="300" y="10" width="200" height="25" stroke="#00e676" strokeWidth="3" strokeOpacity="0.5" fill="rgba(0,230,118,0.05)" />
@@ -1726,7 +1726,7 @@ export default function SquadPage() {
                   </svg>
                 </div>
 
-                <div className="relative z-10 flex flex-col justify-between h-[400px] py-2">
+                <div className="relative z-10 flex flex-col justify-between h-[310px] sm:h-[350px] lg:h-[390px] py-1.5">
                   {renderRow('F')}
                   {renderRow('M')}
                   {renderRow('D')}
@@ -1742,7 +1742,7 @@ export default function SquadPage() {
             )}
 
             {squadView === 'list' && (
-              <div className="bg-[#12141a]/80 backdrop-blur-xl w-full p-5 rounded-2xl border border-white/[0.06] shadow-2xl">
+              <div className="bg-[#12141a]/85 backdrop-blur-xl w-full p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-white/[0.07] shadow-xl">
                 <div className="text-xs text-zinc-500 mb-3 font-extrabold uppercase tracking-widest">Основа</div>
                 <div className="flex flex-col gap-2 mb-4">
                   {['G', 'D', 'M', 'F'].flatMap(role => {
@@ -1769,7 +1769,7 @@ export default function SquadPage() {
               </div>
             )}
 
-            <div className="bg-[#12141a]/80 backdrop-blur-xl w-full p-5 flex flex-col sm:flex-row justify-between items-center gap-6 border border-white/[0.06] rounded-2xl shadow-2xl relative">
+            <div className="bg-[#12141a]/85 backdrop-blur-xl w-full p-3 sm:p-4 flex flex-col sm:flex-row justify-between items-center gap-3 sm:gap-5 border border-white/[0.07] rounded-xl sm:rounded-2xl shadow-xl relative">
               <div className="flex-1 w-full">
                 <div className="flex items-center gap-3 mb-3">
                   <div className="text-[10px] font-black text-zinc-400 uppercase tracking-widest">Скамейка запасных</div>
@@ -1873,7 +1873,7 @@ export default function SquadPage() {
 
           </div>
 
-        <div className={`${secretEventActive ? '' : 'lg:col-span-5'} w-full flex flex-col gap-6`}>
+        <div className={`${secretEventActive ? '' : 'lg:col-span-5'} w-full flex flex-col gap-3 sm:gap-4 lg:sticky lg:top-4`}>
             
     {/* ПЕРЕДАЕМ ПАРАМЕТР ЛИГИ ВОТ ТАК: */}
     <InterestingStatsWidget league={league} />
