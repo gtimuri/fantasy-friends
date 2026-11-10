@@ -397,8 +397,6 @@ export default function SquadPage() {
   
   const [isTransferMode, setIsTransferMode] = useState<boolean>(false);
   const [swapSourceId, setSwapSourceId] = useState<number | null>(null);
-  const [mobileSwapStarterId, setMobileSwapStarterId] = useState<number | null>(null);
-  const [mobileSwapBenchId, setMobileSwapBenchId] = useState<number | null>(null);
 
   // Индекс слота на скамейке, по которому кликнули
   const [targetBenchIndex, setTargetBenchIndex] = useState<number | null>(null);
@@ -997,31 +995,23 @@ export default function SquadPage() {
     setSwapSourceId(prev => prev === benchPlayerId ? null : benchPlayerId);
   };
 
-  const applyPlayerSwap = (benchPlayerId: number, starterPlayerId: number) => {
-    if (!wouldSwapProduceValidLineup(benchPlayerId, starterPlayerId)) {
-      alert('Эта замена нарушает допустимую схему (мин. 3 ЗЩ, 2 ПЗ, 1 НП)!');
-      setSwapSourceId(null);
-      setMobileSwapStarterId(null);
-      setMobileSwapBenchId(null);
-      return;
-    }
-
-    // Меняем местами игрока на поле и игрока в том же слоте запаса.
-    const benchIndex = benchSlots.indexOf(benchPlayerId);
-    if (benchIndex !== -1) {
-      const newBench = [...benchSlots];
-      newBench[benchIndex] = starterPlayerId;
-      setBenchSlots(newBench);
-    }
-    setStarterIds(prev => prev.map(id => id === starterPlayerId ? benchPlayerId : id));
-    setSwapSourceId(null);
-    setMobileSwapStarterId(null);
-    setMobileSwapBenchId(null);
-  };
-
   const handleSwapTarget = (starterPlayerId: number) => {
     if (!swapSourceId) return;
-    applyPlayerSwap(swapSourceId, starterPlayerId);
+    if (!wouldSwapProduceValidLineup(swapSourceId, starterPlayerId)) {
+      alert('Эта замена нарушает допустимую схему (мин. 3 ЗЩ, 2 ПЗ, 1 НП)!');
+      setSwapSourceId(null);
+      return;
+    }
+    
+    // Меняем местами игрока на поле и игрока в нужном слоте запаса
+    const benchIndex = benchSlots.indexOf(swapSourceId);
+    if (benchIndex !== -1) {
+       const newBench = [...benchSlots];
+       newBench[benchIndex] = starterPlayerId;
+       setBenchSlots(newBench);
+    }
+    setStarterIds(prev => prev.map(id => id === starterPlayerId ? swapSourceId : id));
+    setSwapSourceId(null);
   };
 
   const isValidSwapTarget = (playerId: number) => {
@@ -1445,19 +1435,6 @@ export default function SquadPage() {
         return;
       }
       
-      // На телефоне нажатие на игрока основы сразу открывает удобный выбор замены.
-      if (
-        !isTransferMode &&
-        starterIds.includes(player.id) &&
-        !isDeadlinePassed &&
-        typeof window !== 'undefined' &&
-        window.matchMedia('(max-width: 767px)').matches
-      ) {
-        setMobileSwapStarterId(player.id);
-        setMobileSwapBenchId(null);
-        return;
-      }
-
       // Клик по существующему игроку
       if (!isTransferMode) {
         setPlayerCardData(null);
@@ -1501,7 +1478,7 @@ export default function SquadPage() {
 
         <button 
           onClick={(e) => { e.stopPropagation(); setPlayerCardData(null); setInfoPlayer(player); }}
-          className="absolute -top-2 -left-2 bg-blue-500/90 hover:bg-blue-500 text-white rounded-full w-6 h-6 sm:w-5 sm:h-5 flex items-center justify-center opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shadow-lg z-30 text-[10px] font-black"
+          className="absolute -top-2 -left-2 bg-blue-500/90 hover:bg-blue-500 text-white rounded-full w-5 h-5 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-lg z-30 text-[10px] font-black"
           title="Информация"
         >
           i
@@ -2627,121 +2604,6 @@ export default function SquadPage() {
           )}
         </div>
       )}
-
-
-      {/* Мобильный сценарий замен: выбор запасного и подтверждение */}
-      {mobileSwapStarterId !== null && (() => {
-        const starter = players.find(player => player.id === mobileSwapStarterId);
-        const selectedBench = players.find(player => player.id === mobileSwapBenchId);
-        const availableBenchPlayers = benchSlots
-          .filter((id): id is number => id !== null)
-          .map(id => players.find(player => player.id === id))
-          .filter((player): player is Player =>
-            !!player &&
-            !!starter &&
-            canSwapPlayers(player, starter) &&
-            wouldSwapProduceValidLineup(player.id, starter.id)
-          );
-
-        if (!starter) return null;
-
-        return (
-          <div className="fixed inset-0 z-[100] md:hidden flex items-end bg-black/65 backdrop-blur-sm animate-fade-in" onClick={() => { setMobileSwapStarterId(null); setMobileSwapBenchId(null); }}>
-            <section
-              role="dialog"
-              aria-modal="true"
-              aria-label="Замена игрока"
-              className="w-full max-h-[86dvh] overflow-hidden rounded-t-[28px] border-t border-white/15 bg-[#0b1420] shadow-[0_-20px_80px_rgba(0,0,0,.55)]"
-              style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}
-              onClick={(event) => event.stopPropagation()}
-            >
-              <div className="mx-auto mt-3 h-1 w-10 rounded-full bg-white/20" />
-              <div className="flex items-start justify-between gap-3 px-5 pb-4 pt-4">
-                <div>
-                  <p className="text-[10px] font-black uppercase tracking-[.2em] text-zinc-500">Управление составом</p>
-                  <h2 className="mt-1 text-xl font-black text-white">Замена игрока</h2>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => { setMobileSwapStarterId(null); setMobileSwapBenchId(null); }}
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-zinc-300"
-                  aria-label="Закрыть"
-                >✕</button>
-              </div>
-
-              <div className="mx-5 mb-4 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.045] p-3">
-                <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full bg-[#182333]">
-                  <PlayerAvatar id={starter.id} name={starter.name} className="h-full w-full object-cover" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">Уходит из основы</p>
-                  <p className="truncate text-sm font-extrabold text-white">{starter.name}</p>
-                  <p className="mt-0.5 text-xs text-zinc-400">{getRuPosition(starter.position)} · {calculateAutomaticPrice(starter).toFixed(1)}</p>
-                </div>
-                <span className="rounded-lg bg-red-500/10 px-2.5 py-1 text-[10px] font-black text-red-300">OUT</span>
-              </div>
-
-              <div className="max-h-[42dvh] space-y-2 overflow-y-auto px-5 pb-4">
-                <div className="pb-1 text-[10px] font-black uppercase tracking-widest text-zinc-500">Кого выпускаем со скамейки</div>
-                {availableBenchPlayers.length > 0 ? availableBenchPlayers.map(benchPlayer => {
-                  const isSelected = mobileSwapBenchId === benchPlayer.id;
-                  return (
-                    <button
-                      key={benchPlayer.id}
-                      type="button"
-                      onClick={() => setMobileSwapBenchId(benchPlayer.id)}
-                      className={`flex min-h-[68px] w-full items-center gap-3 rounded-2xl border p-3 text-left transition ${isSelected ? (league === 'ucl' ? 'border-[#58a9ff]/70 bg-[#2182ff]/15' : 'border-[#00e676]/70 bg-[#00e676]/10') : 'border-white/10 bg-white/[0.035] active:bg-white/[0.08]'}`}
-                    >
-                      <div className="h-11 w-11 shrink-0 overflow-hidden rounded-full bg-[#182333]">
-                        <PlayerAvatar id={benchPlayer.id} name={benchPlayer.name} className="h-full w-full object-cover" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-extrabold text-white">{benchPlayer.name}</p>
-                        <p className="mt-0.5 text-xs text-zinc-400">{getRuPosition(benchPlayer.position)} · {calculateAutomaticPrice(benchPlayer).toFixed(1)} · {benchPlayer.teams?.name || 'Клуб'}</p>
-                      </div>
-                      {isSelected ? (
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-sm font-black text-[#07111c]">✓</span>
-                      ) : (
-                        <span className="text-xs font-bold text-zinc-500">Выбрать</span>
-                      )}
-                    </button>
-                  );
-                }) : (
-                  <div className="rounded-2xl border border-amber-400/20 bg-amber-400/[0.06] p-4 text-sm leading-relaxed text-amber-100/80">
-                    Сейчас нет запасного, которым можно заменить этого игрока без нарушения схемы.
-                  </div>
-                )}
-              </div>
-
-              <div className="border-t border-white/10 bg-[#0b1420] px-5 pt-4">
-                {selectedBench ? (
-                  <div className="mb-3 flex items-center justify-between gap-3 rounded-xl bg-white/[0.045] px-3 py-2.5">
-                    <div className="min-w-0">
-                      <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">Выпускаем</p>
-                      <p className="truncate text-sm font-extrabold text-white">{selectedBench.name}</p>
-                    </div>
-                    <span className="text-lg font-black text-zinc-500">↔</span>
-                    <div className="min-w-0 text-right">
-                      <p className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">Убираем</p>
-                      <p className="truncate text-sm font-extrabold text-white">{starter.name}</p>
-                    </div>
-                  </div>
-                ) : (
-                  <p className="mb-3 text-center text-xs text-zinc-500">Выбери запасного — мы покажем итог перед подтверждением.</p>
-                )}
-                <button
-                  type="button"
-                  disabled={!selectedBench}
-                  onClick={() => selectedBench && applyPlayerSwap(selectedBench.id, starter.id)}
-                  className={`w-full rounded-2xl py-4 text-sm font-black transition disabled:cursor-not-allowed disabled:opacity-35 ${league === 'ucl' ? 'bg-[#2182ff] text-white' : 'bg-[#00e676] text-[#06130d]'}`}
-                >
-                  Подтвердить замену
-                </button>
-              </div>
-            </section>
-          </div>
-        );
-      })()}
 
       {/* --- МОДАЛКА ИМЕНИ КОМАНДЫ --- */}
       {showTeamNameModal && (
