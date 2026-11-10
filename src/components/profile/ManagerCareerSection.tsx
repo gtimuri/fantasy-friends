@@ -17,7 +17,7 @@ type TeamRow = {
   total_points: number | string | null;
   created_at: string | null;
 };
-type CompetitionRow = {
+type RankingRow = { user_id: string; competition_id: string | null; total_points: number | string | null };\ntype CompetitionRow = {
   id: string;
   slug: string;
   name: string;
@@ -84,7 +84,7 @@ function FavoriteCard({
 export default function ManagerCareerSection() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [teams, setTeams] = useState<TeamRow[]>([]);
+  const [teams, setTeams] = useState<TeamRow[]>([]);\n  const [rankingRows, setRankingRows] = useState<RankingRow[]>([]);
   const [competitions, setCompetitions] = useState<CompetitionRow[]>([]);
   const [squads, setSquads] = useState<SquadRow[]>([]);
   const [gameweeks, setGameweeks] = useState<GameweekRow[]>([]);
@@ -98,7 +98,7 @@ export default function ManagerCareerSection() {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session) return;
 
-        const [teamsResult, competitionsResult, squadsResult, gameweeksResult] = await Promise.all([
+        const [teamsResult, rankingResult, competitionsResult, squadsResult, gameweeksResult] = await Promise.all([
           supabase.from('user_teams')
             .select('id, user_id, league, competition_id, total_points, created_at')
             .eq('user_id', session.user.id)
@@ -118,12 +118,12 @@ export default function ManagerCareerSection() {
             .limit(1000),
         ]);
 
-        if (teamsResult.error) throw teamsResult.error;
+        if (teamsResult.error) throw teamsResult.error;\n        if (rankingResult.error) throw rankingResult.error;
         if (competitionsResult.error) throw competitionsResult.error;
         if (squadsResult.error) throw squadsResult.error;
         if (gameweeksResult.error) throw gameweeksResult.error;
 
-        const teamRows = (teamsResult.data || []) as TeamRow[];
+        const teamRows = (teamsResult.data || []) as TeamRow[];\n        const allRankingRows = (rankingResult.data || []) as RankingRow[];
         const competitionRows = (competitionsResult.data || []) as CompetitionRow[];
         const squadRows = (squadsResult.data || []) as SquadRow[];
         const gameweekRows = (gameweeksResult.data || []) as GameweekRow[];
@@ -148,7 +148,7 @@ export default function ManagerCareerSection() {
         }
 
         if (!active) return;
-        setTeams(teamRows);
+        setTeams(teamRows);\n        setRankingRows(allRankingRows);
         setCompetitions(competitionRows);
         setSquads(squadRows);
         setGameweeks(gameweekRows);
@@ -179,25 +179,18 @@ export default function ManagerCareerSection() {
     const archivedCompetitionIds = new Set(
       competitions.filter((competition) => !competition.is_active).map((competition) => competition.id)
     );
-    const archivedTeams = teams.filter((team) => team.competition_id && archivedCompetitionIds.has(team.competition_id));
-    const finishedByCompetition = new Map<string, TeamRow[]>();
-    for (const team of archivedTeams) {
-      const key = team.competition_id!;
-      finishedByCompetition.set(key, [...(finishedByCompetition.get(key) || []), team]);
-    }
-
     let titles = 0;
     let podiums = 0;
-    for (const entries of finishedByCompetition.values()) {
-      const sorted = [...entries].sort((a, b) => toNumber(b.total_points) - toNumber(a.total_points));
-      const myIndex = sorted.findIndex((entry) => entry.user_id === teams[0]?.user_id);
-      // The actual manager's ID is applied below when the current user's team rows are selected.
-      void myIndex;
+    for (const competitionId of archivedCompetitionIds) {
+      const entries = rankingRows.filter((row) => row.competition_id === competitionId);
+      const myEntry = entries.find((row) => row.user_id === teams[0]?.user_id);
+      if (!myEntry || entries.length === 0) continue;
+      const sortedScores = entries.map((row) => toNumber(row.total_points)).sort((a, b) => b - a);
+      const myScore = toNumber(myEntry.total_points);
+      const rank = sortedScores.findIndex((score) => score === myScore) + 1;
+      if (rank === 1) titles += 1;
+      if (rank > 0 && rank <= 3) podiums += 1;
     }
-    // Team rows passed to this component are already scoped to the signed-in manager.
-    // Ranking data is fetched separately only for archived competitions in the next implementation pass.
-    titles = 0;
-    podiums = 0;
 
     const bestTournament = [...teams].sort((a, b) => toNumber(b.total_points) - toNumber(a.total_points))[0] || null;
     const bestCompetition = bestTournament?.competition_id ? competitionMap.get(bestTournament.competition_id) : null;
@@ -266,7 +259,7 @@ export default function ManagerCareerSection() {
       bestRound,
       totalRounds: squads.length,
     };
-  }, [teams, competitions, squads, gameweeks, players, clubs]);
+  }, [teams, rankingRows, competitions, squads, gameweeks, players, clubs]);
 
   if (loading) {
     return (
@@ -336,7 +329,7 @@ export default function ManagerCareerSection() {
         </div>
         <div className="grid gap-2 sm:grid-cols-2">
           <FavoriteCard label="Любимый игрок" name={career.favoritePlayer?.name || 'Пока нет данных'} detail={career.favoritePlayer ? `В составе ${career.favoritePlayer.count} раз` : 'Сначала сыграй несколько туров'} image={playerPhoto(career.favoritePlayer)} accent="#f8fafc" />
-          <FavoriteCard label="Любимый капитан" name={career.favoriteCaptain?.name || 'Пока нет данных'} detail={career.favoriteCaptain ? Капитан ${career.favoriteCaptain.count} раз` : 'История капитанов появится после туров'} image={playerPhoto(career.favoriteCaptain)} accent="#fbbf24" />
+          <FavoriteCard label="Любимый капитан" name={career.favoriteCaptain?.name || 'Пока нет данных'} detail={career.favoriteCaptain ? `Капитан ${career.favoriteCaptain.count} раз` : 'История капитанов появится после туров'} image={playerPhoto(career.favoriteCaptain)} accent="#fbbf24" />
           <FavoriteCard label="Любимый запасной" name={career.favoriteBench?.name || 'Пока нет данных'} detail={career.favoriteBench ? `На скамейке ${career.favoriteBench.count} раз` : 'История скамейки появится после туров'} image={playerPhoto(career.favoriteBench)} />
           <FavoriteCard label="Любимая команда" name={career.favoriteClub?.name || 'Пока нет данных'} detail={career.favoriteClub ? `Использовано ${career.favoriteClub.count} разных игроков клуба` : 'Нет данных о клубах игроков'} image={career.favoriteClub?.logo_url || null} />
         </div>
