@@ -46,6 +46,9 @@ const AVAILABLE_AVATARS = [
   '/avatars/poker.png',
   '/avatars/cold.png',
   '/avatars/weirdo.png',
+  '/avatars/kokorin.png',
+  '/avatars/lewa.png',
+  '/avatars/nonchalant.png',
 ];
 
 export default function ProfilePage() {
