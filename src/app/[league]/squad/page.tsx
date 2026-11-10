@@ -1661,7 +1661,7 @@ export default function SquadPage() {
           <div className="min-w-0 space-y-7 sm:space-y-8">
 
             {squadView === 'pitch' && (
-              <section className={`relative w-full overflow-hidden rounded-[30px] border border-white/15 bg-[#071b14]/85 px-1.5 py-5 shadow-[0_28px_90px_rgba(0,0,0,.42)] ring-1 ring-white/5 backdrop-blur-xl sm:rounded-[36px] sm:px-5 sm:py-7 lg:px-8 ${league === 'ucl' ? 'shadow-[0_28px_90px_rgba(0,30,90,.32)]' : ''}`}>
+              <section id="squad-pitch" className={`relative w-full overflow-hidden rounded-[30px] border border-white/15 bg-[#071b14]/85 px-1.5 py-5 shadow-[0_28px_90px_rgba(0,0,0,.42)] ring-1 ring-white/5 backdrop-blur-xl sm:rounded-[36px] sm:px-5 sm:py-7 lg:px-8 ${league === 'ucl' ? 'shadow-[0_28px_90px_rgba(0,30,90,.32)]' : ''}`}>
                 <div className="pointer-events-none absolute inset-0 opacity-45">
                   <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,.10),transparent_70%),repeating-linear-gradient(90deg,rgba(255,255,255,.035)_0px,rgba(255,255,255,.035)_1px,transparent_1px,transparent_12.5%)]" /><div className="absolute inset-0 bg-[repeating-linear-gradient(180deg,rgba(255,255,255,.035)_0px,rgba(255,255,255,.035)_68px,transparent_68px,transparent_136px)]" />
                   <svg className="absolute inset-0 h-full w-full" viewBox="0 0 800 550" fill="none" preserveAspectRatio="none">
@@ -1902,7 +1902,7 @@ export default function SquadPage() {
         )}
 
         {isTransferMode ? (
-              <div id="player-market" className="w-full py-6 sm:py-8 border-y border-white/[0.10] space-y-5 animate-fade-in scroll-mt-24">
+              <div id="player-market" className="relative w-full overflow-hidden rounded-[28px] border border-white/10 bg-[#08111d]/90 p-4 shadow-[0_24px_75px_rgba(0,0,0,.3)] backdrop-blur-xl space-y-5 animate-fade-in scroll-mt-24 sm:rounded-[32px] sm:p-6">
                 <div className="flex justify-between items-center border-b border-white/[0.06] pb-3">
                   <div className="flex items-center gap-2">
                     <h3 className="text-sm font-black uppercase tracking-wider text-white">Рынок игроков</h3>
