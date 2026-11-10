@@ -208,7 +208,7 @@ export default function InterestingStatsWidget({ league = 'epl' }: InterestingSt
         </span>
       </div>
 
-      <div className="group relative min-h-[350px] overflow-hidden rounded-[26px] border border-white/10 bg-[#18231b] sm:min-h-[390px]">
+      <div className="group relative overflow-hidden rounded-[26px] border border-white/10 bg-[#18231b]">
         <AnimatePresence mode="wait">
           <motion.article
             key={current.id}
