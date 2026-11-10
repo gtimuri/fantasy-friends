@@ -1908,8 +1908,7 @@ export default function SquadPage() {
         )}
 
         <div id="squad-content" className="w-full flex flex-col gap-10 sm:gap-14">
-        {!isTransferMode ? null : (
-        ) : (
+        {isTransferMode ? (
           <div className="flex items-center justify-between border-b border-white/[0.10] py-3">
             <span className="text-sm font-bold text-white">Рынок игроков</span>
             <button type="button" onClick={handleExitTransferMode} className={`text-xs font-bold transition ${league === 'ucl' ? 'text-[#58a9ff]' : 'text-[#00e676]'} hover:text-white`}>Вернуться к составу</button>
