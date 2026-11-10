@@ -166,8 +166,8 @@ export default function SecretEventDoubleHit({
   const canRemove = !deadlinePassed && stage !== 'confirmed' && stage !== 'idle';
 
   return (
-    <aside className={`relative overflow-hidden rounded-[24px] border p-5 shadow-2xl ${isCleanSheetLink ? "border-[#28513c] bg-[#07140f]" : "border-[#162740] bg-[#0A111C]"}`}>
-      <div className="relative z-10">
+    <aside className={`relative overflow-hidden rounded-[30px] border p-0 shadow-[0_24px_80px_rgba(0,0,0,0.28)] ${isCleanSheetLink ? "border-[#28513c] bg-[#07140f]" : "border-[#162740] bg-[#0A111C]"}`}>
+      <div className="relative z-10 p-5 sm:p-7">
         
         <div className="flex items-center gap-4 border-b border-[#162740] pb-4">
           {isCleanSheetLink ? (
@@ -189,11 +189,11 @@ export default function SecretEventDoubleHit({
           </div>
         </div>
 
-        <h2 className="mt-5 text-[23px] font-extrabold tracking-tight text-white">
+        <h2 className="mt-6 text-[26px] sm:text-[30px] font-extrabold tracking-tight text-white">
           {isCleanSheetLink ? 'Сухая связка' : 'Двойной удар'}
         </h2>
 
-        <p className={`mt-2 text-[13px] font-medium leading-[1.7] ${isCleanSheetLink ? "text-[#d1ddd5]" : "text-[#aab9d0]"}`}>
+        <p className={`mt-3 text-[14px] font-medium leading-[1.75] ${isCleanSheetLink ? "text-[#d1ddd5]" : "text-[#aab9d0]"}`}>
           {isCleanSheetLink ? (
             <>Выбери <b className="text-[#00e676]">одного вратаря и одного защитника</b>. Если они из одного клуба, каждый сухой матч принесёт +1. Если из разных — +2 каждому.</>
           ) : (
@@ -205,11 +205,11 @@ export default function SecretEventDoubleHit({
           <div className={`mb-3 text-[10px] font-extrabold uppercase tracking-[0.16em] ${isCleanSheetLink ? "text-[#a9c3b1]" : "text-[#8fa1bd]"}`}>
             Условия выбора
           </div>
-          <div className="space-y-2">
+          <div className="space-y-0">
             {selectionRules.map(([label, value], index) => (
               <div
                 key={label}
-                className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 ${isCleanSheetLink ? "border-[#294638] bg-[#0d2017]" : "border-[#162740] bg-[#0E1726]"}`}
+                className={`flex items-center justify-between gap-3 border-b px-1 py-3.5 ${isCleanSheetLink ? "border-[#294638] bg-[#0d2017]" : "border-[#162740] bg-[#0E1726]"}`}
               >
                 <span className="text-[11px] font-bold text-[#7c90b0]">
                   {label}
@@ -233,7 +233,7 @@ export default function SecretEventDoubleHit({
           </div>
         </div>
 
-        <div className="mt-6 flex items-center gap-2.5 text-[11px] font-bold">
+        <div className="mt-7 flex items-center gap-3 text-[12px] font-bold">
           <span
             className={`h-2 w-2 rounded-full ${
               resolved
@@ -334,7 +334,7 @@ export default function SecretEventDoubleHit({
           <button
             type="button"
             onClick={onStartSelection}
-            className={`mt-6 w-full rounded-xl border px-4 py-3.5 text-xs font-black uppercase tracking-wide text-white transition ${isCleanSheetLink ? "border-[#00e676]/30 bg-[#00e676] !text-[#04130b] hover:bg-[#19f080]" : "border-[#203a5e] bg-[#142338] hover:bg-[#192b45]"}`}
+            className={`mt-7 w-full rounded-xl border px-4 py-3.5 text-xs font-black uppercase tracking-wide text-white transition ${isCleanSheetLink ? "border-[#00e676]/30 bg-[#00e676] !text-[#04130b] hover:bg-[#19f080]" : "border-[#203a5e] bg-[#142338] hover:bg-[#192b45]"}`}
           >
             Выбрать игроков
           </button>
