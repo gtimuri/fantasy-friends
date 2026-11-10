@@ -254,7 +254,7 @@ export default function ManagerCareerSection() {
       hasArchivedResults,
       bestTournament: bestTournament ? {
         points: toNumber(bestTournament.total_points),
-        name: bestCompetition?.name || (bestTournament.league === 'ucl' ? 'Лига чемпионов' : 'АПЛ'),
+        name: bestCompetition?.slug === 'ucl' || bestTournament.league === 'ucl' ? 'Лига чемпионов' : 'АПЛ',
         season: bestCompetition?.season || '',
       } : null,
       favoritePlayer,
