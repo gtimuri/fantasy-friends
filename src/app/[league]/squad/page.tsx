@@ -1501,7 +1501,7 @@ export default function SquadPage() {
 
         <button 
           onClick={(e) => { e.stopPropagation(); setPlayerCardData(null); setInfoPlayer(player); }}
-          className="absolute -top-2 -left-2 bg-blue-500/90 hover:bg-blue-500 text-white rounded-full w-5 h-5 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-lg z-30 text-[10px] font-black"
+          className="absolute -top-2 -left-2 bg-blue-500/90 hover:bg-blue-500 text-white rounded-full w-6 h-6 sm:w-5 sm:h-5 flex items-center justify-center opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shadow-lg z-30 text-[10px] font-black"
           title="Информация"
         >
           i
