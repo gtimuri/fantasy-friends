@@ -166,10 +166,10 @@ export default function SecretEventDoubleHit({
   const canRemove = !deadlinePassed && stage !== 'confirmed' && stage !== 'idle';
 
   return (
-    <aside className={`relative overflow-hidden rounded-[30px] border p-0 shadow-[0_24px_80px_rgba(0,0,0,0.28)] ${isCleanSheetLink ? "border-[#28513c] bg-[#07140f]" : "border-[#162740] bg-[#0A111C]"}`}>
-      <div className="relative z-10 p-5 sm:p-7">
+    <aside className={`relative isolate overflow-hidden rounded-[28px] border p-0 shadow-[0_28px_80px_rgba(0,0,0,.34)] ${isCleanSheetLink ? "border-emerald-400/20 bg-[linear-gradient(145deg,#0a2118,#07120e_65%)]" : "border-blue-400/20 bg-[linear-gradient(145deg,#0c1b30,#08111d_65%)]"}`}>
+      <div className="relative z-10 p-5 sm:p-6">
         
-        <div className="flex items-center gap-4 border-b border-[#162740] pb-4">
+        <div className={`flex items-center gap-4 border-b pb-4 ${isCleanSheetLink ? 'border-emerald-300/15' : 'border-blue-300/15'}`}>
           {isCleanSheetLink ? (
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/[0.06] p-1.5 shadow-[0_4px_18px_rgba(0,0,0,0.25)]">
               <img src={cleanSheetLogo} alt="Логотип секретного ивента" className="h-full w-full object-contain" />
@@ -189,7 +189,7 @@ export default function SecretEventDoubleHit({
           </div>
         </div>
 
-        <h2 className="mt-6 text-[26px] sm:text-[30px] font-extrabold tracking-tight text-white">
+        <h2 className="mt-6 text-[28px] font-black tracking-[-.045em] text-white sm:text-[32px]">
           {isCleanSheetLink ? 'Сухая связка' : 'Двойной удар'}
         </h2>
 
@@ -201,7 +201,7 @@ export default function SecretEventDoubleHit({
           )}
         </p>
 
-        <div className={`mt-6 border-t pt-5 ${isCleanSheetLink ? "border-[#294638]" : "border-[#162740]"}`}>
+        <div className={`mt-6 border-t pt-5 ${isCleanSheetLink ? "border-emerald-300/15" : "border-blue-300/15"}`}>
           <div className={`mb-3 text-[10px] font-extrabold uppercase tracking-[0.16em] ${isCleanSheetLink ? "text-[#a9c3b1]" : "text-[#8fa1bd]"}`}>
             Условия выбора
           </div>
