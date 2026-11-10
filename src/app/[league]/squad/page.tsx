@@ -1503,13 +1503,10 @@ export default function SquadPage() {
           />
         )}
 
-        <JerseyIcon 
-          primary={jerseyStyle.primary}
-          secondary={jerseyStyle.secondary}
-          pattern={jerseyStyle.pattern}
-          isBench={isBench}
-          className="w-[clamp(3.35rem,6vw,5.15rem)] h-[clamp(3.35rem,6vw,5.15rem)] z-10 group-hover:scale-110 transition-transform" 
-        />
+        <div className={`relative z-10 rounded-full p-[3px] shadow-[0_8px_24px_rgba(0,0,0,.35)] transition-transform duration-300 group-hover:-translate-y-1 group-hover:scale-105 ${isBench ? 'bg-white/15' : league === 'ucl' ? 'bg-gradient-to-br from-[#8bc5ff] via-[#2479df] to-[#0b2851]' : 'bg-gradient-to-br from-[#baffd7] via-[#17b86c] to-[#07502f]'}`}>
+          <div className="h-[clamp(3.1rem,5.8vw,4.9rem)] w-[clamp(3.1rem,5.8vw,4.9rem)] overflow-hidden rounded-full border border-black/30 bg-[#101820]"><PlayerAvatar id={player.id} name={player.name} className="h-full w-full object-cover" /></div>
+          {player.teams?.logo_url && <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border border-white/25 bg-[#101820] p-0.5 shadow-lg"><img src={player.teams.logo_url} alt="" className="h-full w-full object-contain" /></span>}
+        </div>
 
         {showInjuryBadge && (
           <img
@@ -1523,8 +1520,8 @@ export default function SquadPage() {
         {isCaptain && !isBench && <div className={`absolute -top-2.5 left-6 text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center shadow-lg z-20 ring-2 ring-black ${league === 'ucl' ? 'bg-[#2182ff] text-white' : 'bg-[#00e676] text-black'}`}>C</div>}
         {isViceCaptain && !isBench && <div className="absolute -top-2.5 left-6 bg-white text-black text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center shadow-lg z-20 ring-2 ring-black">V</div>}
 
-        <div className="absolute top-[clamp(1.7rem,3vw,2.55rem)] bg-black/90 backdrop-blur-md text-white text-[10px] sm:text-xs font-extrabold px-2 py-0.5 rounded-full border border-white/15 shadow-lg z-20">{priceStr}</div>
-        <div className="mt-1 text-white text-[11px] sm:text-[12px] lg:text-[13px] font-extrabold leading-tight w-full text-center truncate px-0.5 drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] z-10">{shortName}</div>
+        <div className={`mt-2 rounded-full border px-2 py-0.5 text-[9px] sm:text-[10px] font-black tabular-nums shadow-lg z-20 ${league === 'ucl' ? 'border-[#58a9ff]/35 bg-[#061a31]/95 text-[#9dccff]' : 'border-[#00e676]/30 bg-[#061b12]/95 text-[#9af2bd]'}`}>{priceStr}</div>
+        <div className="mt-1.5 max-w-full rounded-md bg-[#071018]/75 px-2 py-1 text-[10px] sm:text-[11px] lg:text-xs font-extrabold leading-tight text-white text-center truncate shadow-lg z-10">{shortName}</div>
       </div>
     );
   };
@@ -1564,16 +1561,18 @@ export default function SquadPage() {
 />
       <div className="fixed inset-0 bg-black/55 pointer-events-none z-0" />
 
-      <div className="w-full max-w-[1600px] px-3 sm:px-6 lg:px-10 space-y-9 sm:space-y-12 relative z-10">
+      <div className="w-full max-w-[1680px] px-3 sm:px-6 xl:px-10 space-y-7 sm:space-y-9 relative z-10">
 
         {/* Шапка команды, переключатели и кнопки управления */}
-        <div className="bg-transparent pb-5 sm:pb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 sm:gap-6 relative z-20 border-b border-white/[0.10]">
+        <div className="relative overflow-hidden rounded-[28px] border border-white/10 bg-[#08111d]/75 p-5 shadow-[0_22px_70px_rgba(0,0,0,.28)] backdrop-blur-xl sm:rounded-[34px] sm:p-7">
+          <div className={`pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full blur-3xl ${league === 'ucl' ? 'bg-[#1878e8]/20' : 'bg-[#00d878]/15'}`} />
+          <div className="relative z-10 flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
           <div className="w-full sm:w-auto">
-            <span className="text-[10px] font-black uppercase text-zinc-500 tracking-wider">Моя команда</span>
+            <div className="mb-1 flex items-center gap-2 text-[10px] font-black uppercase tracking-[.22em] text-zinc-400"><span className={`h-1.5 w-1.5 rounded-full ${league === 'ucl' ? 'bg-[#58a9ff]' : 'bg-[#00e676]'}`} /> Fantasy / Моя команда</div>
 
             {!isEditingTeamName ? (
               <div className="flex items-center gap-3 mt-1">
-                <h1 className="text-xl sm:text-2xl font-black text-white tracking-wide uppercase">{userTeamName}</h1>
+                <h1 className="text-2xl font-black uppercase tracking-[-.045em] text-white sm:text-3xl lg:text-4xl">{userTeamName}</h1>
                 <button 
                   onClick={() => { setTempTeamName(userTeamName); setIsEditingTeamName(true); }}
                   className={`p-1.5 rounded-xl transition border border-white/[0.08] bg-white/[0.05] text-zinc-400 ${league === 'ucl' ? 'hover:text-[#58a9ff]' : 'hover:text-[#00e676]'}`}
@@ -1657,14 +1656,14 @@ export default function SquadPage() {
         </div>
 
         {/* --- ГЛАВНЫЙ СЕТКА-КОНТЕЙНЕР --- */}
-        <div className="flex w-full flex-col gap-8 sm:gap-10">
+        <div className="grid w-full grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.62fr)_minmax(340px,.78fr)]">
 
-          <div className="w-full space-y-7 sm:space-y-8">
+          <div className="min-w-0 space-y-7 sm:space-y-8">
 
             {squadView === 'pitch' && (
-              <div className={`relative w-full bg-gradient-to-b ${league === 'ucl' ? 'from-[#071b34]/75 via-[#082b50]/70 to-[#071b34]/75' : 'from-[#0a2614]/55 via-[#0d331b]/55 to-[#0a2614]/55'} backdrop-blur-md rounded-[30px] sm:rounded-[36px] border border-white/[0.16] shadow-[0_24px_90px_rgba(0,0,0,0.34)] py-6 px-1.5 sm:px-7 lg:px-12 overflow-hidden ring-1 ring-white/[0.04]`}>
-                <div className="absolute inset-0 pointer-events-none opacity-30">
-                  <div className="absolute inset-0 bg-[repeating-linear-gradient(180deg,rgba(255,255,255,0.035)_0px,rgba(255,255,255,0.035)_68px,transparent_68px,transparent_136px)]" />
+              <section className={`relative w-full overflow-hidden rounded-[30px] border border-white/15 bg-[#071b14]/85 px-1.5 py-5 shadow-[0_28px_90px_rgba(0,0,0,.42)] ring-1 ring-white/5 backdrop-blur-xl sm:rounded-[36px] sm:px-5 sm:py-7 lg:px-8 ${league === 'ucl' ? 'shadow-[0_28px_90px_rgba(0,30,90,.32)]' : ''}`}>
+                <div className="pointer-events-none absolute inset-0 opacity-45">
+                  <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,.10),transparent_70%),repeating-linear-gradient(90deg,rgba(255,255,255,.035)_0px,rgba(255,255,255,.035)_1px,transparent_1px,transparent_12.5%)]" /><div className="absolute inset-0 bg-[repeating-linear-gradient(180deg,rgba(255,255,255,.035)_0px,rgba(255,255,255,.035)_68px,transparent_68px,transparent_136px)]" />
                   <svg className="absolute inset-0 h-full w-full" viewBox="0 0 800 550" fill="none" preserveAspectRatio="none">
                     <rect x="18" y="16" width="764" height="518" rx="2" stroke={league === 'ucl' ? '#58a9ff' : '#00e676'} strokeWidth="2.5" strokeOpacity="0.42" />
                     <line x1="18" y1="275" x2="782" y2="275" stroke={league === 'ucl' ? '#58a9ff' : '#00e676'} strokeWidth="2.5" strokeOpacity="0.38" />
@@ -1680,18 +1679,14 @@ export default function SquadPage() {
                   </svg>
                 </div>
 
-                <div className="relative z-10 flex flex-col justify-between h-[540px] sm:h-[620px] lg:h-[700px] py-3 sm:py-5">
+                <div className="relative z-10 flex h-[540px] flex-col justify-between py-3 sm:h-[650px] sm:py-5 lg:h-[720px]">
                   {renderRow('F')}
                   {renderRow('M')}
                   {renderRow('D')}
                   {renderRow('G')}
                 </div>
 
-                <div className="absolute bottom-2 left-3 z-20">
-                  <div className="bg-black/90 backdrop-blur-md text-white px-3 py-1.5 rounded-lg text-xs font-black border border-white/10 shadow-xl">
-                    {formationStr || '—'}
-                  </div>
-                </div>
+                <div className="absolute bottom-3 left-3 right-3 z-20 flex items-center justify-between gap-3 sm:bottom-4 sm:left-5 sm:right-5"><span className="rounded-full border border-white/15 bg-[#06130d]/80 px-3 py-1.5 text-[9px] font-black uppercase tracking-[.18em] text-white/75 backdrop-blur">Стартовый состав</span><span className={`rounded-full border px-3 py-1.5 text-[10px] font-black tabular-nums backdrop-blur ${league === 'ucl' ? 'border-[#58a9ff]/40 bg-[#061a31]/90 text-[#a8d2ff]' : 'border-[#00e676]/35 bg-[#061b12]/90 text-[#9af2bd]'}`}>{formationStr || '—'} · {starterPlayers.length}/11</span></div>
               </div>
             )}
 
@@ -1723,7 +1718,7 @@ export default function SquadPage() {
               </div>
             )}
 
-            <div className="bg-transparent w-full py-5 sm:py-6 flex flex-col sm:flex-row justify-between items-center gap-5 sm:gap-8 border-y border-white/[0.10] relative">
+            <div className="relative flex w-full flex-col justify-between gap-5 rounded-[26px] border border-white/10 bg-[#08111d]/85 p-4 shadow-xl backdrop-blur-xl sm:flex-row sm:items-center sm:gap-8 sm:p-6">
               <div className="flex-1 w-full">
                 <div className="flex items-center gap-3 mb-3">
                   <div className="text-[10px] font-black text-zinc-400 uppercase tracking-widest">Скамейка запасных</div>
@@ -1827,7 +1822,14 @@ export default function SquadPage() {
 
           </div>
 
-          {secretEventActive && (
+          <aside className="min-w-0 space-y-5">
+            <div className="rounded-[26px] border border-white/10 bg-[#08111d]/85 p-5 shadow-[0_20px_65px_rgba(0,0,0,.28)] backdrop-blur-xl sm:p-6">
+              <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-black uppercase tracking-[.2em] text-zinc-500">Панель менеджера</p><h2 className="mt-1 text-xl font-black tracking-tight text-white">Состав тура</h2></div><span className={`rounded-full px-3 py-1 text-[9px] font-black uppercase tracking-wider ${league === 'ucl' ? 'bg-blue-500/15 text-blue-300' : 'bg-emerald-500/15 text-emerald-300'}`}>{league === 'ucl' ? 'Лига чемпионов' : 'АПЛ'}</span></div>
+              <div className="mt-5 grid grid-cols-2 gap-2"><div className="rounded-2xl bg-white/[0.045] p-3"><p className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">Игроков</p><p className="mt-1 text-2xl font-black tabular-nums text-white">{selectedPlayerIds.length}<span className="ml-1 text-xs text-zinc-500">/ 15</span></p></div><div className="rounded-2xl bg-white/[0.045] p-3"><p className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">Расстановка</p><p className="mt-1 text-2xl font-black tabular-nums text-white">{formationStr || '—'}</p></div></div>
+              <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-4"><span className="text-xs text-zinc-400">Доступный бюджет</span><strong className={`text-xl font-black tabular-nums ${league === 'ucl' ? 'text-[#73b7ff]' : 'text-[#64e9a0]'}`}>{remainingBudget.toFixed(1)}</strong></div>
+              <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/10"><div className={`h-full rounded-full ${league === 'ucl' ? 'bg-[#368ff0]' : 'bg-[#19c978]'}`} style={{ width: `${Math.max(0, Math.min(100, (currentSpent / (currentSpent + remainingBudget || 1)) * 100))}%` }} /></div><p className="mt-2 text-right text-[9px] font-bold uppercase tracking-wider text-zinc-500">Потрачено {currentSpent.toFixed(1)}</p>
+            </div>
+            {secretEventActive && (
   <div className="w-full">
     <SecretEventDoubleHit
   eventVariant={isCleanSheetEvent ? 'clean-sheet-link' : 'double-hit'}
@@ -1873,6 +1875,15 @@ export default function SquadPage() {
 />
   </div>
 )}
+
+            <div className="rounded-[26px] border border-white/10 bg-[#08111d]/85 p-5 shadow-xl backdrop-blur-xl">
+              <p className="text-[10px] font-black uppercase tracking-[.2em] text-zinc-500">Следующий шаг</p>
+              <div className="mt-3 flex items-center justify-between gap-3"><div><p className="text-sm font-extrabold text-white">Матчи тура</p><p className="mt-1 text-[11px] text-zinc-500">{upcomingFixtures.length ? `${upcomingFixtures.length} матчей в расписании` : 'Расписание появится позже'}</p></div><a href="#squad-fixtures" className={`flex h-9 w-9 items-center justify-center rounded-full ${league === 'ucl' ? 'bg-blue-500/15 text-blue-300' : 'bg-emerald-500/15 text-emerald-300'}`}>↘</a></div>
+              <div className="my-4 h-px bg-white/10" />
+              <div className="flex items-center justify-between gap-3"><div><p className="text-sm font-extrabold text-white">Мои предикты</p><p className="mt-1 text-[11px] text-zinc-500">{userPredictions.length ? `${userPredictions.length} ответов сохранено` : 'Ты ещё не сделал выбор'}</p></div><a href="#squad-predictions" className={`flex h-9 w-9 items-center justify-center rounded-full ${league === 'ucl' ? 'bg-blue-500/15 text-blue-300' : 'bg-emerald-500/15 text-emerald-300'}`}>↘</a></div>
+            </div>
+          </aside>
+        </div>
 
         <div id="squad-content" className="w-full flex flex-col gap-10 sm:gap-14">
         {!isTransferMode ? (
