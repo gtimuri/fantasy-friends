@@ -1913,7 +1913,7 @@ export default function SquadPage() {
             <span className="text-sm font-bold text-white">Рынок игроков</span>
             <button type="button" onClick={handleExitTransferMode} className={`text-xs font-bold transition ${league === 'ucl' ? 'text-[#58a9ff]' : 'text-[#00e676]'} hover:text-white`}>Вернуться к составу</button>
           </div>
-        )}
+        : null)
 
         {isTransferMode ? (
               <div id="player-market" className="relative w-full overflow-hidden rounded-[28px] border border-white/10 bg-[#08111d]/90 p-4 shadow-[0_24px_75px_rgba(0,0,0,.3)] backdrop-blur-xl space-y-5 animate-fade-in scroll-mt-24 sm:rounded-[32px] sm:p-6">
