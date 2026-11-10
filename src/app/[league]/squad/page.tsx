@@ -1888,7 +1888,9 @@ export default function SquadPage() {
             <span className="text-sm font-bold text-white">Рынок игроков</span>
             <button type="button" onClick={handleExitTransferMode} className={`text-xs font-bold transition ${league === 'ucl' ? 'text-[#58a9ff]' : 'text-[#00e676]'} hover:text-white`}>Вернуться к составу</button>
           </div>
-        )}    {/* ПЕРЕДАЕМ ПАРАМЕТР ЛИГИ ВОТ ТАК: */
+        )}
+
+        {/* Передаём лигу в виджет интересной статистики */}
     <InterestingStatsWidget league={league} />
 
     {isTransferMode ? (
