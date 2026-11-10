@@ -65,18 +65,38 @@ function Portrait({ src, name, size = 'h-14 w-14' }: { src: string | null; name:
   );
 }
 
-function FavoriteCard({
-  label, name, detail, image, accent,
+function FavoriteBar({
+  label, name, detail, image, count, max, accent = '#22c55e', crest = false,
 }: {
-  label: string; name: string; detail: string; image: string | null; accent?: string;
+  label: string; name: string; detail: string; image: string | null;
+  count: number; max: number; accent?: string; crest?: boolean;
 }) {
+  const [failed, setFailed] = useState(false);
   return (
-    <div className="flex min-w-0 items-center gap-3 rounded-xl border border-white/[0.06] bg-black/20 p-3">
-      <Portrait src={image} name={name} />
-      <div className="min-w-0 flex-1">
-        <div className="text-[9px] font-black uppercase tracking-[.16em] text-slate-500">{label}</div>
-        <div className="mt-1 truncate text-sm font-black text-white">{name}</div>
-        <div className="mt-0.5 text-[10px] font-semibold" style={accent ? { color: accent } : undefined}>{detail}</div>
+    <div className="group py-3">
+      <div className="flex items-center gap-3">
+        <div className={`relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full ${crest ? 'bg-white/[0.06]' : 'bg-[#202a38]'}`}>
+          {image && !failed ? (
+            <img src={image} alt="" onError={() => setFailed(true)} className={`h-full w-full ${crest ? 'object-contain p-1' : 'object-cover'}`} />
+          ) : (
+            <span className="text-sm font-black text-white/80">{name.slice(0, 1).toUpperCase()}</span>
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[9px] font-black uppercase tracking-[.16em] text-slate-500">{label}</div>
+              <div className="truncate text-sm font-extrabold text-white">{name}</div>
+            </div>
+            <div className="shrink-0 text-right">
+              <div className="text-lg font-black tabular-nums text-white">{count || '—'}</div>
+              <div className="text-[9px] font-semibold text-slate-500">{detail}</div>
+            </div>
+          </div>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[0.07]">
+            <div className="h-full rounded-full transition-all duration-700" style={{ width: `${max > 0 ? Math.max(4, (count / max) * 100) : 0}%`, background: accent }} />
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -333,19 +353,71 @@ export default function ManagerCareerSection() {
         </div>
       </div>
 
-      <div className="border-t border-white/[0.06] px-4 py-5 sm:px-6">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <div>
-            <div className="text-[10px] font-black uppercase tracking-[.18em] text-slate-500">Твой футбольный почерк</div>
-            <h3 className="mt-1 text-base font-black text-white">Любимчики менеджера</h3>
-          </div>
+      <div className="border-t border-white/[0.06] px-4 py-6 sm:px-6">
+        <div className="mb-5 flex items-center justify-between gap-3">
+          <div className="text-[10px] font-black uppercase tracking-[.2em] text-slate-400">Твой футбольный почерк</div>
           <span className="text-[10px] text-slate-500">по сохранённым составам</span>
         </div>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <FavoriteCard label="Любимый игрок" name={career.favoritePlayer?.name || 'Пока нет данных'} detail={career.favoritePlayer ? `В составе ${career.favoritePlayer.count} раз` : 'Сначала сыграй несколько туров'} image={playerPhoto(career.favoritePlayer)} accent="#f8fafc" />
-          <FavoriteCard label="Любимый капитан" name={career.favoriteCaptain?.name || 'Пока нет данных'} detail={career.favoriteCaptain ? `Капитан ${career.favoriteCaptain.count} раз` : 'История капитанов появится после туров'} image={playerPhoto(career.favoriteCaptain)} accent="#fbbf24" />
-          <FavoriteCard label="Любимый запасной" name={career.favoriteBench?.name || 'Пока нет данных'} detail={career.favoriteBench ? `На скамейке ${career.favoriteBench.count} раз` : 'История скамейки появится после туров'} image={playerPhoto(career.favoriteBench)} />
-          <FavoriteCard label="Любимая команда" name={career.favoriteClub?.name || 'Пока нет данных'} detail={career.favoriteClub ? `Использовано ${career.favoriteClub.count} разных игроков клуба` : 'Нет данных о клубах игроков'} image={career.favoriteClub?.logo_url || null} />
+
+        <div className="grid gap-6 lg:grid-cols-[1.08fr_.92fr] lg:items-center">
+          <div className="relative flex min-h-[220px] items-end overflow-hidden rounded-2xl border border-white/[0.07] bg-gradient-to-br from-[#182536] via-[#111a25] to-[#0b1118] px-5 pt-5 sm:min-h-[250px] sm:px-7">
+            <div className="pointer-events-none absolute -right-8 -top-12 h-56 w-56 rounded-full bg-emerald-400/[0.09] blur-3xl" />
+            <div className="relative z-10 w-[58%] self-center pb-5">
+              <div className="text-[9px] font-black uppercase tracking-[.2em] text-emerald-300/80">Игрок №1 в твоей истории</div>
+              <h3 className="mt-3 text-xl font-black leading-tight text-white sm:text-2xl">{career.favoritePlayer?.name || 'Пока нет данных'}</h3>
+              <div className="mt-2 text-xs font-medium text-slate-400">
+                {career.favoritePlayer ? 'Чаще всех попадал в твои составы' : 'Сыграй несколько туров, чтобы появилась статистика'}
+              </div>
+              <div className="mt-5 flex items-baseline gap-2">
+                <span className="text-4xl font-black tabular-nums text-emerald-300 sm:text-5xl">{career.favoritePlayer?.count ?? '—'}</span>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">появлений</span>
+              </div>
+            </div>
+            <div className="pointer-events-none absolute bottom-0 right-2 flex h-[95%] w-[45%] items-end justify-center sm:right-5">
+              {career.favoritePlayer ? (
+                <img
+                  src={playerPhoto(career.favoritePlayer) || `/players/${career.favoritePlayer.id}.png`}
+                  alt={career.favoritePlayer.name}
+                  onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = '/players/default.png'; }}
+                  className="max-h-full max-w-full object-contain object-bottom drop-shadow-[0_12px_24px_rgba(0,0,0,.45)]"
+                />
+              ) : (
+                <div className="mb-6 text-8xl font-black text-white/10">★</div>
+              )}
+            </div>
+            <div className="absolute bottom-0 left-0 right-0 h-16 bg-gradient-to-t from-[#0b1118]/90 to-transparent" />
+          </div>
+
+          <div className="divide-y divide-white/[0.07]">
+            <FavoriteBar
+              label="Любимый капитан"
+              name={career.favoriteCaptain?.name || 'Нет данных'}
+              detail="назначений"
+              count={career.favoriteCaptain?.count || 0}
+              max={Math.max(career.favoriteCaptain?.count || 0, career.favoriteBench?.count || 0, career.favoriteClub?.count || 0)}
+              image={career.favoriteCaptain ? `/players/${career.favoriteCaptain.id}.png` : null}
+              accent="#fbbf24"
+            />
+            <FavoriteBar
+              label="Любимый запасной"
+              name={career.favoriteBench?.name || 'Нет данных'}
+              detail="раз на скамейке"
+              count={career.favoriteBench?.count || 0}
+              max={Math.max(career.favoriteCaptain?.count || 0, career.favoriteBench?.count || 0, career.favoriteClub?.count || 0)}
+              image={career.favoriteBench ? `/players/${career.favoriteBench.id}.png` : null}
+              accent="#60a5fa"
+            />
+            <FavoriteBar
+              label="Любимая команда"
+              name={career.favoriteClub?.name || 'Нет данных'}
+              detail="разных игроков"
+              count={career.favoriteClub?.count || 0}
+              max={Math.max(career.favoriteCaptain?.count || 0, career.favoriteBench?.count || 0, career.favoriteClub?.count || 0)}
+              image={career.favoriteClub?.logo_url || null}
+              accent="#34d399"
+              crest
+            />
+          </div>
         </div>
       </div>
 
