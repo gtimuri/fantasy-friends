@@ -1687,7 +1687,7 @@ export default function SquadPage() {
                 </div>
 
                 <div className="absolute bottom-3 left-3 right-3 z-20 flex items-center justify-between gap-3 sm:bottom-4 sm:left-5 sm:right-5"><span className="rounded-full border border-white/15 bg-[#06130d]/80 px-3 py-1.5 text-[9px] font-black uppercase tracking-[.18em] text-white/75 backdrop-blur">Стартовый состав</span><span className={`rounded-full border px-3 py-1.5 text-[10px] font-black tabular-nums backdrop-blur ${league === 'ucl' ? 'border-[#58a9ff]/40 bg-[#061a31]/90 text-[#a8d2ff]' : 'border-[#00e676]/35 bg-[#061b12]/90 text-[#9af2bd]'}`}>{formationStr || '—'} · {starterPlayers.length}/11</span></div>
-              </div>
+              </section>
             )}
 
             {squadView === 'list' && (
