@@ -1559,7 +1559,7 @@ export default function SquadPage() {
     backgroundPosition: 'center 15%'
   }}
 />
-      <div className="fixed inset-0 bg-black/55 pointer-events-none z-0" />
+      <div className="fixed inset-0 bg-black/42 pointer-events-none z-0" />
 
       <div className="w-full max-w-[1680px] px-3 sm:px-6 xl:px-10 space-y-7 sm:space-y-9 relative z-10">
 
