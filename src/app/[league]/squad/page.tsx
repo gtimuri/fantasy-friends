@@ -1664,15 +1664,19 @@ export default function SquadPage() {
             {squadView === 'pitch' && (
               <div className={`relative w-full bg-gradient-to-b ${league === 'ucl' ? 'from-[#071b34]/75 via-[#082b50]/70 to-[#071b34]/75' : 'from-[#0a2614]/55 via-[#0d331b]/55 to-[#0a2614]/55'} backdrop-blur-md rounded-[30px] sm:rounded-[36px] border border-white/[0.16] shadow-[0_24px_90px_rgba(0,0,0,0.34)] py-6 px-1.5 sm:px-7 lg:px-12 overflow-hidden ring-1 ring-white/[0.04]`}>
                 <div className="absolute inset-0 pointer-events-none opacity-30">
-                  <svg className="w-full h-full" viewBox="0 0 800 550" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <rect x="300" y="10" width="200" height="25" stroke={league === 'ucl' ? '#2182ff' : '#00e676'} strokeWidth="3" strokeOpacity="0.5" fill={league === 'ucl' ? 'rgba(33,130,255,0.05)' : 'rgba(0,230,118,0.05)'} />
-                    <rect x="200" y="35" width="400" height="110" stroke={league === 'ucl' ? '#2182ff' : '#00e676'} strokeWidth="3" strokeOpacity="0.4" />
-                    <rect x="320" y="35" width="160" height="40" stroke={league === 'ucl' ? '#2182ff' : '#00e676'} strokeWidth="3" strokeOpacity="0.4" />
-                    <path d="M 340 145 A 50 50 0 0 0 460 145" stroke={league === 'ucl' ? '#2182ff' : '#00e676'} strokeWidth="3" strokeOpacity="0.4" fill="none" />
-                    <circle cx="400" cy="100" r="4" fill="#00e676" fillOpacity="0.6" />
-                    <line x1="50" y1="520" x2="750" y2="520" stroke={league === 'ucl' ? '#2182ff' : '#00e676'} strokeWidth="3" strokeOpacity="0.3" strokeDasharray="8 8" />
-                    <circle cx="400" cy="520" r="70" stroke={league === 'ucl' ? '#2182ff' : '#00e676'} strokeWidth="3" strokeOpacity="0.3" />
-                    <circle cx="400" cy="520" r="3" fill="#00e676" fillOpacity="0.5" />
+                  <div className="absolute inset-0 bg-[repeating-linear-gradient(180deg,rgba(255,255,255,0.035)_0px,rgba(255,255,255,0.035)_68px,transparent_68px,transparent_136px)]" />
+                  <svg className="absolute inset-0 h-full w-full" viewBox="0 0 800 550" fill="none" preserveAspectRatio="none">
+                    <rect x="18" y="16" width="764" height="518" rx="2" stroke={league === 'ucl' ? '#58a9ff' : '#00e676'} strokeWidth="2.5" strokeOpacity="0.42" />
+                    <line x1="18" y1="275" x2="782" y2="275" stroke={league === 'ucl' ? '#58a9ff' : '#00e676'} strokeWidth="2.5" strokeOpacity="0.38" />
+                    <circle cx="400" cy="275" r="72" stroke={league === 'ucl' ? '#58a9ff' : '#00e676'} strokeWidth="2.5" strokeOpacity="0.38" />
+                    <circle cx="400" cy="275" r="4" fill={league === 'ucl' ? '#58a9ff' : '#00e676'} fillOpacity="0.45" />
+                    <rect x="220" y="16" width="360" height="112" stroke={league === 'ucl' ? '#58a9ff' : '#00e676'} strokeWidth="2.5" strokeOpacity="0.38" />
+                    <rect x="315" y="16" width="170" height="48" stroke={league === 'ucl' ? '#58a9ff' : '#00e676'} strokeWidth="2.5" strokeOpacity="0.38" />
+                    <path d="M330 128 A70 70 0 0 0 470 128" stroke={league === 'ucl' ? '#58a9ff' : '#00e676'} strokeWidth="2.5" strokeOpacity="0.34" />
+                    <rect x="220" y="422" width="360" height="112" stroke={league === 'ucl' ? '#58a9ff' : '#00e676'} strokeWidth="2.5" strokeOpacity="0.38" />
+                    <rect x="315" y="486" width="170" height="48" stroke={league === 'ucl' ? '#58a9ff' : '#00e676'} strokeWidth="2.5" strokeOpacity="0.38" />
+                    <path d="M330 422 A70 70 0 0 1 470 422" stroke={league === 'ucl' ? '#58a9ff' : '#00e676'} strokeWidth="2.5" strokeOpacity="0.34" />
+                    <path d="M18 42 A26 26 0 0 0 44 16 M756 16 A26 26 0 0 0 782 42 M18 508 A26 26 0 0 1 44 534 M756 534 A26 26 0 0 1 782 508" stroke={league === 'ucl' ? '#58a9ff' : '#00e676'} strokeWidth="2" strokeOpacity="0.3" />
                   </svg>
                 </div>
 
