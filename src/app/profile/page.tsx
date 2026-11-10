@@ -7,6 +7,7 @@ import Link from 'next/link';
 import WelcomeScreen from '@/components/WelcomeScreen'; 
 import Loader from '@/components/ui/loader';
 import AchievementsSection from '@/components/profile/AchievementsSection';
+import ManagerCareerSection from '@/components/profile/ManagerCareerSection';
 import RivalrySection from '@/components/profile/RivalrySection';
 
 const supabase = createClient(
@@ -360,6 +361,8 @@ export default function ProfilePage() {
         </div>
 
         <AchievementsSection />
+
+        <ManagerCareerSection />
 
         <RivalrySection />
 
