@@ -1541,7 +1541,7 @@ export default function SquadPage() {
   if (loading) return (
     <div className="min-h-screen bg-transparent flex items-center justify-center relative overflow-hidden">
       <div className="fixed inset-0 bg-cover pointer-events-none z-0" style={{ backgroundImage: params.league === 'ucl' ? "url('/ucl-bg-squad.png')" : "url('/wallpaper-team-epl.png')", backgroundPosition: 'center 15%' }} />
-      <div className="fixed inset-0 bg-black/55 pointer-events-none z-0" />
+      <div className="fixed inset-0 bg-black/42 pointer-events-none z-0" />
       <div className="relative z-10">
         <Loader title="Загрузка дашборда" subtitle="Готовим ваше футбольное поле..." size="lg" />
       </div>
