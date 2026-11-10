@@ -192,6 +192,7 @@ export default function ManagerCareerSection() {
       if (rank > 0 && rank <= 3) podiums += 1;
     }
 
+    const hasArchivedResults = teams.some((team) => Boolean(team.competition_id && archivedCompetitionIds.has(team.competition_id)));
     const bestTournament = [...teams].sort((a, b) => toNumber(b.total_points) - toNumber(a.total_points))[0] || null;
     const bestCompetition = bestTournament?.competition_id ? competitionMap.get(bestTournament.competition_id) : null;
 
@@ -201,8 +202,12 @@ export default function ManagerCareerSection() {
     const clubPlayers = new Map<number, Set<string>>();
     const clubAppearances = new Map<number, number>();
     let bestRound: { league: League; round: number; points: number } | null = null;
+    const validSquads = squads.filter((squad) => {
+      const gameweek = gameweekMap.get(squad.gameweek_id);
+      return !gameweek || gameweek.league === squad.league;
+    });
 
-    for (const squad of squads) {
+    for (const squad of validSquads) {
       const starterIds = (squad.starters || []).map(toId).filter(Boolean);
       const benchIds = (squad.bench || []).map(toId).filter(Boolean);
       for (const id of [...starterIds, ...benchIds]) {
@@ -246,7 +251,7 @@ export default function ManagerCareerSection() {
       tournamentCount,
       titles,
       podiums,
-      hasArchivedResults: archivedCompetitionIds.size > 0,
+      hasArchivedResults,
       bestTournament: bestTournament ? {
         points: toNumber(bestTournament.total_points),
         name: bestCompetition?.name || (bestTournament.league === 'ucl' ? 'Лига чемпионов' : 'АПЛ'),
@@ -257,7 +262,7 @@ export default function ManagerCareerSection() {
       favoriteBench,
       favoriteClub,
       bestRound,
-      totalRounds: squads.length,
+      totalRounds: validSquads.length,
     };
   }, [teams, rankingRows, competitions, squads, gameweeks, players, clubs]);
 
