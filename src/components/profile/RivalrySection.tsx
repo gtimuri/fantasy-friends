@@ -121,11 +121,11 @@ export default function RivalrySection() {
     const mySeason = leagues.reduce((sum, key) => sum + myManager[key], 0);
     const opponentSeason = leagues.reduce((sum, key) => sum + opponent[key], 0);
 
-    const rounds = new Map<number, { mine: number; theirs: number; hasMine: boolean; hasTheirs: boolean }>();
+    const rounds = new Map<number, { league: 'epl' | 'ucl'; mine: number; theirs: number; hasMine: boolean; hasTheirs: boolean }>();
     for (const row of squads) {
       if (!leagues.includes(row.league as 'epl' | 'ucl')) continue;
       if (row.user_id !== myId && row.user_id !== opponent.id) continue;
-      const current = rounds.get(Number(row.gameweek_id)) || { mine: 0, theirs: 0, hasMine: false, hasTheirs: false };
+      const current = rounds.get(Number(row.gameweek_id)) || { league: row.league as 'epl' | 'ucl', mine: 0, theirs: 0, hasMine: false, hasTheirs: false };
       const points = number(row.total_points) + number(row.prediction_points);
       if (row.user_id === myId) { current.mine += points; current.hasMine = true; }
       else { current.theirs += points; current.hasTheirs = true; }
@@ -135,7 +135,7 @@ export default function RivalrySection() {
     const sharedRounds = Array.from(rounds.entries())
       .filter(([, row]) => row.hasMine && row.hasTheirs)
       .sort(([a], [b]) => a - b)
-      .map(([gameweek, row]) => ({ gameweek, mine: row.mine, theirs: row.theirs }));
+      .map(([gameweek, row]) => ({ gameweek, league: row.league, mine: row.mine, theirs: row.theirs }));
     let mineWins = 0;
     let theirWins = 0;
     let draws = 0;
@@ -253,7 +253,7 @@ export default function RivalrySection() {
       {!loading && !error && opponent && myManager && stats && (
         <div className="grid grid-cols-2 gap-3 border-t border-white/[0.06] p-4 sm:grid-cols-4 sm:p-6">
           <div className="rounded-xl bg-black/20 p-3"><div className="text-[9px] font-black uppercase tracking-wider text-slate-500">Победы в турах</div><div className="mt-1 text-lg font-black text-white">{stats.mineWins} : {stats.theirWins}</div><div className="text-[10px] text-slate-500">ничьих: {stats.draws}</div></div>
-          <div className="rounded-xl bg-black/20 p-3"><div className="text-[9px] font-black uppercase tracking-wider text-slate-500">Последний общий тур</div><div className="mt-1 text-lg font-black text-white">{stats.last ? `№${stats.last.gameweek}` : '—'}</div><div className="text-[10px] text-slate-500">{stats.last ? `${fmt(stats.last.mine)} : ${fmt(stats.last.theirs)} очков` : 'Нет общих результатов'}</div></div>
+          <div className="rounded-xl bg-black/20 p-3"><div className="text-[9px] font-black uppercase tracking-wider text-slate-500">Последний общий тур</div><div className="mt-1 text-lg font-black text-white">{stats.last ? `№${stats.last.gameweek} · ${stats.last.league === 'ucl' ? 'ЛЧ' : 'АПЛ'}` : '—'}</div><div className="text-[10px] text-slate-500">{stats.last ? `${fmt(stats.last.mine)} : ${fmt(stats.last.theirs)} очков` : 'Нет общих результатов'}</div></div>
           <div className="rounded-xl bg-black/20 p-3"><div className="text-[9px] font-black uppercase tracking-wider text-slate-500">Лучший тур</div><div className="mt-1 text-lg font-black text-white">{fmt(stats.myBest)} : {fmt(stats.theirBest)}</div><div className="text-[10px] text-slate-500">твой : соперника</div></div>
           <div className="rounded-xl bg-black/20 p-3"><div className="text-[9px] font-black uppercase tracking-wider text-slate-500">Крупнейшая победа</div><div className="mt-1 text-lg font-black text-white">{fmt(Math.max(stats.maxMineMargin, stats.maxTheirMargin))}</div><div className="text-[10px] text-slate-500">{stats.maxMineMargin > stats.maxTheirMargin ? 'твой рекорд' : stats.maxTheirMargin > stats.maxMineMargin ? 'рекорд соперника' : 'разница очков'}</div></div>
           <div className="col-span-2 rounded-xl bg-black/20 p-3 sm:col-span-4">
