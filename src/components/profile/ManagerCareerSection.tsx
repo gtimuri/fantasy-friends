@@ -57,14 +57,6 @@ const toId = (value: number | string | null | undefined) => String(value ?? '');
 const format = (value: number) =>
   new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 }).format(value);
 
-function Portrait({ src, name, size = 'h-14 w-14' }: { src: string | null; name: string; size?: string }) {
-  return (
-    <div className={`${size} flex shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#202a38] text-lg font-black text-white`}>
-      {src ? <img src={src} alt="" className="h-full w-full object-cover" /> : name.slice(0, 1).toUpperCase()}
-    </div>
-  );
-}
-
 function FavoriteBar({
   label, name, detail, image, count, max, accent = '#22c55e', crest = false,
 }: {
@@ -313,7 +305,7 @@ export default function ManagerCareerSection() {
     );
   }
 
-  const playerPhoto = (player: PlayerRow | null | undefined) => player?.photo_url || player?.photo || null;
+  const playerPhoto = (player: PlayerRow | null | undefined) => player ? `/players/${player.id}.png` : null;
 
   return (
     <section className="overflow-hidden rounded-2xl border border-white/[0.07] bg-[#101720]/90 shadow-2xl">
