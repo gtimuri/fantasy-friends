@@ -1825,7 +1825,7 @@ export default function SquadPage() {
           </div>
 
           {secretEventActive && (
-  <div className="w-full lg:sticky lg:top-24">
+  <div className="w-full">
     <SecretEventDoubleHit
   eventVariant={isCleanSheetEvent ? 'clean-sheet-link' : 'double-hit'}
   stage={
@@ -1871,7 +1871,7 @@ export default function SquadPage() {
   </div>
 )}
 
-          {secretEventActive && <div className="w-full">        <div className="w-full flex flex-col gap-4">
+        <div className="w-full flex flex-col gap-4">
             
     {/* ПЕРЕДАЕМ ПАРАМЕТР ЛИГИ ВОТ ТАК: */}
     <InterestingStatsWidget league={league} />
