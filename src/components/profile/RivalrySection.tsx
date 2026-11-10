@@ -121,21 +121,29 @@ export default function RivalrySection() {
     const mySeason = leagues.reduce((sum, key) => sum + myManager[key], 0);
     const opponentSeason = leagues.reduce((sum, key) => sum + opponent[key], 0);
 
-    const rounds = new Map<number, { league: 'epl' | 'ucl'; mine: number; theirs: number; hasMine: boolean; hasTheirs: boolean }>();
+    const rounds = new Map<string, { gameweek: number; league: 'epl' | 'ucl'; mine: number; theirs: number; hasMine: boolean; hasTheirs: boolean }>();
     for (const row of squads) {
       if (!leagues.includes(row.league as 'epl' | 'ucl')) continue;
       if (row.user_id !== myId && row.user_id !== opponent.id) continue;
-      const current = rounds.get(Number(row.gameweek_id)) || { league: row.league as 'epl' | 'ucl', mine: 0, theirs: 0, hasMine: false, hasTheirs: false };
+
+      const gameweek = Number(row.gameweek_id);
+      // UCL snapshots use the 100+ namespace (101, 102, ...).
+      // Ignore the legacy UCL gameweek_id=2 rows: they are empty zero-point placeholders
+      // and collide with the real EPL gameweek 2.
+      if (row.league === 'ucl' && gameweek < 100) continue;
+
+      const key = `${row.league}:${gameweek}`;
+      const current = rounds.get(key) || { gameweek, league: row.league as 'epl' | 'ucl', mine: 0, theirs: 0, hasMine: false, hasTheirs: false };
       const points = number(row.total_points) + number(row.prediction_points);
       if (row.user_id === myId) { current.mine += points; current.hasMine = true; }
       else { current.theirs += points; current.hasTheirs = true; }
-      rounds.set(Number(row.gameweek_id), current);
+      rounds.set(key, current);
     }
 
-    const sharedRounds = Array.from(rounds.entries())
-      .filter(([, row]) => row.hasMine && row.hasTheirs)
-      .sort(([a], [b]) => a - b)
-      .map(([gameweek, row]) => ({ gameweek, league: row.league, mine: row.mine, theirs: row.theirs }));
+    const sharedRounds = Array.from(rounds.values())
+      .filter((row) => row.hasMine && row.hasTheirs)
+      .sort((a, b) => a.gameweek - b.gameweek || a.league.localeCompare(b.league))
+      .map(({ gameweek, league, mine, theirs }) => ({ gameweek, league, mine, theirs }));
     let mineWins = 0;
     let theirWins = 0;
     let draws = 0;
