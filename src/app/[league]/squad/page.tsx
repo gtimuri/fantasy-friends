@@ -1662,16 +1662,16 @@ export default function SquadPage() {
           <div className="w-full space-y-7 sm:space-y-8">
 
             {squadView === 'pitch' && (
-              <div className="relative w-full bg-gradient-to-b from-[#0a2614]/55 via-[#0d331b]/55 to-[#0a2614]/55 backdrop-blur-md rounded-[24px] sm:rounded-[30px] border border-white/[0.12] shadow-[0_18px_70px_rgba(0,0,0,0.22)] py-5 px-1.5 sm:px-6 lg:px-10 overflow-hidden">
+              <div className={`relative w-full bg-gradient-to-b ${league === 'ucl' ? 'from-[#071b34]/75 via-[#082b50]/70 to-[#071b34]/75' : 'from-[#0a2614]/55 via-[#0d331b]/55 to-[#0a2614]/55'} backdrop-blur-md rounded-[24px] sm:rounded-[30px] border border-white/[0.12] shadow-[0_18px_70px_rgba(0,0,0,0.22)] py-5 px-1.5 sm:px-6 lg:px-10 overflow-hidden`}>
                 <div className="absolute inset-0 pointer-events-none opacity-20">
                   <svg className="w-full h-full" viewBox="0 0 800 550" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <rect x="300" y="10" width="200" height="25" stroke="#00e676" strokeWidth="3" strokeOpacity="0.5" fill="rgba(0,230,118,0.05)" />
-                    <rect x="200" y="35" width="400" height="110" stroke="#00e676" strokeWidth="3" strokeOpacity="0.4" />
-                    <rect x="320" y="35" width="160" height="40" stroke="#00e676" strokeWidth="3" strokeOpacity="0.4" />
-                    <path d="M 340 145 A 50 50 0 0 0 460 145" stroke="#00e676" strokeWidth="3" strokeOpacity="0.4" fill="none" />
+                    <rect x="300" y="10" width="200" height="25" stroke={league === 'ucl' ? '#2182ff' : '#00e676'} strokeWidth="3" strokeOpacity="0.5" fill={league === 'ucl' ? 'rgba(33,130,255,0.05)' : 'rgba(0,230,118,0.05)'} />
+                    <rect x="200" y="35" width="400" height="110" stroke={league === 'ucl' ? '#2182ff' : '#00e676'} strokeWidth="3" strokeOpacity="0.4" />
+                    <rect x="320" y="35" width="160" height="40" stroke={league === 'ucl' ? '#2182ff' : '#00e676'} strokeWidth="3" strokeOpacity="0.4" />
+                    <path d="M 340 145 A 50 50 0 0 0 460 145" stroke={league === 'ucl' ? '#2182ff' : '#00e676'} strokeWidth="3" strokeOpacity="0.4" fill="none" />
                     <circle cx="400" cy="100" r="4" fill="#00e676" fillOpacity="0.6" />
-                    <line x1="50" y1="520" x2="750" y2="520" stroke="#00e676" strokeWidth="3" strokeOpacity="0.3" strokeDasharray="8 8" />
-                    <circle cx="400" cy="520" r="70" stroke="#00e676" strokeWidth="3" strokeOpacity="0.3" />
+                    <line x1="50" y1="520" x2="750" y2="520" stroke={league === 'ucl' ? '#2182ff' : '#00e676'} strokeWidth="3" strokeOpacity="0.3" strokeDasharray="8 8" />
+                    <circle cx="400" cy="520" r="70" stroke={league === 'ucl' ? '#2182ff' : '#00e676'} strokeWidth="3" strokeOpacity="0.3" />
                     <circle cx="400" cy="520" r="3" fill="#00e676" fillOpacity="0.5" />
                   </svg>
                 </div>
@@ -1871,6 +1871,7 @@ export default function SquadPage() {
 )}
 
         <div id="squad-content" className="w-full flex flex-col gap-8 sm:gap-10">
+        {!isTransferMode ? (
         <nav aria-label="Разделы состава" className="flex items-center gap-6 sm:gap-8 overflow-x-auto border-b border-white/[0.10] py-1">
           <a href="#squad-ranking" className="shrink-0 py-3 text-xs sm:text-sm font-bold text-zinc-300 hover:text-white transition">Рейтинг</a>
           {upcomingFixtures.length > 0 && <a href="#squad-fixtures" className="shrink-0 py-3 text-xs sm:text-sm font-bold text-zinc-300 hover:text-white transition">Матчи тура</a>}
@@ -1881,7 +1882,13 @@ export default function SquadPage() {
             setTimeout(() => document.getElementById('player-market')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
           }} disabled={isDeadlinePassed} className={`shrink-0 py-3 text-xs sm:text-sm font-bold transition disabled:opacity-40 ${league === 'ucl' ? 'text-[#58a9ff] hover:text-white' : 'text-[#00e676] hover:text-white'}`}>Трансферы</button>
         </nav>
-    {/* ПЕРЕДАЕМ ПАРАМЕТР ЛИГИ ВОТ ТАК: */
+
+        ) : (
+          <div className="flex items-center justify-between border-b border-white/[0.10] py-3">
+            <span className="text-sm font-bold text-white">Рынок игроков</span>
+            <button type="button" onClick={handleExitTransferMode} className={`text-xs font-bold transition ${league === 'ucl' ? 'text-[#58a9ff]' : 'text-[#00e676]'} hover:text-white`}>Вернуться к составу</button>
+          </div>
+        )}    {/* ПЕРЕДАЕМ ПАРАМЕТР ЛИГИ ВОТ ТАК: */
     <InterestingStatsWidget league={league} />
 
     {isTransferMode ? (
