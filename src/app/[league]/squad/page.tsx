@@ -1630,7 +1630,7 @@ export default function SquadPage() {
                 </button>
               </div>
             ) : (
-              <button onClick={() => { if(!isDeadlinePassed) { setIsTransferMode(true); setTargetBenchIndex(null); } }} disabled={isDeadlinePassed} className={`py-2.5 px-6 rounded-xl text-xs font-black uppercase tracking-wider transition shadow-lg ${isDeadlinePassed ? 'border border-white/[0.06] text-zinc-600 cursor-not-allowed' : (league === 'ucl' ? 'bg-[linear-gradient(180deg,rgba(12,50,101,0.7),rgba(4,24,55,0.88))] border border-[#2182ff]/70 text-[#58a9ff] hover:bg-[#0b3263] hover:border-[#57a6ff] hover:text-white shadow-[0_0_22px_rgba(20,106,255,0.12)]' : 'bg-white/[0.05] border border-[#00e676]/40 text-[#00e676] hover:bg-[#00e676] hover:text-black hover:shadow-[0_0_20px_rgba(0,230,118,0.25)]')}`}>Трансферы</button>
+              <button onClick={() => { if(!isDeadlinePassed) { setIsTransferMode(true); setTargetBenchIndex(null); setTimeout(() => document.getElementById('player-market')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120); } }} disabled={isDeadlinePassed} className={`py-2.5 px-6 rounded-xl text-xs font-black uppercase tracking-wider transition shadow-lg ${isDeadlinePassed ? 'border border-white/[0.06] text-zinc-600 cursor-not-allowed' : (league === 'ucl' ? 'bg-[linear-gradient(180deg,rgba(12,50,101,0.7),rgba(4,24,55,0.88))] border border-[#2182ff]/70 text-[#58a9ff] hover:bg-[#0b3263] hover:border-[#57a6ff] hover:text-white shadow-[0_0_22px_rgba(20,106,255,0.12)]' : 'bg-white/[0.05] border border-[#00e676]/40 text-[#00e676] hover:bg-[#00e676] hover:text-black hover:shadow-[0_0_20px_rgba(0,230,118,0.25)]')}`}>Трансферы</button>
             )}
             {hasTransferLimit && (
               <div className={`flex items-center gap-3 rounded-xl border px-3 py-2 text-[10px] font-black uppercase tracking-wider ${transferLimitExceeded ? 'border-red-500/30 bg-red-500/10 text-red-300' : 'border-white/[0.08] bg-white/[0.03] text-zinc-300'}`}>
@@ -1829,52 +1829,7 @@ export default function SquadPage() {
               <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-4"><span className="text-xs text-zinc-400">Доступный бюджет</span><strong className={`text-xl font-black tabular-nums ${league === 'ucl' ? 'text-[#73b7ff]' : 'text-[#64e9a0]'}`}>{remainingBudget.toFixed(1)}</strong></div>
               <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/10"><div className={`h-full rounded-full ${league === 'ucl' ? 'bg-[#368ff0]' : 'bg-[#19c978]'}`} style={{ width: `${Math.max(0, Math.min(100, (currentSpent / (currentSpent + remainingBudget || 1)) * 100))}%` }} /></div><p className="mt-2 text-right text-[9px] font-bold uppercase tracking-wider text-zinc-500">Потрачено {currentSpent.toFixed(1)}</p>
             </div>
-            {secretEventActive && (
-  <div className="w-full">
-    <SecretEventDoubleHit
-  eventVariant={isCleanSheetEvent ? 'clean-sheet-link' : 'double-hit'}
-  stage={
-    secretEventSelectedPlayers.length > 0 
-      ? secretEventStage 
-      : (secretEventStage === 'selecting' ? 'selecting' : 'idle')
-  }
-  resolvedPoints={secretEventSelectedPlayers.length > 0 ? secretEventResolvedPoints : null}
-  deadlinePassed={isDeadlinePassed}
-  selectedPlayer={null}
-  selectedPlayers={secretEventSelectedPlayers.map(p => ({
-    id: p.id,
-    name: p.name,
-    club: p.teams?.name || 'Клуб',
-    position: getRuPosition(p.position),
-    price: p.price || 0,
-    imageUrl: `/players/${p.id}.png`
-  }))}
-  onStartSelection={() => {
-    setIsTransferMode(false);
-    setSwapSourceId(null);
-    setTargetBenchIndex(null);
-    setSecretEventResolvedPoints(null);
-    setSecretEventStage('selecting');
-  }}
-  onConfirm={handleConfirmSecretEvent}
-  onReset={handleResetSecretEvent}
-  onEdit={() => {
-    setSecretEventResolvedPoints(null);
-    setSecretEventStage('selecting');
-  }}
-  // ДОБАВЛЕННЫЙ ПРОП:
-  onRemovePlayer={(playerIdToRemove) => {
-    setSecretPlayerIds(prev => {
-      const newIds = prev.filter(id => id !== playerIdToRemove);
-      if (newIds.length < 2) {
-        setSecretEventStage('selecting');
-      }
-      return newIds;
-    });
-  }}
-/>
-  </div>
-)}
+
 
             <div className="rounded-[26px] border border-white/10 bg-[#08111d]/85 p-5 shadow-xl backdrop-blur-xl">
               <p className="text-[10px] font-black uppercase tracking-[.2em] text-zinc-500">Следующий шаг</p>
@@ -1884,6 +1839,47 @@ export default function SquadPage() {
             </div>
           </aside>
         </div>
+
+        {secretEventActive && (
+          <div id="secret-event" className="scroll-mt-24">
+            <SecretEventDoubleHit
+              eventVariant={isCleanSheetEvent ? 'clean-sheet-link' : 'double-hit'}
+              stage={secretEventSelectedPlayers.length > 0 ? secretEventStage : (secretEventStage === 'selecting' ? 'selecting' : 'idle')}
+              resolvedPoints={secretEventSelectedPlayers.length > 0 ? secretEventResolvedPoints : null}
+              deadlinePassed={isDeadlinePassed}
+              selectedPlayer={null}
+              selectedPlayers={secretEventSelectedPlayers.map(p => ({
+                id: p.id,
+                name: p.name,
+                club: p.teams?.name || 'Клуб',
+                position: getRuPosition(p.position),
+                price: p.price || 0,
+                imageUrl: `/players/${p.id}.png`
+              }))}
+              onStartSelection={() => {
+                setIsTransferMode(false);
+                setSwapSourceId(null);
+                setTargetBenchIndex(null);
+                setSecretEventResolvedPoints(null);
+                setSecretEventStage('selecting');
+                document.getElementById('squad-pitch')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              }}
+              onConfirm={handleConfirmSecretEvent}
+              onReset={handleResetSecretEvent}
+              onEdit={() => {
+                setSecretEventResolvedPoints(null);
+                setSecretEventStage('selecting');
+              }}
+              onRemovePlayer={(playerIdToRemove) => {
+                setSecretPlayerIds(prev => {
+                  const newIds = prev.filter(id => id !== playerIdToRemove);
+                  if (newIds.length < 2) setSecretEventStage('selecting');
+                  return newIds;
+                });
+              }}
+            />
+          </div>
+        )}
 
         <div id="squad-content" className="w-full flex flex-col gap-10 sm:gap-14">
         {!isTransferMode ? (
@@ -1905,10 +1901,7 @@ export default function SquadPage() {
           </div>
         )}
 
-        {/* Передаём лигу в виджет интересной статистики */}
-    <InterestingStatsWidget league={league} />
-
-    {isTransferMode ? (
+        {isTransferMode ? (
               <div id="player-market" className="w-full py-6 sm:py-8 border-y border-white/[0.10] space-y-5 animate-fade-in scroll-mt-24">
                 <div className="flex justify-between items-center border-b border-white/[0.06] pb-3">
                   <div className="flex items-center gap-2">
@@ -2243,6 +2236,7 @@ export default function SquadPage() {
             )}
           </div>
 
+          <InterestingStatsWidget league={league} />
         </div>
       </div>
 
