@@ -1661,7 +1661,7 @@ export default function SquadPage() {
         {/* --- ГЛАВНЫЙ СЕТКА-КОНТЕЙНЕР --- */}
         <div className="flex w-full flex-col gap-4">
 
-          <div className="w-full space-y-6">>
+          <div className="w-full space-y-6">
 
             {squadView === 'pitch' && (
               <div className="relative w-full bg-gradient-to-b from-[#0a2614]/60 via-[#0d331b]/60 to-[#0a2614]/60 backdrop-blur-md rounded-2xl border border-[#00e676]/25 shadow-[0_0_35px_rgba(0,230,118,0.1)] py-4 px-6 overflow-hidden">
