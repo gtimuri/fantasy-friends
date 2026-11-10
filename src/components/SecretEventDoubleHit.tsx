@@ -250,22 +250,61 @@ export default function SecretEventDoubleHit({
           <span className={success ? 'text-[#00e676]' : 'text-[#7c90b0]'}>{statusLabel}</span>
         </div>
 
-        {/* Сетка выбранных игроков */}
-        {finalPlayers.length > 0 && (
+        {/* Фиксированные слоты: вратарь всегда слева, защитник всегда справа */}
+        {isCleanSheetLink ? (
+          <div className="mt-5">
+            <div className="mb-2.5 text-[10px] font-black uppercase tracking-[0.16em] text-[#5c6e8c]">
+              Выбранные позиции
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              {([
+                { position: 'G', label: 'Вратарь' },
+                { position: 'D', label: 'Защитник' },
+              ] as const).map((slot) => {
+                const player = finalPlayers.find((item) =>
+                  slot.position === 'G'
+                    ? item.position === 'ВР' || item.position === 'G' || item.position === 'GK'
+                    : item.position === 'ЗЩ' || item.position === 'D'
+                );
+                return (
+                  <div key={slot.position} className="min-w-0">
+                    <div className="mb-1.5 text-center text-[9px] font-black uppercase tracking-wider text-[#8fa99a]">
+                      {slot.label}
+                    </div>
+                    {player ? (
+                      <MiniPlayerCard
+                        player={player}
+                        canRemove={canRemove}
+                        onRemove={onRemovePlayer ? () => onRemovePlayer(player.id) : undefined}
+                      />
+                    ) : (
+                      <div className="flex min-h-[126px] flex-col items-center justify-center rounded-xl border border-dashed border-[#294638] bg-[#0d2017]/40 p-3 text-center">
+                        <span className="mb-1 text-2xl font-light text-[#55e58c]/40">+</span>
+                        <span className="text-[10px] font-black uppercase tracking-wider text-[#8fa99a]">
+                          {slot.label}
+                        </span>
+                        <span className="mt-1 text-[9px] text-[#5c7867]">Место для выбора</span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : finalPlayers.length > 0 ? (
           <div className="mt-5">
             <div className="mb-2.5 text-[10px] font-black uppercase tracking-[0.16em] text-[#5c6e8c]">
               Выбранные игроки
             </div>
             <div className="grid grid-cols-2 gap-2.5">
               {finalPlayers.map((player, index) => (
-                <MiniPlayerCard 
-                  key={`${player.id}-${index}`} 
-                  player={player} 
+                <MiniPlayerCard
+                  key={`${player.id}-${index}`}
+                  player={player}
                   canRemove={canRemove}
                   onRemove={onRemovePlayer ? () => onRemovePlayer(player.id) : undefined}
                 />
               ))}
-              {/* Плейсхолдер для второго игрока, если выбран только один */}
               {finalPlayers.length === 1 && (
                 <div className="flex min-h-[110px] flex-col items-center justify-center rounded-xl border border-dashed border-[#162740] bg-[#0E1726]/10 p-4 text-center text-[10px] font-black uppercase tracking-wider text-[#5c6e8c]">
                   <span className="mb-1 text-2xl opacity-20">+</span>
@@ -274,7 +313,7 @@ export default function SecretEventDoubleHit({
               )}
             </div>
           </div>
-        )}
+        ) : null}
 
         {resolvedPoints !== null && finalPlayers.length > 0 ? (
           <div

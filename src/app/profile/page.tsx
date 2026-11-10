@@ -6,6 +6,9 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import WelcomeScreen from '@/components/WelcomeScreen'; 
 import Loader from '@/components/ui/loader';
+import AchievementsSection from '@/components/profile/AchievementsSection';
+import ManagerCareerSection from '@/components/profile/ManagerCareerSection';
+import RivalrySection from '@/components/profile/RivalrySection';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -48,7 +51,7 @@ const AVAILABLE_AVATARS = [
 export default function ProfilePage() {
   const router = useRouter();
   const [profile, setProfile] = useState<any>(null);
-  const [team, setTeam] = useState<any>(null);
+  const [teams, setTeams] = useState<any[]>([]);
   const [allTeams, setAllTeams] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -90,11 +93,17 @@ export default function ProfilePage() {
         .eq('id', session.user.id)
         .single();
 
-      const { data: teamData } = await supabase
+      // У пользователя может быть отдельная команда в каждом турнире.
+      // maybeSingle() здесь ломал загрузку, если записей больше одной.
+      const { data: teamData, error: teamsError } = await supabase
         .from('user_teams')
         .select('*')
         .eq('user_id', session.user.id)
-        .maybeSingle();
+        .order('created_at', { ascending: true });
+
+      if (teamsError) {
+        console.error('Не удалось загрузить команды пользователя:', teamsError);
+      }
 
       const { data: teamsData } = await supabase
         .from('teams')
@@ -108,7 +117,7 @@ export default function ProfilePage() {
       setNewFavoriteTeamId(profileData?.favorite_team_id || '');
       setNewAvatarUrl(profileData?.avatar_url || '');
 
-      setTeam(teamData);
+      setTeams(teamData || []);
       if (teamsData) setAllTeams(teamsData);
 
       if (isFreshLoginRef.current) {
@@ -351,22 +360,73 @@ export default function ProfilePage() {
           )}
         </div>
 
+        <AchievementsSection />
+
+        <ManagerCareerSection />
+
+        <RivalrySection />
+
         {/* Турниры / Команда и Обновления */}
         <div className="space-y-4">
           <h2 className="text-xs font-black text-zinc-500 uppercase tracking-widest">Мои турниры</h2>
-          <div className="grid grid-cols-1 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {[
+              {
+                league: 'epl',
+                title: 'Английская Премьер-Лига',
+                href: '/epl/squad',
+                accent: '#00e676',
+                accentClass: 'text-[#00e676] bg-[#00e676]/10 border-[#00e676]/20',
+                buttonClass: 'bg-[#00e676] hover:bg-[#00c853] shadow-[0_0_20px_rgba(0,230,118,0.18)]',
+              },
+              {
+                league: 'ucl',
+                title: 'Лига чемпионов',
+                href: '/ucl/squad',
+                accent: '#2563eb',
+                accentClass: 'text-[#60a5fa] bg-[#2563eb]/10 border-[#2563eb]/25',
+                buttonClass: 'bg-[#2563eb] hover:bg-[#1d4ed8] shadow-[0_0_20px_rgba(37,99,235,0.22)]',
+              },
+            ].map((tournament) => {
+              const tournamentTeam = teams.find(
+                (item) => String(item.league || '').toLowerCase() === tournament.league
+              );
 
-            {/* Карточка команды (Широкая) */}
-            <div className="bg-[#12141a]/85 backdrop-blur-2xl border border-white/[0.06] rounded-2xl p-6 shadow-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 hover:border-white/15 transition-all">
-              <div>
-                <span className="text-[10px] font-black text-[#00e676] uppercase tracking-wider bg-[#00e676]/10 px-2.5 py-1 rounded-md border border-[#00e676]/20">Английская Премьер-Лига</span>
-                <h3 className="text-xl font-black text-white mt-3 mb-1">{team ? team.team_name : 'Состав не собран'}</h3>
-                <p className="text-xs text-zinc-400 font-medium leading-relaxed">Управляйте своим составом, трансферами и бюджетом.</p>
-              </div>
-              <Link href="/epl/squad" className="w-full sm:w-auto text-center px-8 bg-[#00e676] text-black font-black text-xs uppercase tracking-wider py-3.5 rounded-xl hover:bg-[#00c853] transition shadow-[0_0_20px_rgba(0,230,118,0.25)] shrink-0">
-                {team ? 'Управлять составом' : 'Создать команду'}
-              </Link>
-            </div>
+              return (
+                <div
+                  key={tournament.league}
+                  className="bg-[#12141a]/85 backdrop-blur-2xl border border-white/[0.06] rounded-2xl p-6 shadow-2xl flex flex-col justify-between gap-6 hover:border-white/15 transition-all min-h-[210px]"
+                >
+                  <div>
+                    <span className={`inline-flex text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-md border ${tournament.accentClass}`}>
+                      {tournament.title}
+                    </span>
+                    <h3 className="text-xl font-black text-white mt-3 mb-1">
+                      {tournamentTeam?.team_name || 'Команда ещё не создана'}
+                    </h3>
+                    <p className="text-xs text-zinc-400 font-medium leading-relaxed">
+                      {tournamentTeam
+                        ? 'Управляйте составом, трансферами и бюджетом.'
+                        : 'Создайте команду, чтобы участвовать в турнире.'}
+                    </p>
+                    {tournamentTeam && (
+                      <div className="mt-4 flex items-center gap-2 text-xs text-zinc-400">
+                        <span className="text-white font-black text-base tabular-nums">
+                          {Number(tournamentTeam.total_points || 0).toLocaleString('ru-RU')}
+                        </span>
+                        <span>очков за сезон</span>
+                      </div>
+                    )}
+                  </div>
+                  <Link
+                    href={tournament.href}
+                    className={`w-full text-center px-5 py-3.5 rounded-xl text-black font-black text-xs uppercase tracking-wider transition shrink-0 ${tournament.buttonClass}`}
+                  >
+                    {tournamentTeam ? 'Управлять составом' : 'Создать команду'}
+                  </Link>
+                </div>
+              );
+            })}
           </div>
           
           {/* Патчи - аккуратная маленькая кнопка внизу */}
