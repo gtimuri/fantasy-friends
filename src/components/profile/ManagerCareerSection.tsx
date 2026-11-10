@@ -17,7 +17,8 @@ type TeamRow = {
   total_points: number | string | null;
   created_at: string | null;
 };
-type RankingRow = { user_id: string; competition_id: string | null; total_points: number | string | null };\ntype CompetitionRow = {
+type RankingRow = { user_id: string; competition_id: string | null; total_points: number | string | null };
+type CompetitionRow = {
   id: string;
   slug: string;
   name: string;
@@ -84,7 +85,8 @@ function FavoriteCard({
 export default function ManagerCareerSection() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [teams, setTeams] = useState<TeamRow[]>([]);\n  const [rankingRows, setRankingRows] = useState<RankingRow[]>([]);
+  const [teams, setTeams] = useState<TeamRow[]>([]);
+  const [rankingRows, setRankingRows] = useState<RankingRow[]>([]);
   const [competitions, setCompetitions] = useState<CompetitionRow[]>([]);
   const [squads, setSquads] = useState<SquadRow[]>([]);
   const [gameweeks, setGameweeks] = useState<GameweekRow[]>([]);
@@ -118,12 +120,14 @@ export default function ManagerCareerSection() {
             .limit(1000),
         ]);
 
-        if (teamsResult.error) throw teamsResult.error;\n        if (rankingResult.error) throw rankingResult.error;
+        if (teamsResult.error) throw teamsResult.error;
+        if (rankingResult.error) throw rankingResult.error;
         if (competitionsResult.error) throw competitionsResult.error;
         if (squadsResult.error) throw squadsResult.error;
         if (gameweeksResult.error) throw gameweeksResult.error;
 
-        const teamRows = (teamsResult.data || []) as TeamRow[];\n        const allRankingRows = (rankingResult.data || []) as RankingRow[];
+        const teamRows = (teamsResult.data || []) as TeamRow[];
+        const allRankingRows = (rankingResult.data || []) as RankingRow[];
         const competitionRows = (competitionsResult.data || []) as CompetitionRow[];
         const squadRows = (squadsResult.data || []) as SquadRow[];
         const gameweekRows = (gameweeksResult.data || []) as GameweekRow[];
@@ -148,7 +152,8 @@ export default function ManagerCareerSection() {
         }
 
         if (!active) return;
-        setTeams(teamRows);\n        setRankingRows(allRankingRows);
+        setTeams(teamRows);
+        setRankingRows(allRankingRows);
         setCompetitions(competitionRows);
         setSquads(squadRows);
         setGameweeks(gameweekRows);
