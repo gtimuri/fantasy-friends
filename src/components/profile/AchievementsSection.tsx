@@ -107,16 +107,16 @@ function AchievementArtwork({
     : 'border-white/[0.08] shadow-[0_0_8px_rgba(148,163,184,0.06)] grayscale opacity-55';
 
   return (
-    <span className={`relative block shrink-0 overflow-hidden border bg-[#0b0e13] transition duration-300 group-hover:shadow-[0_0_20px_rgba(212,180,109,0.22)] ${sizeClass} ${glowClass}`}>
+    <span className={`relative block shrink-0 overflow-hidden border bg-[#0b0e13] p-1 transition duration-300 group-hover:shadow-[0_0_20px_rgba(212,180,109,0.22)] ${sizeClass} ${glowClass}`}>
       <img
         src={achievementImage(achievement.id)}
         alt={achievement.title}
-        className={`h-full w-full object-cover ${earned ? '' : 'saturate-50'}`}
+        className={`h-full w-full rounded-[inherit] object-contain ${earned ? '' : 'saturate-50'}`}
         loading="lazy"
       />
       {earned && size !== 'tiny' && (
-        <span className="absolute -right-0.5 -top-0.5 rounded-full border border-[#101319] bg-emerald-400 p-0.5 text-[#07130d]">
-          <Check className="h-2.5 w-2.5" />
+        <span className="absolute right-1 top-1 z-10 flex h-4 w-4 items-center justify-center rounded-full border border-[#101319] bg-emerald-400 text-[#07130d] shadow-[0_1px_5px_rgba(0,0,0,0.45)]">
+          <Check className="h-2.5 w-2.5" strokeWidth={3} />
         </span>
       )}
     </span>
