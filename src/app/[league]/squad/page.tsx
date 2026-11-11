@@ -1497,9 +1497,11 @@ export default function SquadPage() {
       >
         {isTransferMode && !isDeadlinePassed && (
           <button onClick={(e) => { e.stopPropagation(); togglePlayerSelection(player); }} className="hidden sm:flex absolute -top-2 -right-2 bg-red-500/90 hover:bg-red-500 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity shadow-lg z-30"><RemoveIcon /></button>
-          <span className={`pointer-events-none absolute -top-2 -right-2 z-30 flex h-6 w-6 items-center justify-center rounded-full border border-white/20 shadow-lg sm:hidden ${league === 'ucl' ? 'bg-[#2182ff] text-white' : 'bg-[#00e676] text-black'}`}>
-            <AddIcon />
-          </span>
+          {!isBench && (
+            <span className={`pointer-events-none absolute -top-2 -right-2 z-30 flex h-6 w-6 items-center justify-center rounded-full border border-white/20 shadow-lg sm:hidden ${league === 'ucl' ? 'bg-[#2182ff] text-white' : 'bg-[#00e676] text-black'}`}>
+              <AddIcon />
+            </span>
+          )}
         )}
 
         <button 
