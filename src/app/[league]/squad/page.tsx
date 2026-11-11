@@ -397,6 +397,7 @@ export default function SquadPage() {
   
   const [isTransferMode, setIsTransferMode] = useState<boolean>(false);
   const [swapSourceId, setSwapSourceId] = useState<number | null>(null);
+  const [mobileTransferPlayer, setMobileTransferPlayer] = useState<Player | null>(null);
 
   // Индекс слота на скамейке, по которому кликнули
   const [targetBenchIndex, setTargetBenchIndex] = useState<number | null>(null);
@@ -1014,6 +1015,24 @@ export default function SquadPage() {
     setSwapSourceId(null);
   };
 
+  const handleMobileBenchSwap = (benchPlayer: Player) => {
+    if (!mobileTransferPlayer || isDeadlinePassed) return;
+    const starterPlayer = mobileTransferPlayer;
+    if (!canSwapPlayers(benchPlayer, starterPlayer)) {
+      alert('Можно менять местами только игроков одной позиции.');
+      return;
+    }
+    if (!wouldSwapProduceValidLineup(benchPlayer.id, starterPlayer.id)) {
+      alert('Эта замена нарушает допустимую схему состава.');
+      return;
+    }
+    const benchIndex = benchSlots.indexOf(benchPlayer.id);
+    if (benchIndex === -1) return;
+    setBenchSlots(prev => prev.map((id, index) => index === benchIndex ? starterPlayer.id : id));
+    setStarterIds(prev => prev.map(id => id === starterPlayer.id ? benchPlayer.id : id));
+    setMobileTransferPlayer(null);
+  };
+
   const isValidSwapTarget = (playerId: number) => {
     if (!swapSourceId || !starterIds.includes(playerId)) return false;
     const benchPlayer = players.find(p => p.id === swapSourceId);
@@ -1439,7 +1458,11 @@ export default function SquadPage() {
       if (!isTransferMode) {
         setPlayerCardData(null);
         setInfoPlayer(player);
+      } else if (!isBench && typeof window !== 'undefined' && window.matchMedia('(max-width: 639px)').matches) {
+        // На телефоне в режиме трансферов открываем отдельное меню действий.
+        setMobileTransferPlayer(player);
       } else {
+        // Десктопный сценарий оставляем без изменений.
         setActiveTab(expectedRole);
         setIsTransferMode(true);
       }
@@ -2405,6 +2428,65 @@ export default function SquadPage() {
                   </div>
                 );
               })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* --- МОБИЛЬНОЕ МЕНЮ ДЕЙСТВИЙ В РЕЖИМЕ ТРАНСФЕРОВ --- */}
+      {mobileTransferPlayer && isTransferMode && (
+        <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/75 p-3 backdrop-blur-sm sm:hidden" onClick={() => setMobileTransferPlayer(null)}>
+          <div className="w-full max-w-lg rounded-[28px] border border-white/10 bg-[#101820] p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl" onClick={(event) => event.stopPropagation()}>
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/20" />
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <div className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-500">Изменение состава</div>
+                <div className="mt-1 text-lg font-black text-white">{mobileTransferPlayer.name}</div>
+                <div className="mt-0.5 text-xs font-semibold text-zinc-400">{getRuPosition(mobileTransferPlayer.position)} · {mobileTransferPlayer.teams?.name || 'Клуб не указан'}</div>
+              </div>
+              <button type="button" onClick={() => setMobileTransferPlayer(null)} className="rounded-full bg-white/[0.06] p-2 text-zinc-300"><X className="h-5 w-5" /></button>
+            </div>
+
+            <div className="space-y-2">
+              <div className="mb-2 text-[10px] font-black uppercase tracking-widest text-zinc-500">Без расхода трансфера</div>
+              {benchSlots
+                .filter((id): id is number => id !== null)
+                .map(id => players.find(candidate => candidate.id === id))
+                .filter((candidate): candidate is Player => !!candidate && candidate.position === mobileTransferPlayer.position)
+                .map(benchPlayer => {
+                  const valid = canSwapPlayers(benchPlayer, mobileTransferPlayer) && wouldSwapProduceValidLineup(benchPlayer.id, mobileTransferPlayer.id);
+                  return (
+                    <button key={benchPlayer.id} type="button" disabled={!valid || isDeadlinePassed} onClick={() => handleMobileBenchSwap(benchPlayer)} className="flex w-full items-center justify-between rounded-2xl border border-white/[0.08] bg-white/[0.04] px-3 py-3 text-left transition enabled:hover:border-white/20 disabled:opacity-40">
+                      <span>
+                        <span className="block text-sm font-bold text-white">{benchPlayer.name}</span>
+                        <span className="mt-0.5 block text-[10px] text-zinc-500">{benchPlayer.teams?.name || 'Клуб не указан'} · {getRuPosition(benchPlayer.position)}</span>
+                      </span>
+                      <span className="text-xs font-black text-emerald-400">Поставить</span>
+                    </button>
+                  );
+                })}
+              {!benchSlots.some(id => id !== null && players.find(candidate => candidate.id === id)?.position === mobileTransferPlayer.position) && (
+                <div className="rounded-xl border border-dashed border-white/10 px-3 py-3 text-center text-xs text-zinc-500">На скамейке нет игрока этой позиции</div>
+              )}
+
+              <div className="border-t border-white/[0.08] pt-3">
+                <div className="mb-2 text-[10px] font-black uppercase tracking-widest text-zinc-500">С расходом трансфера</div>
+                <button type="button" disabled={isDeadlinePassed || transferLimitExceeded} onClick={() => {
+                  const outgoing = mobileTransferPlayer;
+                  togglePlayerSelection(outgoing);
+                  setActiveTab(outgoing.position);
+                  setSearchQuery('');
+                  setMobileTransferPlayer(null);
+                  setTimeout(() => document.getElementById('player-market')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+                }} className={`flex w-full items-center justify-between rounded-2xl px-4 py-3.5 text-left font-black transition disabled:cursor-not-allowed disabled:opacity-40 ${league === 'ucl' ? 'bg-[#2182ff]/15 text-[#78baff] border border-[#2182ff]/30' : 'bg-[#00e676]/10 text-[#00e676] border border-[#00e676]/25'}`}>
+                  <span>
+                    <span className="block text-sm">Купить нового игрока</span>
+                    <span className="mt-0.5 block text-[10px] font-semibold opacity-70">Откроется рынок с фильтром по позиции</span>
+                  </span>
+                  <span className="text-lg">→</span>
+                </button>
+                {transferLimitExceeded && <div className="mt-2 text-[10px] text-red-300">Лимит трансферов на этот тур исчерпан</div>}
+              </div>
             </div>
           </div>
         </div>
