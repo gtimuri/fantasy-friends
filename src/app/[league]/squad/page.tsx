@@ -94,7 +94,7 @@ function CompactTeamLogo({ teamId, teamName }: { teamId: number; teamName: strin
   );
 }
 
-// 8 valid formations for classic fantasy football (1 GK always on field)
+// 7 valid formations with at least 3 defenders and 3 midfielders (1 GK always on field)
 const VALID_FORMATIONS = ['3-5-2','3-4-3','4-5-1','4-4-2','4-3-3','5-4-1','5-3-2'];
 
 // Validates that a set of 11 starters forms a valid lineup
