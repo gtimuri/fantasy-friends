@@ -93,8 +93,8 @@ function CompactTeamLogo({ teamId, teamName }: { teamId: number; teamName: strin
   );
 }
 
-// 8 valid formations for classic fantasy football (1 GK always on field)
-const VALID_FORMATIONS = ['3-5-2','3-4-3','4-5-1','4-4-2','4-3-3','5-4-1','5-3-2','5-2-3'];
+// 7 valid formations for classic fantasy football (1 GK always on field; minimum 3 DEF, 3 MID, 1 FWD)
+const VALID_FORMATIONS = ['3-5-2','3-4-3','4-5-1','4-4-2','4-3-3','5-4-1','5-3-2'];
 
 // Validates that a set of 11 starters forms a valid lineup
 const isValidLineup = (starterPlayersList: Player[]): boolean => {
@@ -103,7 +103,7 @@ const isValidLineup = (starterPlayersList: Player[]): boolean => {
   starterPlayersList.forEach(p => {
     if (counts[p.position as keyof typeof counts] !== undefined) counts[p.position as keyof typeof counts]++;
   });
-  return counts.G === 1 && counts.D >= 3 && counts.D <= 5 && counts.M >= 2 && counts.M <= 5 && counts.F >= 1 && counts.F <= 3 && (counts.D + counts.M + counts.F === 10);
+  return counts.G === 1 && counts.D >= 3 && counts.D <= 5 && counts.M >= 3 && counts.M <= 5 && counts.F >= 1 && counts.F <= 3 && (counts.D + counts.M + counts.F === 10);
 };
 
 const POSITION_TABS = [
@@ -999,7 +999,7 @@ export default function SquadPage() {
   const handleSwapTarget = (starterPlayerId: number) => {
     if (!swapSourceId) return;
     if (!wouldSwapProduceValidLineup(swapSourceId, starterPlayerId)) {
-      alert('Эта замена нарушает допустимую схему (мин. 3 ЗЩ, 2 ПЗ, 1 НП)!');
+      alert('Эта замена нарушает допустимую схему (мин. 3 ЗЩ, 3 ПЗ, 1 НП)!');
       setSwapSourceId(null);
       return;
     }
@@ -1051,7 +1051,9 @@ export default function SquadPage() {
     return startersChanged || benchChanged || captainChanged || viceCaptainChanged;
   }, [starterIds, savedStarterIds, benchSlots, savedBenchSlots, captainId, savedCaptainId, viceCaptainId, savedViceCaptainId]);
 
-  const canSave = selectedPlayerIds.length === MAX_PLAYERS && hasUnsavedChanges;
+  const currentStarterPlayers = starterIds.map(id => players.find(p => p.id === id)).filter((p): p is Player => !!p);
+  const hasValidStartingLineup = isValidLineup(currentStarterPlayers);
+  const canSave = selectedPlayerIds.length === MAX_PLAYERS && hasUnsavedChanges && hasValidStartingLineup;
 
   const resetTransferWindowToPreviousSquad = async () => {
     if (!transferWindowBaseline || !user || !userTeamName) return;
@@ -1172,7 +1174,16 @@ export default function SquadPage() {
     vice: number | null,
     transfersOverride?: number,
   ) => {
-    // Убираем блокировку сохранения для UCL, чтобы состав успешно сохранялся в базу
+    // Enforce formation rules at the persistence boundary so no save path can bypass them.
+    const starterPlayers = starters.map(id => players.find(p => p.id === id)).filter((p): p is Player => !!p);
+    if (!isValidLineup(starterPlayers) || starterPlayers.length !== starters.length) {
+      const counts = { G: 0, D: 0, M: 0, F: 0 };
+      starterPlayers.forEach(player => {
+        if (player.position in counts) counts[player.position as keyof typeof counts]++;
+      });
+      alert(`Недопустимая схема: ${counts.G} ВР, ${counts.D} ЗЩ, ${counts.M} ПЗ, ${counts.F} НП. Нужно: 1 ВР, минимум 3 ЗЩ, 3 ПЗ и 1 НП.`);
+      return;
+    }
 
     const nextTransfersUsed = transfersOverride ?? (hasTransferLimit ? Math.max(transfersUsed, transferCount) : 0);
 
