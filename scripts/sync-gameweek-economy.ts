@@ -27,6 +27,7 @@ if (!Number.isInteger(roundNumber) || roundNumber < 1) {
 }
 
 const leagueConfig = getLeagueConfig(league);
+const gameweekId = leagueConfig.slug === 'ucl' ? roundNumber + 100 : roundNumber;
 const API_BASE = 'https://sportapi7.p.rapidapi.com/api/v1';
 const API_HEADERS = {
   'x-rapidapi-key': rapidApiKey,
@@ -71,7 +72,6 @@ async function run() {
   }
 
   console.log(`Найдено матчей: ${roundFixtures.length}`);
-  const fixtureIds = roundFixtures.map((fixture: any) => Number(fixture.id));
   let savedRows = 0;
   let skippedMatches = 0;
 
@@ -191,7 +191,7 @@ async function run() {
       const points = ScoringEngine.calculatePlayerPoints(dbPlayer.position as Position, rawStats);
       rows.push({
         player_id: dbPlayer.id,
-        gameweek_id: roundNumber,
+        gameweek_id: gameweekId,
         fixture_id: fixture.id,
         minutes_played: rawStats.minutesPlayed,
         goals,
