@@ -345,7 +345,8 @@ export default function RoundsPage() {
       
       return {
         nickname: nick,
-        squad: sq.total_points || 0,
+        // In EPL GW11 total_points already includes the secret-event bonus; show the base squad score separately in the breakdown.
+        squad: eventAlreadyIncludedInSquadPoints ? (sq.total_points || 0) - eventPts : (sq.total_points || 0),
         predictions: sq.prediction_points || 0,
         event: eventPts,
         total: total,
