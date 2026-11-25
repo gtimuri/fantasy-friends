@@ -110,7 +110,7 @@ export default function MatchesPage() {
         const { data: fixData, error: fixturesError } = await supabase
           .from('fixtures')
           .select(
-            'id, round, start_time, home_score, away_score, status, is_top_match, home_team_id, away_team_id'
+            'id, round, start_time, home_score, away_score, status, finished, is_top_match, home_team_id, away_team_id'
           )
           .eq('season_id', leagueConfig.seasonId)
           .order('start_time', { ascending: true });
@@ -223,38 +223,108 @@ export default function MatchesPage() {
         if (cancelled) return;
         setStandings(stdData || []);
 
-        // 4. Загрузка игроков для виджета из player_league_data
-        if (teamIds.length > 0) {
-          const { data: leagueStats, error: playersError } = await supabase
-            .from('player_league_data')
-            .select(`
-              goals, assists, clean_sheets, yellow_cards, red_cards,
-              players!inner(id, name, position, team_id, teams!inner(name, logo_url))
-            `)
-            .eq('league', leagueConfig.slug)
-            .in('players.team_id', teamIds);
+        // 4. Агрегируем статистику игроков по всем завершённым матчам сезона.
+        const finishedFixtureIds = (fixData || [])
+          .filter((fixture: any) => fixture.finished === true)
+          .map((fixture: any) => fixture.id);
 
-          if (playersError) {
-            console.error('Ошибка загрузки статистики игроков:', playersError);
+        if (finishedFixtureIds.length > 0) {
+          const statsRows: any[] = [];
+          const pageSize = 1000;
+
+          // Читаем постранично, чтобы не упереться в лимит Supabase в 1000 строк.
+          for (let offset = 0; ; offset += pageSize) {
+            const { data: batch, error: statsError } = await supabase
+              .from('player_match_stats')
+              .select(`
+                player_id, minutes_played, goals, assists, goals_conceded,
+                won_tackle, interception_won, total_clearance, outfielder_block,
+                key_pass, big_chance_created,
+                players!inner(
+                  id, name, position, team_id,
+                  teams!inner(name, logo_url)
+                )
+              `)
+              .in('fixture_id', finishedFixtureIds)
+              .range(offset, offset + pageSize - 1);
+
+            if (statsError) {
+              console.error('Ошибка загрузки статистики игроков:', statsError);
+              break;
+            }
+
+            if (!batch || batch.length === 0) break;
+            statsRows.push(...batch);
+            if (batch.length < pageSize) break;
           }
 
           if (cancelled) return;
 
-          // Переформатируем данные для виджета
-          const formattedPlayers = (leagueStats || []).map((stat: any) => ({
-            id: stat.players.id,
-            name: stat.players.name,
-            position: stat.players.position,
-            team_id: stat.players.team_id,
-            teams: stat.players.teams,
-            goals: stat.goals,
-            assists: stat.assists,
-            clean_sheets: stat.clean_sheets,
-            yellow_cards: stat.yellow_cards,
-            red_cards: stat.red_cards
-          }));
+          const aggregated = new Map<number, any>();
 
-          setPlayers(formattedPlayers);
+          for (const row of statsRows) {
+            const player = row.players;
+            const minutes = Number(row.minutes_played || 0);
+            if (!player || minutes <= 0) continue;
+
+            let item = aggregated.get(player.id);
+            if (!item) {
+              item = {
+                id: player.id,
+                name: player.name,
+                position: player.position,
+                team_id: player.team_id,
+                teams: player.teams,
+                goals: 0,
+                assists: 0,
+                clean_sheets: 0,
+                defensive_actions: 0,
+                tackles_won: 0,
+                interceptions: 0,
+                clearances: 0,
+                blocks: 0,
+                key_passes: 0,
+                big_chances_created: 0,
+                minutes: 0,
+              };
+              aggregated.set(player.id, item);
+            }
+
+            const goals = Number(row.goals || 0);
+            const assists = Number(row.assists || 0);
+            const tackles = Number(row.won_tackle || 0);
+            const interceptions = Number(row.interception_won || 0);
+            const clearances = Number(row.total_clearance || 0);
+            const blocks = Number(row.outfielder_block || 0);
+            const keyPasses = Number(row.key_pass || 0);
+            const bigChances = Number(row.big_chance_created || 0);
+
+            item.minutes += minutes;
+            item.goals += goals;
+            item.assists += assists;
+
+            if (
+              player.position === 'G' &&
+              minutes >= 60 &&
+              Number(row.goals_conceded || 0) === 0
+            ) {
+              item.clean_sheets += 1;
+            }
+
+            if (player.position === 'D') {
+              item.tackles_won += tackles;
+              item.interceptions += interceptions;
+              item.clearances += clearances;
+              item.blocks += blocks;
+              item.key_passes += keyPasses;
+              item.big_chances_created += bigChances;
+              item.defensive_actions +=
+                tackles + interceptions + clearances + blocks +
+                keyPasses + bigChances + goals + assists;
+            }
+          }
+
+          setPlayers(Array.from(aggregated.values()));
         } else {
           setPlayers([]);
         }
