@@ -23,7 +23,7 @@ const leagueArgumentIndex = argumentsList.indexOf('--league');
 const league = leagueArgumentIndex >= 0 ? argumentsList[leagueArgumentIndex + 1] || 'epl' : 'epl';
 const dateArgumentIndex = argumentsList.indexOf('--date');
 const matchDate = dateArgumentIndex >= 0 ? argumentsList[dateArgumentIndex + 1] : null;
-if (matchDate && !/^\\d{4}-\\d{2}-\\d{2}$/.test(matchDate)) {
+if (matchDate && !/^\d{4}-\d{2}-\d{2}$/.test(matchDate)) {
   throw new Error('--date must use YYYY-MM-DD format');
 }
 const leagueConfig = getLeagueConfig(league);
