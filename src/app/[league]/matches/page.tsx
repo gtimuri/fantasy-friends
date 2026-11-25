@@ -237,7 +237,7 @@ export default function MatchesPage() {
             const { data: batch, error: statsError } = await supabase
               .from('player_match_stats')
               .select(`
-                player_id, minutes_played, goals, assists, goals_conceded,
+                player_id, fixture_id, minutes_played, goals, assists, goals_conceded,
                 won_tackle, interception_won, total_clearance, outfielder_block,
                 key_pass, big_chance_created,
                 players!inner(
@@ -246,6 +246,8 @@ export default function MatchesPage() {
                 )
               `)
               .in('fixture_id', finishedFixtureIds)
+              .order('player_id', { ascending: true })
+              .order('fixture_id', { ascending: true })
               .range(offset, offset + pageSize - 1);
 
             if (statsError) {
