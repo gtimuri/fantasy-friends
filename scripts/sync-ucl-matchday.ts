@@ -98,7 +98,6 @@ async function syncFantasyPoints(roundNumber: number) {
           finished: eventStatus === 'finished',
           lineup: lineupsData,
           summary: incidentsData,
-          stats: null,
         }).eq('id', dbMatch.id);
       if (fixtureUpdateError) throw fixtureUpdateError;
 
@@ -295,7 +294,7 @@ const roundArgument = argumentsList.find((argument, index) => {
 const roundNumber = Number(roundArgument);
 
 if (!Number.isInteger(roundNumber) || roundNumber < 1) {
-  console.error('Использование: npx tsx scripts/sync-gameweek.ts <номер тура> [--league epl|ucl] [--date YYYY-MM-DD]');
+  console.error('Использование: npx tsx scripts/sync-ucl-matchday.ts <номер тура> --league ucl --date YYYY-MM-DD');
   process.exitCode = 1;
 } else {
   void syncFantasyPoints(roundNumber);
