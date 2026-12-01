@@ -94,8 +94,8 @@ function CompactTeamLogo({ teamId, teamName }: { teamId: number; teamName: strin
   );
 }
 
-// 8 valid formations for classic fantasy football (1 GK always on field)
-const VALID_FORMATIONS = ['3-5-2','3-4-3','4-5-1','4-4-2','4-3-3','5-4-1','5-3-2','5-2-3'];
+// 7 valid formations with at least 3 defenders and 3 midfielders (1 GK always on field)
+const VALID_FORMATIONS = ['3-5-2','3-4-3','4-5-1','4-4-2','4-3-3','5-4-1','5-3-2'];
 
 // Validates that a set of 11 starters forms a valid lineup
 const isValidLineup = (starterPlayersList: Player[]): boolean => {
@@ -104,7 +104,7 @@ const isValidLineup = (starterPlayersList: Player[]): boolean => {
   starterPlayersList.forEach(p => {
     if (counts[p.position as keyof typeof counts] !== undefined) counts[p.position as keyof typeof counts]++;
   });
-  return counts.G === 1 && counts.D >= 3 && counts.D <= 5 && counts.M >= 2 && counts.M <= 5 && counts.F >= 1 && counts.F <= 3 && (counts.D + counts.M + counts.F === 10);
+  return counts.G === 1 && counts.D >= 3 && counts.D <= 5 && counts.M >= 3 && counts.M <= 5 && counts.F >= 1 && counts.F <= 3 && (counts.D + counts.M + counts.F === 10);
 };
 
 const POSITION_TABS = [
@@ -296,6 +296,7 @@ function SquadInfoButton({ league }: { league?: string }) {
 
               <ul className="space-y-3 text-xs md:text-sm text-zinc-200 font-medium">
                 <li className="flex gap-2 items-start"><CheckCircle2 className={`w-4 h-4 shrink-0 mt-0.5 ${isUcl ? 'text-[#58a9ff]' : 'text-[#00e676]'}`}/> 15 игроков: 2 ВР, 5 ЗЩ, 5 ПЗ, 3 НАП</li>
+                <li className="flex gap-2 items-start"><CheckCircle2 className={`w-4 h-4 shrink-0 mt-0.5 ${isUcl ? 'text-[#58a9ff]' : 'text-[#00e676]'}`}/> На поле: минимум 1 ВР, 3 ЗЩ, 3 ПЗ и 1 НАП</li>
                 <li className="flex gap-2 items-start"><CheckCircle2 className={`w-4 h-4 shrink-0 mt-0.5 ${isUcl ? 'text-[#58a9ff]' : 'text-[#00e676]'}`}/> Максимум 3 игрока из одного клуба</li>
                 
                 <li className="flex gap-2 items-start bg-yellow-500/10 text-yellow-400 p-2.5 rounded-xl border border-yellow-500/30">
@@ -999,7 +1000,7 @@ export default function SquadPage() {
   const handleSwapTarget = (starterPlayerId: number) => {
     if (!swapSourceId) return;
     if (!wouldSwapProduceValidLineup(swapSourceId, starterPlayerId)) {
-      alert('Эта замена нарушает допустимую схему (мин. 3 ЗЩ, 2 ПЗ, 1 НП)!');
+      alert('Эта замена нарушает допустимую схему (мин. 3 ЗЩ, 3 ПЗ, 1 НП)!');
       setSwapSourceId(null);
       return;
     }
@@ -1061,6 +1062,14 @@ export default function SquadPage() {
 
     if (selectedPlayerIds.length !== MAX_PLAYERS) {
       alert(`Нужно собрать полную команду (${MAX_PLAYERS} игроков)!`);
+      return;
+    }
+
+    const currentStarterPlayers = starterIds
+      .map(id => players.find(player => player.id === id))
+      .filter((player): player is Player => !!player);
+    if (!isValidLineup(currentStarterPlayers)) {
+      alert('Недопустимая схема основы. Нужно 11 игроков: минимум 1 ВР, 3 ЗЩ, 3 ПЗ и 1 НАП.');
       return;
     }
 
@@ -1154,7 +1163,14 @@ export default function SquadPage() {
     vice: number | null,
     transfersOverride?: number,
   ) => {
-    // Убираем блокировку сохранения для UCL, чтобы состав успешно сохранялся в базу
+    // Финальная проверка перед записью: в основе должна быть допустимая схема из 11 игроков.
+    const starterPlayersForSave = starters
+      .map(id => players.find(player => player.id === id))
+      .filter((player): player is Player => !!player);
+    if (!isValidLineup(starterPlayersForSave)) {
+      alert('Состав не сохранён: на поле нужны 11 игроков — минимум 1 ВР, 3 ЗЩ, 3 ПЗ и 1 НАП.');
+      return;
+    }
 
     const nextTransfersUsed = transfersOverride ?? (hasTransferLimit ? Math.max(transfersUsed, transferCount) : 0);
 
