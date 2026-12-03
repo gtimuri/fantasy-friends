@@ -61,7 +61,7 @@ export default function RoundsPage() {
           .select('*')
           .eq('league', leagueConfig.slug)
           .order('id', { ascending: true })
-          .limit(12);
+          ;
         data = fallbackQuery.data;
       }
 
