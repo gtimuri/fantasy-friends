@@ -217,11 +217,11 @@ function PlayerChip({
   );
 }
 
-function PitchLine({ players, className, onPlayerClick, lineIndex = 0 }: { players: ResultsPlayer[]; className: string; onPlayerClick?: (player: ResultsPlayer) => void; lineIndex?: number; }) {
+function PitchLine({ players, className, onPlayerClick }: { players: ResultsPlayer[]; className: string; onPlayerClick?: (player: ResultsPlayer) => void; }) {
   if (!players.length) return null;
   return (
     <div className={`pitchLine ${className}`}>
-      {players.map((player, idx) => (
+      {players.map((player) => (
         <div 
           key={player.id} 
         >
@@ -245,7 +245,7 @@ function ResultsBench({ bench, onPlayerClick }: { bench: ResultsFixture['bench']
         </span>
       </div>
       <div className="benchGrid">
-        {bench.map((player, index) => (
+        {bench.map((player) => (
           <button 
             type="button" 
             className="benchCard" 
@@ -330,8 +330,6 @@ function RoundKeyPlayers({
     null,
   );
   const captain = starters.find((player) => player.captain);
-  const captainRaw = captain?.points ?? null;
-  const captainContribution = captainRaw === null ? null : captainRaw * 2;
   const benchContribution = bench.reduce(
     (sum, player) => sum + (player.countedPoints ?? 0),
     0,
@@ -485,10 +483,10 @@ function ResultsPitch({ players, onPlayerClick }: { players: ResultsPlayer[]; on
         <div className="topBox" />
         <div className="bottomBox" />
         <div className="formation">
-          <PitchLine players={forwards} className="forwards" onPlayerClick={onPlayerClick} lineIndex={0} />
-          <PitchLine players={midfielders} className="midfielders" onPlayerClick={onPlayerClick} lineIndex={1} />
-          <PitchLine players={defenders} className="defenders" onPlayerClick={onPlayerClick} lineIndex={2} />
-          <PitchLine players={goalkeepers} className="goalkeepers" onPlayerClick={onPlayerClick} lineIndex={3} />
+          <PitchLine players={forwards} className="forwards" onPlayerClick={onPlayerClick} />
+          <PitchLine players={midfielders} className="midfielders" onPlayerClick={onPlayerClick} />
+          <PitchLine players={defenders} className="defenders" onPlayerClick={onPlayerClick} />
+          <PitchLine players={goalkeepers} className="goalkeepers" onPlayerClick={onPlayerClick} />
         </div>
       </div>
     </section>
