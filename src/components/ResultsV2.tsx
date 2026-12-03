@@ -869,8 +869,6 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
               isCaptain={Boolean(selectedCardPlayer?.captain)}
               isViceCaptain={Boolean(selectedCardPlayer?.viceCaptain)}
               canAssignLeadership={false}
-              onCaptain={() => {}}
-              onViceCaptain={() => {}}
             />
           )}
         </div>
