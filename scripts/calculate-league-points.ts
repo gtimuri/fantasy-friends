@@ -164,11 +164,30 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
   let leagueDataMap = new Map<number, number>();
 
   if (LEAGUE === 'epl' && (dbGameweekId === SECRET_EVENT_GW || dbGameweekId === 11)) {
-    const { data: pData } = await supabase.from('players').select('id, name, position, price, team_id');
-    allPlayers = pData || [];
+    // Загружаем только игроков, выбранных в секретный ивент целевого тура.
+    // Полный SELECT players/player_league_data обрезается лимитом Supabase (1000 строк),
+    // из-за чего часть выбранных игроков не находилась и расчёт GW11 падал.
+    const eventPlayerIds = Array.from(new Set(
+      targetSquads.flatMap((squad) => [
+        squad.secret_event_player_id,
+        squad.secret_event_player_id_2,
+        squad.clean_sheet_goalkeeper_id,
+        squad.clean_sheet_defender_id,
+      ]).filter((id): id is number => id !== null && id !== undefined).map(Number),
+    ));
 
-    const { data: ldData } = await supabase.from('player_league_data').select('player_id, price').eq('league', 'epl');
-    (ldData || []).forEach(d => leagueDataMap.set(d.player_id, d.price));
+    if (eventPlayerIds.length > 0) {
+      const [{ data: pData, error: playersError }, { data: ldData, error: leagueDataError }] = await Promise.all([
+        supabase.from('players').select('id, name, position, price, team_id').in('id', eventPlayerIds),
+        supabase.from('player_league_data').select('player_id, price').eq('league', 'epl').in('player_id', eventPlayerIds),
+      ]);
+
+      if (playersError) throw playersError;
+      if (leagueDataError) throw leagueDataError;
+
+      allPlayers = pData || [];
+      (ldData || []).forEach(d => leagueDataMap.set(d.player_id, d.price));
+    }
   }
 
   const { data: allSquadsData, error: squadsError } = await supabase
