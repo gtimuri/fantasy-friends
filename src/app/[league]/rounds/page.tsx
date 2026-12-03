@@ -408,6 +408,7 @@ export default function RoundsPage() {
       league: params?.league === 'ucl' ? 'ucl' : 'epl',
       round: {
         id: currentGwObj?.id || 1,
+        fixtureRound: Number(currentGwObj?.round ?? currentGwObj?.id ?? 1),
         name: currentGwObj?.name || 'Тур',
         status: status,
         dateLabel: currentGwObj?.deadline_time ? new Date(currentGwObj.deadline_time).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }) : '',
