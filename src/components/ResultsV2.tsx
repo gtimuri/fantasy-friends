@@ -889,13 +889,7 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
 
         body {
           margin: 0;
-          background:
-            radial-gradient(
-              circle at 20% 0%,
-              rgba(var(--accent-rgb), 0.09),
-              transparent 34rem
-            ),
-            #080b0a;
+          background: #05080a;
           color: #f6f7f6;
         }
           
