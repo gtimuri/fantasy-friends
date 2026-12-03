@@ -45,11 +45,10 @@ export default function RoundsPage() {
       let gameweeksQuery = supabase
         .from('gameweeks')
         .select('*')
-        .order('id', { ascending: true })
-        .limit(12);
+        .order('id', { ascending: true });
 
       if (leagueConfig.slug === 'ucl') {
-        gameweeksQuery = gameweeksQuery.eq('league', 'ucl');
+        gameweeksQuery = gameweeksQuery.eq('league', 'ucl').limit(12);
       } else {
         gameweeksQuery = gameweeksQuery.or(`season_id.eq.${leagueConfig.seasonId},season_id.is.null`);
       }
@@ -57,13 +56,16 @@ export default function RoundsPage() {
       let { data } = await gameweeksQuery;
 
       if (!data || data.length === 0) {
-        const fallbackQuery = await supabase
+        let fallbackQuery = supabase
           .from('gameweeks')
           .select('*')
           .eq('league', leagueConfig.slug)
-          .order('id', { ascending: true })
-          .limit(12);
-        data = fallbackQuery.data;
+          .order('id', { ascending: true });
+        if (leagueConfig.slug === 'ucl') {
+          fallbackQuery = fallbackQuery.limit(12);
+        }
+        const fallbackResult = await fallbackQuery;
+        data = fallbackResult.data;
       }
 
       if (data && data.length > 0) {
