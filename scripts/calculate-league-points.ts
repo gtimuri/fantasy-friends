@@ -159,6 +159,31 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
     );
   }
 
+  const { data: allSquadsData, error: squadsError } = await supabase
+    .from('user_squads')
+    .select(
+      'id, user_id, starters, bench, captain_id, vice_captain_id, total_points, gameweek_id, secret_event_player_id, secret_event_player_id_2, secret_event_success, secret_event_player_1_success, secret_event_player_2_success, clean_sheet_goalkeeper_id, clean_sheet_defender_id',
+    )
+    .eq('season_id', SEASON_ID)
+    .eq('league', LEAGUE);
+
+  if (squadsError || !allSquadsData) {
+    throw squadsError || new Error('Не удалось загрузить snapshots составов');
+  }
+
+  const allSquads = allSquadsData as SquadRow[];
+  
+  const targetSquads = allSquads.filter(
+    (squad) => Number(squad.gameweek_id) === dbGameweekId,
+  );
+
+  if (targetSquads.length === 0) {
+    throw new Error(
+      `Для тура ${dbGameweekId} нет snapshots в user_squads. Расчет остановлен.`,
+    );
+  }
+
+
   // Загружаем игроков и их цены, если это ивентовый тур АПЛ
   let allPlayers: any[] = [];
   let leagueDataMap = new Map<number, number>();
@@ -189,31 +214,6 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
       (ldData || []).forEach(d => leagueDataMap.set(d.player_id, d.price));
     }
   }
-
-  const { data: allSquadsData, error: squadsError } = await supabase
-    .from('user_squads')
-    .select(
-      'id, user_id, starters, bench, captain_id, vice_captain_id, total_points, gameweek_id, secret_event_player_id, secret_event_player_id_2, secret_event_success, secret_event_player_1_success, secret_event_player_2_success, clean_sheet_goalkeeper_id, clean_sheet_defender_id',
-    )
-    .eq('season_id', SEASON_ID)
-    .eq('league', LEAGUE);
-
-  if (squadsError || !allSquadsData) {
-    throw squadsError || new Error('Не удалось загрузить snapshots составов');
-  }
-
-  const allSquads = allSquadsData as SquadRow[];
-  
-  const targetSquads = allSquads.filter(
-    (squad) => Number(squad.gameweek_id) === dbGameweekId,
-  );
-
-  if (targetSquads.length === 0) {
-    throw new Error(
-      `Для тура ${dbGameweekId} нет snapshots в user_squads. Расчет остановлен.`,
-    );
-  }
-
   const recalculatedSquadPoints = new Map<string, number>();
   for (const squad of targetSquads) {
     const starters = (squad.starters || []).map((playerId) =>
