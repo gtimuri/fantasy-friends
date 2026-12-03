@@ -79,8 +79,8 @@ interface EplPlayerCardV1Props {
   isCaptain: boolean;
   isViceCaptain: boolean;
   canAssignLeadership: boolean;
-  onCaptain?: () => void;
-  onViceCaptain?: () => void;
+  onCaptain: () => void;
+  onViceCaptain: () => void;
   transferAction?: TransferAction;
 }
 
