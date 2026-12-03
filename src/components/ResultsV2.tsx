@@ -785,7 +785,7 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
           <strong>
             {fixture.round.status === 'live'
               ? `${fixture.round.matchesFinished}/${fixture.round.matchesTotal}`
-              : 'Завершен'}
+              : fixture.round.status === 'upcoming' ? 'Ещё не начался' : 'Завершен'}
           </strong>
         </div>
       </header>
