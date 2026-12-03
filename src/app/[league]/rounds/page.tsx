@@ -60,8 +60,7 @@ export default function RoundsPage() {
           .from('gameweeks')
           .select('*')
           .eq('league', leagueConfig.slug)
-          .order('id', { ascending: true })
-          ;
+          .order('id', { ascending: true });
         data = fallbackQuery.data;
       }
 
