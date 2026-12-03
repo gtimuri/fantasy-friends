@@ -799,7 +799,23 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
             onPlayerClick={setSelectedCardPlayer}
           />
 
-          {/* Состав вынесен в главный игровой блок; детали тура находятся ниже поля. */}
+          <div className="detailsMain">
+            <ResultsBench
+              bench={activeBench}
+              onPlayerClick={(benchPlayer) =>
+                setSelectedCardPlayer({
+                  id: benchPlayer.id,
+                  name: benchPlayer.name,
+                  position: benchPlayer.position,
+                  teamId: benchPlayer.teamId ?? 0,
+                  team: benchPlayer.team,
+                  points: benchPlayer.rawPoints,
+                })
+              }
+            />
+            <RoundKeyPlayers starters={activeStarters} bench={activeBench} />
+            <RoundMatches matches={fixture.playedMatches} />
+          </div>
         </div>
 
         <div className="rightColumn">
@@ -817,34 +833,12 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
             players={topOverallPlayers}
             onPlayerClick={setSelectedCardPlayer}
           />
-        </div>
-      </div>
-
-      <div className="detailsGrid">
-        <div className="detailsMain">
-          <ResultsBench
-            bench={activeBench}
-            onPlayerClick={(benchPlayer) =>
-              setSelectedCardPlayer({
-                id: benchPlayer.id,
-                name: benchPlayer.name,
-                position: benchPlayer.position,
-                teamId: benchPlayer.teamId ?? 0,
-                team: benchPlayer.team,
-                points: benchPlayer.rawPoints,
-              })
-            }
-          />
-          <RoundKeyPlayers starters={activeStarters} bench={activeBench} />
-          <RoundMatches matches={fixture.playedMatches} />
-        </div>
-        <aside className="detailsAside">
           <RoundOtherUsers
             fixture={fixture}
             selectedNickname={selectedNickname}
             onSelectNickname={setSelectedNickname}
           />
-        </aside>
+        </div>
       </div>
 
       {selectedCardData ? (
@@ -2616,6 +2610,128 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
           .summary { padding: 16px; }
           .totalPoints { font-size: 58px; }
           .keyPlayersGrid { grid-template-columns: 1fr; }
+        }
+
+        /* Full matchday redesign: one continuous editorial dashboard */
+        .resultsPage {
+          width: 100%;
+          max-width: 1480px;
+          padding: clamp(16px, 2.2vw, 32px);
+          border-radius: 0;
+          background:
+            radial-gradient(ellipse at 10% 0%, rgba(var(--accent-rgb), .12), transparent 38rem),
+            #060a0b;
+        }
+        .pageHeader {
+          min-height: 150px;
+          margin-bottom: 22px;
+          padding: clamp(22px, 3vw, 42px);
+          border: 1px solid rgba(var(--accent-rgb), .28);
+          border-radius: 18px;
+          background:
+            linear-gradient(110deg, rgba(var(--accent-rgb), .18), rgba(7,14,15,.88) 58%),
+            #0a1111;
+        }
+        .pageHeader h1 { font-size: clamp(42px, 5vw, 72px); letter-spacing: -.065em; }
+        .headerRound {
+          min-width: 132px;
+          justify-content: center;
+          padding: 14px 18px;
+          border: 1px solid rgba(var(--accent-rgb), .3);
+          border-radius: 10px;
+          background: rgba(0,0,0,.24);
+        }
+        .mainGrid {
+          display: grid;
+          grid-template-columns: minmax(0, 1.65fr) minmax(310px, .72fr);
+          gap: clamp(18px, 2vw, 28px);
+          align-items: start;
+        }
+        .leftColumn { gap: 18px; }
+        .rightColumn { height: auto; gap: 16px; }
+        .selectedSquadBar {
+          padding: 0 0 12px;
+          border: 0;
+          border-bottom: 1px solid rgba(255,255,255,.1);
+          border-radius: 0;
+          background: transparent;
+        }
+        .pitchShell {
+          padding: 10px;
+          border: 1px solid rgba(var(--accent-rgb), .38);
+          border-radius: 14px;
+          background: rgba(var(--accent-rgb), .045);
+          box-shadow: 0 24px 70px rgba(0,0,0,.32);
+        }
+        .pitch { min-height: clamp(540px, 54vw, 700px); border-radius: 8px; }
+        .summary {
+          padding: 22px;
+          border: 1px solid rgba(var(--accent-rgb), .32);
+          border-radius: 14px;
+          background: linear-gradient(155deg, rgba(var(--accent-rgb), .14), #0a1113 55%);
+        }
+        .summary::before { left: 0; right: 0; height: 3px; }
+        .roundName { font-size: 30px; }
+        .totalBlock {
+          padding: 22px;
+          border: 0;
+          border-left: 3px solid var(--accent);
+          border-radius: 0 10px 10px 0;
+          background: linear-gradient(100deg, rgba(var(--accent-rgb), .2), rgba(var(--accent-rgb), .025));
+        }
+        .totalPoints { font-size: clamp(66px, 6vw, 92px); }
+        .summaryStat { border-radius: 8px; background: rgba(255,255,255,.035); }
+        .rankingSection, .benchSection, .keyPlayersSection, .matchesSection {
+          border-radius: 12px;
+          border-color: rgba(255,255,255,.09);
+          background: linear-gradient(150deg, rgba(255,255,255,.04), rgba(255,255,255,.012));
+        }
+        .rankingSection { padding: 18px; }
+        .rankingRows { border: 0; border-radius: 0; background: transparent; }
+        .rankingRow { padding: 13px 8px; }
+        .rankingRow.current, .rankingRow.selected { background: rgba(var(--accent-rgb), .1); }
+        .topPerformersSection { margin-top: 0 !important; }
+        .otherUsersSection { margin-top: 0; border-color: rgba(var(--accent-rgb), .25); }
+        .otherUsersRows { max-height: 440px; overflow-y: auto; }
+        .detailsMain { display: grid; gap: 16px; min-width: 0; }
+        .benchSection, .keyPlayersSection, .matchesSection { padding: 18px; }
+        .benchCard, .keyPlayerCard, .matchCard { border-radius: 8px; }
+        .matchesGrid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+        .matchCard { padding: 14px; }
+        .league-ucl .pageHeader {
+          background: linear-gradient(110deg, rgba(66,165,255,.2), rgba(7,13,25,.9) 58%);
+          border-color: rgba(66,165,255,.34);
+        }
+        .league-ucl .pitchShell { border-color: rgba(66,165,255,.4); }
+        @media (max-width: 1050px) {
+          .mainGrid { grid-template-columns: minmax(0,1fr) 300px; }
+          .pitch { min-height: 580px; }
+          .benchGrid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+        }
+        @media (max-width: 820px) {
+          .resultsPage { padding: 12px; }
+          .pageHeader { min-height: 110px; padding: 18px; border-radius: 14px; }
+          .pageHeader h1 { font-size: clamp(34px, 9vw, 48px); }
+          .mainGrid { display: flex; flex-direction: column; gap: 18px; }
+          .rightColumn { display: flex; width: 100%; }
+          .leftColumn { width: 100%; }
+          .summary { order: 0; width: 100%; }
+          .leftColumn { order: 1; }
+          .rightColumn > .rankingSection { order: 2; }
+          .rightColumn > .topPerformersSection { order: 3; }
+          .rightColumn > .otherUsersSection { order: 4; }
+          .pitch { min-height: clamp(470px, 135vw, 600px); }
+          .matchesGrid { grid-template-columns: 1fr; }
+          .benchGrid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+          .otherUsersRows { max-height: 380px; }
+        }
+        @media (max-width: 480px) {
+          .pageHeader { align-items: flex-start; }
+          .headerRound { min-width: 0; padding: 9px 10px; font-size: 10px; }
+          .benchGrid, .keyPlayersGrid { grid-template-columns: 1fr; }
+          .pitch { min-height: 490px; }
+          .formation { inset: 18px 6px; }
+          .playerChip { width: clamp(62px, 18vw, 78px); }
         }
 
         @media (max-width: 420px) {
