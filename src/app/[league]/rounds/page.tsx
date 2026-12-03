@@ -98,8 +98,8 @@ export default function RoundsPage() {
 
       const fixtureIds = (fixturesData || []).map(f => f.id);
       const roundHasStarted = Boolean(currentGwObj?.is_finished || deadlinePassed || (fixturesData || []).some((m: any) =>
-        ['1H', 'HT', '2H', 'ET', 'P', 'FT', 'finished', 'live'].includes(String(m.status || '').toLowerCase()) ||
-        m.home_score !== null || m.away_score !== null
+        ['1h', 'ht', '2h', 'et', 'p', 'ft', 'finished', 'live'].includes(String(m.status || '').toLowerCase()) ||
+        m.home_score != null || m.away_score != null
       ));
       
       // Собираем ID команд из матчей для названий
