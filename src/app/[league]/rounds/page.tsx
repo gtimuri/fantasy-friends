@@ -146,7 +146,7 @@ export default function RoundsPage() {
       let allSquadsData: any[] = [];
       let profilesMap = new Map<string, string>();
 
-      if (currentGwObj?.is_finished || isLiveOrFinished) {
+      if (roundHasStarted) {
         const { data: squadsList } = await supabase
           .from('user_squads')
           .select('*')
@@ -260,7 +260,10 @@ export default function RoundsPage() {
   const now = new Date();
   const deadlineTime = currentGwObj?.deadline_time ? new Date(currentGwObj.deadline_time) : null;
   const isFinished = currentGwObj?.is_finished || false;
-  const isLiveOrFinished = deadlineTime ? now >= deadlineTime : false;
+  const isLiveOrFinished = Boolean(isFinished || (deadlineTime && now >= deadlineTime) || (roundData?.matches || []).some((m: any) =>
+    ['1h', 'ht', '2h', 'et', 'p', 'ft', 'finished', 'live'].includes(String(m.status || '').toLowerCase()) ||
+    m.home_score != null || m.away_score != null
+  ));
   const status = isFinished ? 'finished' : (isLiveOrFinished ? 'live' : 'upcoming');
 
   // 3. ADAPTER
