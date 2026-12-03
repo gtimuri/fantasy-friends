@@ -343,12 +343,12 @@ export default function RoundsPage() {
       return sq.secret_event_success ? 2 : 0;
     };
 
-    const ranking = allSquads.map((sq: any) => {
+    const ranking = allSquads.map((sq: any, squadIndex: number) => {
       const isCurrent = sq.user_id === currentUser.id;
       const eventPts = getEventPoints(sq);
       const eventAlreadyIncludedInSquadPoints = leagueConfig.slug === 'epl' && Number(selectedGwId) === 11;
       const total = (sq.total_points || 0) + (sq.prediction_points || 0) + (eventAlreadyIncludedInSquadPoints ? 0 : eventPts);
-      const nick = isCurrent ? 'Вы' : (profilesMap.get(sq.user_id) || 'Участник');
+      const nick = isCurrent ? 'Вы' : (profilesMap.get(sq.user_id) || `Участник ${squadIndex + 1}`);
       
       return {
         nickname: nick,
@@ -415,7 +415,7 @@ export default function RoundsPage() {
         name: currentGwObj?.name || 'Тур',
         status: status,
         dateLabel: currentGwObj?.deadline_time ? new Date(currentGwObj.deadline_time).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }) : '',
-        matchesFinished: matches.filter((m: any) => m.status === 'FT' || m.status === 'finished').length,
+        matchesFinished: matches.filter((m: any) => ['ft', 'finished', 'match finished'].includes(String(m.status || '').toLowerCase())).length,
         matchesTotal: matches.length
       },
       manager: {
@@ -452,7 +452,7 @@ export default function RoundsPage() {
         total: r.total,
         currentUser: r.currentUser
       })),
-      playedMatches: matches.map((m: any) => {
+      playedMatches: matches.filter((m: any) => ['ft', 'finished', 'match finished'].includes(String(m.status || '').toLowerCase())).map((m: any) => {
         const timeStr = m.start_time ? new Date(m.start_time).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '';
         return {
           home: getRussianTeamName(m.home_team_id, matchTeamsMap.get(m.home_team_id) || 'Хозяева'),
