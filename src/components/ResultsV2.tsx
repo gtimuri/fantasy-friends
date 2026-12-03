@@ -15,7 +15,7 @@ const supabase = createClient(
 
 // --- ВСТРОЕННЫЕ ТИПЫ ---
 export type ResultsLeague = 'epl' | 'ucl';
-export type ResultsRoundStatus = 'finished' | 'live';
+export type ResultsRoundStatus = 'finished' | 'live' | 'upcoming';
 export type ResultsPosition = 'G' | 'GK' | 'D' | 'DEF' | 'M' | 'MID' | 'F' | 'FWD';
 
 export interface ResultsPlayer {
@@ -62,6 +62,7 @@ export interface ResultsManager {
 
 export interface ResultsRound {
   id: number;
+  fixtureRound?: number;
   name: string;
   status: ResultsRoundStatus;
   dateLabel: string;
@@ -497,6 +498,7 @@ function ResultsPitch({ players, onPlayerClick }: { players: ResultsPlayer[]; on
 function RoundSummary({ fixture, selectedSnapshot }: { fixture: ResultsFixture; selectedSnapshot?: NonNullable<ResultsFixture['participantSquads']>[string]; }) {
   const { manager, round, uiRules } = fixture;
   const isLive = round.status === 'live';
+  const isUpcoming = round.status === 'upcoming';
   const isCurrentUser = !selectedSnapshot || selectedSnapshot.nickname === fixture.manager.nickname;
   const nickname = selectedSnapshot?.nickname ?? manager.nickname;
   const totalPoints = selectedSnapshot?.totalPoints ?? manager.totalPoints;
@@ -507,7 +509,7 @@ function RoundSummary({ fixture, selectedSnapshot }: { fixture: ResultsFixture; 
 
   return (
     <aside className="summary">
-      <div className="summaryEyebrow"><span>{fixture.league === 'epl' ? 'АПЛ' : 'ЛЧ'}</span><span className={`status ${isLive ? 'live' : 'finished'}`}>{isLive ? 'LIVE' : 'ЗАВЕРШЁН'}</span></div>
+      <div className="summaryEyebrow"><span>{fixture.league === 'epl' ? 'АПЛ' : 'ЛЧ'}</span><span className={`status ${isLive ? 'live' : isUpcoming ? 'upcoming' : 'finished'}`}>{isLive ? 'LIVE' : isUpcoming ? 'СКОРО' : 'ЗАВЕРШЁН'}</span></div>
       <div className="roundBlock">
         <div><p className="roundName">{round.name}</p><p className="roundDate">{round.dateLabel}</p></div>
         <div className="matchesProgress"><strong>{round.matchesFinished}/{round.matchesTotal}</strong><span>матчей</span></div>
@@ -540,6 +542,10 @@ function RoundSummary({ fixture, selectedSnapshot }: { fixture: ResultsFixture; 
 
 export default function ResultsV2({ fixture }: ResultsV2Props) {
   const [selectedNickname, setSelectedNickname] = useState(fixture.manager.nickname);
+
+  useEffect(() => {
+    setSelectedNickname(fixture.manager.nickname);
+  }, [fixture.manager.nickname, fixture.round.id]);
   const [selectedCardPlayer, setSelectedCardPlayer] = useState<ResultsPlayer | null>(null);
   const [fullPlayerData, setFullPlayerData] = useState<any>(null);
 
@@ -551,10 +557,7 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
     async function fetchTopOverall() {
       const leagueConfig = getLeagueConfig(fixture.league);
       
-      // КОСТЫЛЬ ДЛЯ ЛЧ: Если ID тура > 100 (например, 101), превращаем его в реальный тур (1)
-      const actualRound = fixture.league === 'ucl' && fixture.round.id > 100 
-        ? fixture.round.id % 100 
-        : fixture.round.id;
+      const actualRound = fixture.round.fixtureRound ?? fixture.round.id;
 
       // 1. Ищем ID матчей (fixtures) для текущего тура
       const { data: roundFixtures } = await supabase
@@ -1844,6 +1847,11 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
         .status.finished {
           background: rgba(255, 255, 255, 0.08);
           color: #c3ccc7;
+        }
+
+        .status.upcoming {
+          background: rgba(255, 255, 255, 0.07);
+          color: #b6c2bc;
         }
 
         .status.live {
