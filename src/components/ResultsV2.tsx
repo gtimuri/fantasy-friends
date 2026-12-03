@@ -2721,13 +2721,12 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
           .pageHeader { min-height: 110px; padding: 18px; border-radius: 14px; }
           .pageHeader h1 { font-size: clamp(34px, 9vw, 48px); }
           .mainGrid { display: flex; flex-direction: column; gap: 18px; }
-          .rightColumn { display: flex; width: 100%; }
-          .leftColumn { width: 100%; }
+          .rightColumn { display: contents; }
+          .leftColumn { width: 100%; order: 1; }
           .summary { order: 0; width: 100%; }
-          .leftColumn { order: 1; }
-          .rightColumn > .rankingSection { order: 2; }
-          .rightColumn > .topPerformersSection { order: 3; }
-          .rightColumn > .otherUsersSection { order: 4; }
+          .rankingSection { order: 2; width: 100%; }
+          .topPerformersSection { order: 3; width: 100%; }
+          .otherUsersSection { order: 4; width: 100%; }
           .pitch { min-height: clamp(470px, 135vw, 600px); }
           .matchesGrid { grid-template-columns: 1fr; }
           .benchGrid { grid-template-columns: repeat(2,minmax(0,1fr)); }
