@@ -46,7 +46,6 @@ export default function RoundsPage() {
         .from('gameweeks')
         .select('*')
         .order('id', { ascending: true })
-        .limit(12);
 
       if (leagueConfig.slug === 'ucl') {
         gameweeksQuery = gameweeksQuery.eq('league', 'ucl');
