@@ -45,8 +45,7 @@ export default function RoundsPage() {
       let gameweeksQuery = supabase
         .from('gameweeks')
         .select('*')
-        .order('id', { ascending: true })
-        .limit(12);
+        .order('id', { ascending: true });
 
       if (leagueConfig.slug === 'ucl') {
         gameweeksQuery = gameweeksQuery.eq('league', 'ucl');
@@ -61,8 +60,7 @@ export default function RoundsPage() {
           .from('gameweeks')
           .select('*')
           .eq('league', leagueConfig.slug)
-          .order('id', { ascending: true })
-          .limit(12);
+          .order('id', { ascending: true });
         data = fallbackQuery.data;
       }
 
