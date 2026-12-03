@@ -278,7 +278,7 @@ function RoundTopPerformers({ players, onPlayerClick }: { players: ResultsPlayer
   if (!players || !players.length) return null;
 
   return (
-    <section className="rankingSection mt-4">
+    <section className="rankingSection topPerformersSection mt-4">
       <div className="rankingSectionHeader">
         <div><span className="sectionEyebrow">Герои тура</span></div>
       </div>
@@ -2142,6 +2142,348 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
 
           .playerMeta strong {
             font-size: 11px;
+          }
+        }
+
+        /* Results redesign: editorial matchday layout */
+        .resultsPage {
+          width: 100%;
+          max-width: none;
+          padding: clamp(18px, 2.8vw, 42px);
+          background:
+            radial-gradient(ellipse at 82% 4%, rgba(var(--accent-rgb), 0.10), transparent 34rem),
+            linear-gradient(180deg, #090e0d 0%, #06090b 52%, #080c10 100%);
+        }
+
+        .league-ucl {
+          background:
+            radial-gradient(ellipse at 82% 4%, rgba(66, 165, 255, 0.16), transparent 36rem),
+            linear-gradient(180deg, #080f1c 0%, #060a14 55%, #080d18 100%);
+        }
+
+        .pageHeader {
+          position: relative;
+          overflow: hidden;
+          min-height: 132px;
+          padding: clamp(20px, 2.4vw, 32px);
+          margin-bottom: 22px;
+          border: 1px solid rgba(var(--accent-rgb), 0.24);
+          border-radius: 24px;
+          background:
+            linear-gradient(105deg, rgba(var(--accent-rgb), 0.12), rgba(11, 17, 18, 0.86) 52%, rgba(11, 17, 18, 0.45)),
+            #0b1112;
+          box-shadow: 0 22px 65px rgba(0,0,0,0.22);
+        }
+
+        .pageHeader::after {
+          content: '';
+          position: absolute;
+          right: -42px;
+          top: -110px;
+          width: 310px;
+          height: 310px;
+          border: 1px solid rgba(var(--accent-rgb), 0.16);
+          border-radius: 50%;
+          box-shadow: 0 0 0 28px rgba(var(--accent-rgb), 0.025), 0 0 0 58px rgba(var(--accent-rgb), 0.018);
+          pointer-events: none;
+        }
+
+        .pageHeader > div,
+        .headerRound {
+          position: relative;
+          z-index: 1;
+        }
+
+        .pageHeader h1 {
+          font-size: clamp(34px, 4.2vw, 60px);
+          letter-spacing: -0.055em;
+        }
+
+        .headerRound {
+          padding: 11px 15px;
+          border: 1px solid rgba(var(--accent-rgb), 0.24);
+          border-radius: 14px;
+          background: rgba(3, 8, 10, 0.42);
+          font-weight: 750;
+        }
+
+        .headerRound strong {
+          color: var(--accent);
+        }
+
+        .mainGrid {
+          align-items: stretch;
+          grid-template-columns: minmax(0, 1fr) minmax(320px, 370px);
+          gap: clamp(16px, 2vw, 26px);
+        }
+
+        .leftColumn,
+        .rightColumn {
+          gap: 18px;
+        }
+
+        .rightColumn {
+          height: 100%;
+        }
+
+        .selectedSquadBar {
+          padding: 13px 18px;
+          border: 0;
+          border-left: 3px solid var(--accent);
+          border-radius: 0 12px 12px 0;
+          background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.10), rgba(255,255,255,0.018) 72%, transparent);
+        }
+
+        .pitchShell {
+          padding: 10px;
+          border-radius: 24px;
+          border-color: rgba(var(--accent-rgb), 0.22);
+          background: linear-gradient(145deg, rgba(var(--accent-rgb), 0.055), rgba(255,255,255,0.018));
+          box-shadow: 0 26px 70px rgba(0,0,0,0.28);
+        }
+
+        .league-epl .pitch {
+          background:
+            radial-gradient(ellipse at 50% 50%, rgba(0, 230, 118, 0.11), transparent 62%),
+            linear-gradient(90deg, rgba(255,255,255,0.026) 50%, transparent 50%),
+            linear-gradient(180deg, #12442b 0%, #0b3020 50%, #12442b 100%);
+        }
+
+        .league-ucl .pitch {
+          background:
+            radial-gradient(ellipse at 50% 50%, rgba(66,165,255,0.16), transparent 62%),
+            linear-gradient(90deg, rgba(255,255,255,0.026) 50%, transparent 50%),
+            linear-gradient(180deg, #12345f 0%, #0a2143 50%, #12345f 100%);
+        }
+
+        .summary {
+          position: relative;
+          overflow: hidden;
+          padding: 24px;
+          border-color: rgba(var(--accent-rgb), 0.22);
+          border-radius: 24px;
+          background:
+            linear-gradient(150deg, rgba(var(--accent-rgb), 0.075), transparent 48%),
+            #0b1114;
+          box-shadow: 0 24px 70px rgba(0,0,0,0.24);
+        }
+
+        .summary::before {
+          content: '';
+          position: absolute;
+          top: 0;
+          left: 24px;
+          right: 24px;
+          height: 2px;
+          background: linear-gradient(90deg, var(--accent), transparent);
+          opacity: 0.8;
+        }
+
+        .totalBlock {
+          border-radius: 18px;
+          background: linear-gradient(125deg, rgba(var(--accent-rgb), 0.16), rgba(var(--accent-rgb), 0.035));
+        }
+
+        .totalPoints {
+          font-size: clamp(62px, 6vw, 84px);
+          letter-spacing: -0.075em;
+        }
+
+        .rankingSection,
+        .benchSection,
+        .keyPlayersSection,
+        .matchesSection {
+          border-radius: 20px;
+          border-color: rgba(255,255,255,0.075);
+          background: linear-gradient(160deg, rgba(255,255,255,0.035), rgba(255,255,255,0.012));
+        }
+
+        .rankingSection {
+          padding: 18px;
+        }
+
+        .rankingSectionHeader {
+          padding-bottom: 12px;
+          border-bottom: 1px solid rgba(255,255,255,0.07);
+        }
+
+        .rankingSectionHeader strong,
+        .sectionHeading strong,
+        .benchHeader strong {
+          letter-spacing: -0.025em;
+        }
+
+        .rankingRows {
+          border: 0;
+          border-radius: 0;
+          background: transparent;
+        }
+
+        .rankingRow {
+          padding: 14px 10px;
+          border-top-color: rgba(255,255,255,0.065);
+        }
+
+        .rankingPlace {
+          font-variant-numeric: tabular-nums;
+        }
+
+        .rankingTotal {
+          font-size: 16px;
+          font-variant-numeric: tabular-nums;
+        }
+
+        .otherUsersSection {
+          margin-top: auto;
+          border-color: rgba(var(--accent-rgb), 0.22);
+          background:
+            linear-gradient(145deg, rgba(var(--accent-rgb), 0.085), rgba(255,255,255,0.012) 62%),
+            #0a1013;
+        }
+
+        .otherUsersRows {
+          border: 0;
+          background: transparent;
+        }
+
+        .benchCard,
+        .keyPlayerCard,
+        .matchCard {
+          border-color: rgba(var(--accent-rgb), 0.11);
+          background: rgba(5, 11, 13, 0.68);
+        }
+
+        .league-ucl .benchCard,
+        .league-ucl .keyPlayerCard,
+        .league-ucl .matchCard {
+          background: rgba(5, 12, 24, 0.72);
+        }
+
+        .league-ucl .otherUsersSection {
+          background:
+            linear-gradient(145deg, rgba(66,165,255,0.12), rgba(255,255,255,0.012) 62%),
+            #080f1c;
+        }
+
+        @media (max-width: 1050px) {
+          .mainGrid {
+            grid-template-columns: minmax(0, 1fr) 320px;
+          }
+        }
+
+        @media (max-width: 820px) {
+          .resultsPage {
+            padding: 12px;
+            border-radius: 16px 16px 0 0;
+          }
+
+          .pageHeader {
+            min-height: 108px;
+            padding: 17px;
+            border-radius: 18px;
+          }
+
+          .pageHeader::after {
+            right: -160px;
+            top: -145px;
+          }
+
+          .headerRound {
+            padding: 8px 10px;
+            border-radius: 11px;
+          }
+
+          .mainGrid {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+          }
+
+          .rightColumn {
+            display: contents;
+          }
+
+          .summary {
+            order: -2;
+            width: 100%;
+            padding: 19px;
+          }
+
+          .leftColumn {
+            order: 0;
+            width: 100%;
+          }
+
+          .rankingSection {
+            order: 1;
+            width: 100%;
+          }
+
+          .topPerformersSection {
+            order: 2;
+          }
+
+          .otherUsersSection {
+            order: 3;
+            margin-top: 0;
+          }
+
+          .pitchShell {
+            padding: 7px;
+            border-radius: 18px;
+          }
+
+          .pitch {
+            min-height: clamp(500px, 150vw, 620px);
+            border-radius: 14px;
+          }
+
+          .summaryGrid {
+            gap: 8px;
+          }
+
+          .summaryStat {
+            padding: 11px;
+          }
+
+          .totalBlock {
+            padding: 18px;
+          }
+
+          .totalPoints {
+            font-size: clamp(58px, 17vw, 76px);
+          }
+
+          .otherUsersRows {
+            max-height: 360px;
+          }
+        }
+
+        @media (max-width: 420px) {
+          .pageHeader {
+            gap: 10px;
+          }
+
+          .pageHeader h1 {
+            font-size: 29px;
+          }
+
+          .headerRound {
+            font-size: 10px;
+          }
+
+          .summaryGrid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+
+          .rankingRow {
+            grid-template-columns: 24px minmax(0, 1fr) auto;
+            gap: 7px;
+            padding: 12px 7px;
+          }
+
+          .rankingNameLine strong {
+            font-size: 10px;
           }
         }
       `}</style>
