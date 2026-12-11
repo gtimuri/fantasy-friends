@@ -290,7 +290,7 @@ function RoundTopPerformers({ players, onPlayerClick }: { players: ResultsPlayer
             className="rankingRow" 
             onClick={() => onPlayerClick?.(player)}
           >
-            <span className="rankingPlace" style={{ color: '#00e676' }}>{index + 1}</span>
+            <span className="rankingPlace" style={{ color: 'var(--accent)' }}>{index + 1}</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
               <img 
                 src={`/players/${player.id}.png`} 
@@ -408,19 +408,59 @@ function RoundMatches({ matches }: { matches: ResultsPlayedMatch[] }) {
 }
 
 function RoundRanking({ fixture, selectedNickname, onSelectNickname }: { fixture: ResultsFixture; selectedNickname: string; onSelectNickname: (nickname: string) => void; }) {
+  const topRows = fixture.ranking.slice(0, 5);
+  const currentUserRow = fixture.ranking.find((row) => row.currentUser);
+  const visibleRows = currentUserRow && !topRows.some((row) => row.currentUser)
+    ? [...topRows, currentUserRow]
+    : topRows;
+
   return (
     <section className="rankingSection">
       <div className="rankingSectionHeader">
-        <div><span className="sectionEyebrow">Рейтинг тура</span><strong>{fixture.uiRules?.rankingTitle ?? 'Участники'}</strong></div>
+        <div><span className="sectionEyebrow">Рейтинг тура</span><strong>{fixture.uiRules?.rankingTitle ?? 'Топ участников'}</strong></div>
         <span className="rankingCount">{fixture.manager.participants}</span>
       </div>
       <div className="rankingRows">
-        {fixture.ranking.map((row) => (
+        {visibleRows.map((row) => (
           <button type="button" key={`${row.rank}-${row.nickname}`} className={`rankingRow${row.currentUser ? ' current' : ''}${selectedNickname === row.nickname ? ' selected' : ''}`} onClick={() => onSelectNickname(row.nickname)}>
             <span className="rankingPlace">{row.rank}</span>
             <span className="rankingName">
               <span className="rankingNameLine"><strong>{row.nickname}</strong>{row.currentUser ? <small>Вы</small> : null}</span>
               <span className="rankingMeta">{formatPoints(row.squad)} состав · {formatPoints(row.predictions)} предикты {row.event !== null && row.event !== 0 ? ` · ${formatSignedPoints(row.event)} ивент` : ''}</span>
+            </span>
+            <strong className="rankingTotal">{formatPoints(row.total)}</strong>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function RoundOtherUsers({ fixture, selectedNickname, onSelectNickname }: { fixture: ResultsFixture; selectedNickname: string; onSelectNickname: (nickname: string) => void; }) {
+  const otherRows = fixture.ranking.filter((row) => !row.currentUser && row.rank > 5);
+  if (!otherRows.length) return null;
+
+  return (
+    <section className="rankingSection otherUsersSection">
+      <div className="rankingSectionHeader">
+        <div>
+          <span className="sectionEyebrow">Остальные менеджеры</span>
+          <strong>Другие пользователи</strong>
+        </div>
+        <span className="rankingCount">{otherRows.length}</span>
+      </div>
+      <div className="rankingRows otherUsersRows">
+        {otherRows.map((row) => (
+          <button
+            type="button"
+            key={`other-${row.rank}-${row.nickname}`}
+            className={`rankingRow${selectedNickname === row.nickname ? ' selected' : ''}`}
+            onClick={() => onSelectNickname(row.nickname)}
+          >
+            <span className="rankingPlace">{row.rank}</span>
+            <span className="rankingName">
+              <span className="rankingNameLine"><strong>{row.nickname}</strong></span>
+              <span className="rankingMeta">{formatPoints(row.squad)} состав · {formatPoints(row.predictions)} предикты</span>
             </span>
             <strong className="rankingTotal">{formatPoints(row.total)}</strong>
           </button>
@@ -730,7 +770,7 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
     : null;
 
   return (
-    <main className="resultsPage">
+    <main className={`resultsPage league-${fixture.league}`}>
       <header className="pageHeader">
         <div>
           <p className="eyebrow">Fantasy & Friends</p>
@@ -798,6 +838,11 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
             players={topOverallPlayers}
             onPlayerClick={setSelectedCardPlayer}
           />
+          <RoundOtherUsers
+            fixture={fixture}
+            selectedNickname={selectedNickname}
+            onSelectNickname={setSelectedNickname}
+          />
         </div>
       </div>
 
@@ -844,13 +889,7 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
 
         body {
           margin: 0;
-          background:
-            radial-gradient(
-              circle at 20% 0%,
-              rgba(0, 230, 118, 0.09),
-              transparent 34rem
-            ),
-            #080b0a;
+          background: #05080a;
           color: #f6f7f6;
         }
           
@@ -897,8 +936,15 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
         }
 
         .resultsPage {
+          --accent: #00e676;
+          --accent-rgb: 0, 230, 118;
+          --accent-soft: rgba(0, 230, 118, 0.1);
           min-height: 100vh;
           padding: 34px;
+          border-radius: 30px 30px 0 0;
+          background:
+            radial-gradient(ellipse at 12% 0%, rgba(var(--accent-rgb), 0.13), transparent 34rem),
+            linear-gradient(180deg, rgba(7, 14, 12, 0.96), rgba(4, 8, 10, 0.98));
           font-family:
             Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
             'Segoe UI', sans-serif;
@@ -913,9 +959,18 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
           gap: 24px;
         }
 
+        .league-ucl {
+          --accent: #42a5ff;
+          --accent-rgb: 66, 165, 255;
+          --accent-soft: rgba(66, 165, 255, 0.12);
+          background:
+            radial-gradient(ellipse at 12% 0%, rgba(var(--accent-rgb), 0.16), transparent 34rem),
+            linear-gradient(180deg, rgba(5, 11, 24, 0.97), rgba(3, 7, 17, 0.99));
+        }
+
         .eyebrow {
           margin: 0 0 7px;
-          color: #00e676;
+          color: var(--accent);
           font-size: 12px;
           font-weight: 800;
           letter-spacing: 0.16em;
@@ -946,9 +1001,64 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
           width: min(1500px, 100%);
           margin: 0 auto;
           display: grid;
-          grid-template-columns: minmax(0, 1fr) 430px;
-          gap: 22px;
+          grid-template-columns: minmax(0, 1fr) 390px;
+          gap: 20px;
           align-items: start;
+        }
+
+        .pageHeader {
+          padding: 20px 22px;
+          border: 1px solid rgba(var(--accent-rgb), 0.2);
+          border-radius: 22px;
+          background: linear-gradient(110deg, rgba(var(--accent-rgb), 0.09), rgba(255,255,255,0.018) 58%, transparent);
+        }
+
+        .otherUsersSection {
+          border-color: rgba(var(--accent-rgb), 0.2);
+          background:
+            linear-gradient(155deg, rgba(var(--accent-rgb), 0.075), rgba(255,255,255,0.012) 62%),
+            #080e12;
+        }
+
+        .otherUsersRows {
+          max-height: 390px;
+          overflow-y: auto;
+          scrollbar-width: thin;
+        }
+
+        .league-ucl .rankingSection,
+        .league-ucl .summary,
+        .league-ucl .benchSection,
+        .league-ucl .keyPlayersSection,
+        .league-ucl .matchesSection,
+        .league-ucl .pitchShell {
+          border-color: rgba(var(--accent-rgb), 0.18);
+        }
+
+        .league-ucl .pitch {
+          background:
+            radial-gradient(ellipse at 50% 50%, rgba(66,165,255,0.12), transparent 60%),
+            linear-gradient(90deg, rgba(255,255,255,0.025) 50%, transparent 50%),
+            linear-gradient(180deg, #102d54 0%, #0b2142 48%, #102d54 100%);
+        }
+
+        .league-ucl .playerBadge {
+          background: linear-gradient(145deg, rgba(var(--accent-rgb), 0.2), rgba(255,255,255,0.035));
+        }
+
+        .league-ucl .shirtIcon {
+          background: #10233e;
+        }
+
+        .league-ucl .totalBlock {
+          border-color: rgba(var(--accent-rgb), 0.22);
+          background: rgba(var(--accent-rgb), 0.075);
+        }
+
+        .league-ucl .rankingRow.current,
+        .league-ucl .rankingRow.selected {
+          background: rgba(var(--accent-rgb), 0.1);
+          box-shadow: inset 3px 0 0 var(--accent), inset 0 0 0 1px rgba(var(--accent-rgb), 0.16);
         }
 
         .leftColumn {
@@ -978,7 +1088,7 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
         }
 
         .selectedSquadBar strong {
-          color: #00e676;
+          color: var(--accent);
           font-size: 13px;
         }
 
@@ -1023,7 +1133,7 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
         }
 
         .benchContributionLabel {
-          color: #00e676;
+          color: var(--accent);
           font-size: 11px;
           font-weight: 800;
         }
@@ -1054,7 +1164,7 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
 
         .benchCard:hover {
           transform: translateY(-2px);
-          border-color: rgba(0, 230, 118, 0.35);
+          border-color: rgba(var(--accent-rgb), 0.35);
         }
 
         .benchPosition {
@@ -1108,7 +1218,7 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
         }
 
         .benchPoints strong {
-          color: #00e676;
+          color: var(--accent);
           font-size: 8px;
           white-space: nowrap;
         }
@@ -1185,7 +1295,7 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
         }
 
         .keyPlayerValue {
-          color: #00e676;
+          color: var(--accent);
           font-size: 11px;
           font-weight: 800;
         }
@@ -1258,7 +1368,7 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
 
         .matchScore {
           align-self: center;
-          color: #00e676;
+          color: var(--accent);
           font-size: 17px;
           white-space: nowrap;
         }
@@ -1348,15 +1458,15 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
         }
 
         .rankingRow.current {
-          background: rgba(0, 230, 118, 0.065);
-          box-shadow: inset 3px 0 0 #00e676;
+          background: rgba(var(--accent-rgb), 0.065);
+          box-shadow: inset 3px 0 0 var(--accent);
         }
 
         .rankingRow.selected {
-          background: rgba(0, 230, 118, 0.1);
+          background: rgba(var(--accent-rgb), 0.1);
           box-shadow:
-            inset 3px 0 0 #00e676,
-            inset 0 0 0 1px rgba(0, 230, 118, 0.14);
+            inset 3px 0 0 var(--accent),
+            inset 0 0 0 1px rgba(var(--accent-rgb), 0.14);
         }
 
         .rankingPlace {
@@ -1393,7 +1503,7 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
           padding: 3px 6px;
           border-radius: 999px;
           color: #07100d;
-          background: #00e676;
+          background: var(--accent);
           font-size: 7px;
           font-weight: 900;
           text-transform: uppercase;
@@ -1409,7 +1519,7 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
         }
 
         .rankingTotal {
-          color: #00e676;
+          color: var(--accent);
           font-size: 14px;
           text-align: right;
         }
@@ -1547,7 +1657,7 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
           transform: translateY(-3px);
           box-shadow:
             0 15px 34px rgba(0, 0, 0, 0.34),
-            0 0 0 1px rgba(0, 230, 118, 0.42);
+            0 0 0 1px rgba(var(--accent-rgb), 0.42);
         }
 
         .playerBadge {
@@ -1560,7 +1670,7 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
           border-radius: 15px 15px 0 0;
           background: linear-gradient(
             145deg,
-            rgba(0, 230, 118, 0.18),
+            rgba(var(--accent-rgb), 0.18),
             rgba(255, 255, 255, 0.035)
           );
           overflow: hidden; 
@@ -1652,7 +1762,7 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
 
         .captain {
           right: -6px; 
-          background: #00e676;
+          background: var(--accent);
           color: #07100d;
         }
 
@@ -1691,7 +1801,7 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
 
         .playerMeta strong {
           flex: none;
-          color: #00e676;
+          color: var(--accent);
           font-size: 13px;
         }
 
@@ -1723,7 +1833,7 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
         }
 
         .summaryEyebrow {
-          color: #00e676;
+          color: var(--accent);
           font-size: 12px;
           font-weight: 900;
           letter-spacing: 0.12em;
@@ -1742,8 +1852,8 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
         }
 
         .status.live {
-          background: rgba(0, 230, 118, 0.14);
-          color: #00e676;
+          background: rgba(var(--accent-rgb), 0.14);
+          color: var(--accent);
         }
 
         .roundBlock {
@@ -1796,9 +1906,9 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
 
         .totalBlock {
           padding: 22px;
-          border: 1px solid rgba(0, 230, 118, 0.17);
+          border: 1px solid rgba(var(--accent-rgb), 0.17);
           border-radius: 20px;
-          background: rgba(0, 230, 118, 0.055);
+          background: rgba(var(--accent-rgb), 0.055);
         }
 
         .totalPoints {
@@ -1857,7 +1967,7 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
         }
 
         .breakdownHeader strong {
-          color: #00e676;
+          color: var(--accent);
           font-size: 18px;
         }
 
@@ -1879,10 +1989,10 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
         .provisional {
           margin-top: auto;
           padding: 12px 14px;
-          border: 1px solid rgba(0, 230, 118, 0.12);
+          border: 1px solid rgba(var(--accent-rgb), 0.12);
           border-radius: 12px;
           color: #91a29a;
-          background: rgba(0, 230, 118, 0.035);
+          background: rgba(var(--accent-rgb), 0.035);
           font-size: 11px;
           line-height: 1.5;
         }
@@ -1927,7 +2037,24 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
 
         @media (max-width: 820px) {
           .resultsPage {
-            padding: 18px;
+            padding: 14px;
+            border-radius: 18px 18px 0 0;
+          }
+
+          .pageHeader {
+            padding: 16px;
+            align-items: flex-start;
+          }
+
+          .pageHeader h1 {
+            font-size: clamp(28px, 8vw, 40px);
+          }
+
+          .headerRound {
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 4px;
+            font-size: 11px;
           }
 
           .mainGrid {
@@ -1948,6 +2075,14 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
 
           .rankingSection {
             order: 1;
+          }
+
+          .otherUsersSection {
+            order: 4;
+          }
+
+          .otherUsersRows {
+            max-height: 320px;
           }
 
           .pitch {

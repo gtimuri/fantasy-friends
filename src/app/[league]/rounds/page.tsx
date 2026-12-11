@@ -46,7 +46,6 @@ export default function RoundsPage() {
         .from('gameweeks')
         .select('*')
         .order('id', { ascending: true })
-        .limit(12);
 
       if (leagueConfig.slug === 'ucl') {
         gameweeksQuery = gameweeksQuery.eq('league', 'ucl');
@@ -61,8 +60,7 @@ export default function RoundsPage() {
           .from('gameweeks')
           .select('*')
           .eq('league', leagueConfig.slug)
-          .order('id', { ascending: true })
-          .limit(12);
+          .order('id', { ascending: true });
         data = fallbackQuery.data;
       }
 
@@ -85,7 +83,7 @@ export default function RoundsPage() {
       const gwNum = currentGwObj?.round || selectedGwId;
       const now = new Date();
       const deadlineTime = currentGwObj?.deadline_time ? new Date(currentGwObj.deadline_time) : null;
-      const isLiveOrFinished = deadlineTime ? now >= deadlineTime : false;
+      const deadlinePassed = deadlineTime ? now >= deadlineTime : false;
 
       // БЕЗОПАСНЫЙ ЗАПРОС МАТЧЕЙ (без сложных джоинов)
       const { data: fixturesData, error: fixturesErr } = await supabase
@@ -99,6 +97,10 @@ export default function RoundsPage() {
       }
 
       const fixtureIds = (fixturesData || []).map(f => f.id);
+      const roundHasStarted = Boolean(currentGwObj?.is_finished || deadlinePassed || (fixturesData || []).some((m: any) =>
+        ['1h', 'ht', '2h', 'et', 'p', 'ft', 'finished', 'live'].includes(String(m.status || '').toLowerCase()) ||
+        m.home_score != null || m.away_score != null
+      ));
       
       // Собираем ID команд из матчей для названий
       const matchTeamIds = new Set<number>();
@@ -130,7 +132,9 @@ export default function RoundsPage() {
         .maybeSingle();
 
       let sourceData = snapshotData;
-      if (!sourceData) {
+      // Текущий user_teams допустим только для текущего игрового тура.
+      // Для прошлых туров без user_squads нельзя подставлять нынешний состав как исторический.
+      if (!sourceData && currentGwObj?.is_current) {
         const { data: teamData } = await supabase
           .from('user_teams')
           .select('*')
@@ -142,7 +146,7 @@ export default function RoundsPage() {
       let allSquadsData: any[] = [];
       let profilesMap = new Map<string, string>();
 
-      if (currentGwObj?.is_finished || isLiveOrFinished) {
+      if (roundHasStarted) {
         const { data: squadsList } = await supabase
           .from('user_squads')
           .select('*')
@@ -256,8 +260,11 @@ export default function RoundsPage() {
   const now = new Date();
   const deadlineTime = currentGwObj?.deadline_time ? new Date(currentGwObj.deadline_time) : null;
   const isFinished = currentGwObj?.is_finished || false;
-  const isLiveOrFinished = deadlineTime ? now >= deadlineTime : false;
-  const status = isFinished ? 'finished' : (isLiveOrFinished ? 'live' : 'live');
+  const isLiveOrFinished = Boolean(isFinished || (deadlineTime && now >= deadlineTime) || (roundData?.matches || []).some((m: any) =>
+    ['1h', 'ht', '2h', 'et', 'p', 'ft', 'finished', 'live'].includes(String(m.status || '').toLowerCase()) ||
+    m.home_score != null || m.away_score != null
+  ));
+  const status = isFinished ? 'finished' : (isLiveOrFinished ? 'live' : 'upcoming');
 
   // 3. ADAPTER
   let fixtureData: any = null;
@@ -336,12 +343,12 @@ export default function RoundsPage() {
       return sq.secret_event_success ? 2 : 0;
     };
 
-    const ranking = allSquads.map((sq: any) => {
+    const ranking = allSquads.map((sq: any, squadIndex: number) => {
       const isCurrent = sq.user_id === currentUser.id;
       const eventPts = getEventPoints(sq);
       const eventAlreadyIncludedInSquadPoints = leagueConfig.slug === 'epl' && Number(selectedGwId) === 11;
       const total = (sq.total_points || 0) + (sq.prediction_points || 0) + (eventAlreadyIncludedInSquadPoints ? 0 : eventPts);
-      const nick = isCurrent ? 'Вы' : (profilesMap.get(sq.user_id) || `Менеджер ${String(sq.user_id).substring(0, 4)}`);
+      const nick = isCurrent ? 'Вы' : (profilesMap.get(sq.user_id) || `Участник ${squadIndex + 1}`);
       
       return {
         nickname: nick,
@@ -354,7 +361,7 @@ export default function RoundsPage() {
       };
     }).sort((a: any, b: any) => b.total - a.total).map((r: any, i: number) => ({ ...r, rank: i + 1 }));
 
-    const myRank = ranking.find((r: any) => r.currentUser)?.rank || 1;
+    const myRank = ranking.find((r: any) => r.currentUser)?.rank ?? undefined;
     const myNickname = ranking.find((r: any) => r.currentUser)?.nickname || 'Вы';
     const myEventPts = getEventPoints(sourceData);
 
@@ -404,11 +411,12 @@ export default function RoundsPage() {
       league: params?.league === 'ucl' ? 'ucl' : 'epl',
       round: {
         id: currentGwObj?.id || 1,
+        fixtureRound: Number(currentGwObj?.round ?? currentGwObj?.id ?? 1),
         name: currentGwObj?.name || 'Тур',
         status: status,
         dateLabel: currentGwObj?.deadline_time ? new Date(currentGwObj.deadline_time).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }) : '',
-        matchesFinished: matches.filter((m: any) => m.status === 'FT' || m.status === 'finished').length,
-        matchesTotal: matches.length || 10
+        matchesFinished: matches.filter((m: any) => ['ft', 'finished', 'match finished'].includes(String(m.status || '').toLowerCase())).length,
+        matchesTotal: matches.length
       },
       manager: {
         nickname: myNickname,
@@ -444,11 +452,11 @@ export default function RoundsPage() {
         total: r.total,
         currentUser: r.currentUser
       })),
-      playedMatches: matches.map((m: any) => {
+      playedMatches: matches.filter((m: any) => ['ft', 'finished', 'match finished'].includes(String(m.status || '').toLowerCase())).map((m: any) => {
         const timeStr = m.start_time ? new Date(m.start_time).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '';
         return {
-          home: matchTeamsMap.get(m.home_team_id) || 'Home',
-          away: matchTeamsMap.get(m.away_team_id) || 'Away',
+          home: getRussianTeamName(m.home_team_id, matchTeamsMap.get(m.home_team_id) || 'Хозяева'),
+          away: getRussianTeamName(m.away_team_id, matchTeamsMap.get(m.away_team_id) || 'Гости'),
           homeLogo: m.home_team_id ? getTeamLogoUrl(m.home_team_id) : undefined, // <-- Добавлено
           awayLogo: m.away_team_id ? getTeamLogoUrl(m.away_team_id) : undefined, // <-- Добавлено
           score: (m.home_score !== null && m.away_score !== null) ? `${m.home_score}–${m.away_score}` : timeStr,
