@@ -1,17 +1,13 @@
 'use client';
 
+import { supabase } from '@/lib/supabase';
 import { useEffect, useState, useMemo } from 'react';
-import { createClient } from '@supabase/supabase-js';
 import Loader from '@/components/ui/loader';
 import { getRussianTeamName, getTeamLogoUrl } from '@/lib/team-names';
 import { useParams } from 'next/navigation';
 import { getLeagueConfig } from '@/lib/league-config';
 import TournamentLeadersWidget from '@/components/TournamentLeadersWidget';
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
 
 interface Fixture {
   id: number;

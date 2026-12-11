@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { isCronAuthorized } from '@/lib/cron-auth';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -14,8 +15,7 @@ const apiOptions = {
 };
 
 export async function GET(request: Request) {
-  const token = new URL(request.url).searchParams.get('token');
-  if (token !== process.env.CRON_SECRET) {
+  if (!isCronAuthorized(request)) {
     return NextResponse.json({ error: 'Доступ запрещен' }, { status: 401 });
   }
 

@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic';
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { getRussianTeamName } from '@/lib/team-names';
+import { isCronAuthorized } from '@/lib/cron-auth';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -18,7 +19,10 @@ const apiOptions = {
   },
 };
 
-export async function GET() {
+export async function GET(request: Request) {
+   if (!isCronAuthorized(request)) {
+     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+   }
    try {
      const events: any[] = [];
      for (let round = 1; round <= 38; round++) {

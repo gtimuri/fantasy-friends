@@ -1,13 +1,9 @@
 'use client';
 
+import { supabase } from '@/lib/supabase';
 import { useEffect, useMemo, useState } from 'react';
-import { createClient } from '@supabase/supabase-js';
 import { useRouter, useSearchParams } from 'next/navigation';
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
 
 type LeagueKey = 'epl' | 'ucl';
 type LeaderboardMode = 'overall' | LeagueKey;

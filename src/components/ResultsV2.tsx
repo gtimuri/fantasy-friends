@@ -1,17 +1,13 @@
 'use client';
 
+import { supabase } from '@/lib/supabase';
 import { useState, useEffect } from 'react';
-import { createClient } from '@supabase/supabase-js';
 import EplPlayerCardV1 from '@/components/EplPlayerCardV1';
 import UclPlayerCardV1 from '@/components/UclPlayerCardV1';
 import { ScoringEngine } from '@/lib/scoring';
 import { getRussianTeamName } from '@/lib/team-names';
 import { getLeagueConfig } from '@/lib/league-config';
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
 
 // --- ВСТРОЕННЫЕ ТИПЫ ---
 export type ResultsLeague = 'epl' | 'ucl';

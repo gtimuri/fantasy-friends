@@ -1,8 +1,8 @@
 'use client';
 
+import { supabase } from '@/lib/supabase';
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { createClient } from '@supabase/supabase-js';
 import { 
   HelpCircle, 
   Search, 
@@ -15,11 +15,6 @@ import {
   Send
 } from 'lucide-react';
 
-// Инициализация Supabase
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
 
 interface FAQItem {
   id: string;

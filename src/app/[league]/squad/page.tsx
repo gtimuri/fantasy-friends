@@ -1,5 +1,6 @@
 'use client';
 
+import { supabase } from '@/lib/supabase';
 import PlayerAvatar from '@/components/PlayerAvatar';
 import PlayerCard from '@/components/PlayerCard';
 import UclPlayerCardV1 from '@/components/UclPlayerCardV1';
@@ -7,7 +8,6 @@ import EplPlayerCardV1 from '@/components/EplPlayerCardV1';
 import { UclPlayerRankingCompact, UclPlayerRankingModal } from '@/components/UclPlayerRankingV1';
 import { EplPlayerRankingCompact, EplPlayerRankingModal } from '@/components/EplPlayerRankingV1';
 import { useEffect, useState, useMemo, useId } from 'react';
-import { createClient } from '@supabase/supabase-js';
 import { useRouter, useParams } from 'next/navigation';
 import Loader from '@/components/ui/loader'; 
 import Rays from "@/components/ui/light-rays";
@@ -20,10 +20,6 @@ import { getLeagueConfig } from '@/lib/league-config';
 import SecretEventDoubleHit, { type SecretEventStage } from '@/components/SecretEventDoubleHit';
 import InterestingStatsWidget from '@/components/InterestingStatsWidget';
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
 
 interface Team {
   id: number;
@@ -347,6 +343,24 @@ function SquadInfoButton({ league }: { league?: string }) {
 
 export default function SquadPage() {
   const [isDeadlinePassed, setIsDeadlinePassed] = useState(false);
+  const [deadlineTime, setDeadlineTime] = useState<string | null>(null);
+
+  // Дедлайн пересчитывается постоянно: раньше он считался один раз при загрузке,
+  // и открытая в телефоне вкладка позволяла менять состав уже после дедлайна.
+  useEffect(() => {
+    if (!deadlineTime) return;
+    const deadlineMs = new Date(deadlineTime).getTime();
+    const check = () => setIsDeadlinePassed(Date.now() > deadlineMs);
+    check();
+    const id = setInterval(check, 15000);
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('focus', check);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('focus', check);
+    };
+  }, [deadlineTime]);
   const params = useParams();
   const league = params.league as string;
   const leagueConfig = getLeagueConfig(league);
@@ -580,6 +594,7 @@ export default function SquadPage() {
       if (gwData) {
         setCurrentGameweekId(activeGameweekId);
         setIsDeadlinePassed(new Date() > new Date(gwData.deadline_time));
+        setDeadlineTime(gwData.deadline_time);
 
         if (gwData.id > 1) {
           const { data: previousSquad } = await supabase
@@ -1155,6 +1170,19 @@ export default function SquadPage() {
     transfersOverride?: number,
   ) => {
     // Убираем блокировку сохранения для UCL, чтобы состав успешно сохранялся в базу
+
+    // Перепроверяем дедлайн по свежим данным из базы прямо перед сохранением
+    const { data: freshGw } = await supabase
+      .from('gameweeks')
+      .select('deadline_time')
+      .eq('id', currentGameweekId)
+      .maybeSingle();
+    if (freshGw?.deadline_time && Date.now() > new Date(freshGw.deadline_time).getTime()) {
+      setIsDeadlinePassed(true);
+      setIsTransferMode(false);
+      alert('Дедлайн тура уже прошёл, состав больше нельзя менять.');
+      return;
+    }
 
     const nextTransfersUsed = transfersOverride ?? (hasTransferLimit ? Math.max(transfersUsed, transferCount) : 0);
 

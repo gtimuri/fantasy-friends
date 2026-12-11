@@ -1,17 +1,13 @@
 'use client';
 
+import { supabase } from '@/lib/supabase';
 import { useEffect, useMemo, useState } from 'react';
-import { createClient } from '@supabase/supabase-js';
 import {
   Award, CalendarCheck, ChartNoAxesCombined, Check, ChevronRight, Crown,
   Eye, Flame, Gem, KeyRound, Layers, Medal, Route, Shield, Sparkles,
   Star, Swords, Telescope, Trophy, X,
 } from 'lucide-react';
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
 
 type Scope = 'epl' | 'ucl' | 'global';
 type Rarity = 'common' | 'rare' | 'epic' | 'legendary';

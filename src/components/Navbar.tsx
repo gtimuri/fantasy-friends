@@ -1,14 +1,10 @@
 'use client';
 
+import { supabase } from '@/lib/supabase';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, Suspense } from 'react';
-import { createClient } from '@supabase/supabase-js';
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
 
 type LeagueKey = 'epl' | 'ucl';
 type SectionKey = 'squad' | 'predictions' | 'rounds' | 'matches' | 'leagues';
