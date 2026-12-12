@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
@@ -18,6 +18,15 @@ export const metadata: Metadata = {
   title: "Fantasy Football",
   description: "Create your ultimate fantasy squad",
   referrer: "no-referrer",
+  appleWebApp: { capable: true, title: "F&F", statusBarStyle: "black-translucent" },
+  icons: { apple: "/pwa/apple-touch-icon.png" },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#030805",
 };
 
 export default function RootLayout({

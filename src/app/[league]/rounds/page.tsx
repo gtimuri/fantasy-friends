@@ -1,18 +1,14 @@
 'use client';
 
+import { supabase } from '@/lib/supabase';
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { createClient } from '@supabase/supabase-js';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import Loader from '@/components/ui/loader';
 import { getRussianTeamName, getTeamLogoUrl } from '@/lib/team-names';
 import { getLeagueConfig } from '@/lib/league-config';
 import ResultsV2 from '@/components/ResultsV2';
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
 
 interface Player {
   id: number;
@@ -45,11 +41,10 @@ export default function RoundsPage() {
       let gameweeksQuery = supabase
         .from('gameweeks')
         .select('*')
-        .order('id', { ascending: true })
-        .limit(12);
+        .order('id', { ascending: true });
 
       if (leagueConfig.slug === 'ucl') {
-        gameweeksQuery = gameweeksQuery.eq('league', 'ucl');
+        gameweeksQuery = gameweeksQuery.eq('league', 'ucl').limit(12);
       } else {
         gameweeksQuery = gameweeksQuery.or(`season_id.eq.${leagueConfig.seasonId},season_id.is.null`);
       }
@@ -57,13 +52,16 @@ export default function RoundsPage() {
       let { data } = await gameweeksQuery;
 
       if (!data || data.length === 0) {
-        const fallbackQuery = await supabase
+        let fallbackQuery = supabase
           .from('gameweeks')
           .select('*')
           .eq('league', leagueConfig.slug)
-          .order('id', { ascending: true })
-          .limit(12);
-        data = fallbackQuery.data;
+          .order('id', { ascending: true });
+        if (leagueConfig.slug === 'ucl') {
+          fallbackQuery = fallbackQuery.limit(12);
+        }
+        const fallbackResult = await fallbackQuery;
+        data = fallbackResult.data;
       }
 
       if (data && data.length > 0) {
