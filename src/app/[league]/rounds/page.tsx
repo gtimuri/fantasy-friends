@@ -1,18 +1,14 @@
 'use client';
 
+import { supabase } from '@/lib/supabase';
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { createClient } from '@supabase/supabase-js';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import Loader from '@/components/ui/loader';
 import { getRussianTeamName, getTeamLogoUrl } from '@/lib/team-names';
 import { getLeagueConfig } from '@/lib/league-config';
 import ResultsV2 from '@/components/ResultsV2';
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
 
 interface Player {
   id: number;

@@ -1,7 +1,7 @@
 'use client';
 
+import { supabase } from '@/lib/supabase';
 import { useEffect, useState, useRef } from 'react';
-import { createClient } from '@supabase/supabase-js';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import WelcomeScreen from '@/components/WelcomeScreen'; 
@@ -10,10 +10,6 @@ import AchievementsSection from '@/components/profile/AchievementsSection';
 import ManagerCareerSection from '@/components/profile/ManagerCareerSection';
 import RivalrySection from '@/components/profile/RivalrySection';
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
 
 const UserIcon = () => (
   <svg className="w-10 h-10 text-zinc-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -113,7 +109,7 @@ export default function ProfilePage() {
         .select('*')
         .order('name');
 
-      setProfile(profileData);
+      setProfile(profileData ? { ...profileData, email: profileData.email ?? session.user.email } : profileData);
       setNewNickname(profileData?.nickname || '');
       setNewFullName(profileData?.full_name || '');
       setNewAge(profileData?.age ? profileData.age.toString() : '');

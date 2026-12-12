@@ -1,13 +1,9 @@
 'use client';
 
+import { supabase } from '@/lib/supabase';
 import { useState, useEffect } from 'react';
-import { createClient } from '@supabase/supabase-js';
 import { Check, Loader2, Sparkles, Clock, X, Trophy } from 'lucide-react';
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-);
 
 const PLAYERS = [
   'Харри Кейн',
