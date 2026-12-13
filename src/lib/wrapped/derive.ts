@@ -45,7 +45,6 @@ export interface Title {
   id: string;
   name: string;
   desc: string;
-  icon: string;
   rarity: Rarity;
 }
 
@@ -65,37 +64,37 @@ const ranksOne = (u: WUser) => u.per_tour.filter((t) => t.rank === 1).length;
 
 const TITLE_DEFS: TitleDef[] = [
   {
-    id: 'iron-leader', name: 'Железный лидер', icon: '👑', rarity: 'legendary',
+    id: 'iron-leader', name: 'Железный лидер', rarity: 'legendary',
     desc: 'Дольше всех возглавлял таблицу',
     score: (u) => (ranksOne(u) >= 2 ? ranksOne(u) : null),
   },
   {
-    id: 'oracle', name: 'Оракул', icon: '🔮', rarity: 'legendary',
+    id: 'oracle', name: 'Оракул', rarity: 'legendary',
     desc: 'Самые точные прогнозы',
     score: (u) => (u.pred_answered >= 6 ? u.pred_correct / u.pred_answered : null),
   },
   {
-    id: 'peak', name: 'Рекордсмен тура', icon: '🚀', rarity: 'epic',
+    id: 'peak', name: 'Рекордсмен тура', rarity: 'epic',
     desc: 'Лучший результат за один тур',
     score: (u) => u.best,
   },
   {
-    id: 'captain', name: 'Повелитель повязки', icon: '🎖️', rarity: 'epic',
+    id: 'captain', name: 'Повелитель повязки', rarity: 'epic',
     desc: 'Больше всех очков с капитанов',
     score: (u) => u.cap_bonus,
   },
   {
-    id: 'swings', name: 'Эмоциональные качели', icon: '🎢', rarity: 'epic',
+    id: 'swings', name: 'Эмоциональные качели', rarity: 'epic',
     desc: 'Самый большой разброс между турами',
     score: (u) => u.best - u.worst,
   },
   {
-    id: 'steady', name: 'Король стабильности', icon: '🧘', rarity: 'rare',
+    id: 'steady', name: 'Король стабильности', rarity: 'rare',
     desc: 'Самые ровные результаты по турам',
     score: (u) => -u.stddev,
   },
   {
-    id: 'comeback', name: 'Камбэкер', icon: '📈', rarity: 'rare',
+    id: 'comeback', name: 'Камбэкер', rarity: 'rare',
     desc: 'Больше всех поднялся в таблице',
     score: (u) => {
       if (u.per_tour.length < 2) return null;
@@ -104,21 +103,21 @@ const TITLE_DEFS: TitleDef[] = [
     },
   },
   {
-    id: 'bench', name: 'Хозяин скамейки', icon: '🪑', rarity: 'rare',
+    id: 'bench', name: 'Хозяин скамейки', rarity: 'rare',
     desc: 'Запасные принесли больше всех очков',
     score: (u) => u.bench_counted,
   },
   {
-    id: 'sniper', name: 'Снайпер событий', icon: '🎯', rarity: 'rare',
+    id: 'sniper', name: 'Снайпер событий', rarity: 'rare',
     desc: 'Угадал секретные события',
     score: (u) => (u.event_success >= 1 ? u.event_success : null),
   },
 ];
 
 const FALLBACKS: Title[] = [
-  { id: 'dark-horse', name: 'Тёмная лошадка', icon: '🐎', rarity: 'common', desc: 'Ещё всё впереди' },
-  { id: 'fighter', name: 'Боец до конца', icon: '🛡️', rarity: 'common', desc: 'Не пропустил ни одного тура' },
-  { id: 'rookie', name: 'Участник Лиги', icon: '⚽', rarity: 'common', desc: 'Прошёл лиговую фазу' },
+  { id: 'dark-horse', name: 'Тёмная лошадка', rarity: 'common', desc: 'Ещё всё впереди' },
+  { id: 'fighter', name: 'Боец до конца', rarity: 'common', desc: 'Не пропустил ни одного тура' },
+  { id: 'rookie', name: 'Участник Лиги', rarity: 'common', desc: 'Прошёл лиговую фазу' },
 ];
 
 /** Каждому менеджеру достаётся один титул; редкие титулы раздаются первыми. */

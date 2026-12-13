@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { animate, motion } from 'framer-motion';
-import { Download, Share2 } from 'lucide-react';
+import { Crown, Download, Flame, Share2, Trophy } from 'lucide-react';
+import { Medal, TitleIcon } from './icons';
 import type { StorySlide } from './Stories';
 import type { WPlayer, WrappedData, WUser } from '@/lib/wrapped/types';
 import {
@@ -88,7 +89,9 @@ function PlayerPhoto({ player, size = 96 }: { player: WPlayer | null; size?: num
   const [failed, setFailed] = useState(false);
   if (!player || failed) {
     return (
-      <div className="flex items-center justify-center rounded-2xl bg-white/10 text-2xl" style={{ width: size, height: size }}>⚽</div>
+      <div className="flex items-center justify-center rounded-2xl bg-white/10" style={{ width: size, height: size }}>
+        <TitleIcon id="rookie" rarity="common" size={Math.round(size * 0.7)} />
+      </div>
     );
   }
   // eslint-disable-next-line @next/next/no-img-element
@@ -196,7 +199,12 @@ function FinalPlaceSlide({ data, me }: { data: WrappedData; me: WUser }) {
   const rank = lastRank(me) || idx + 1;
   const leader = sorted[0];
   const below = sorted[idx + 1];
-  const tagline = rank === 1 ? 'Ты возглавляешь Лигу 👑' : rank <= 3 ? 'Ты на подиуме 🏆' : 'Борьба ещё не окончена 💪';
+  const tagline =
+    rank === 1
+      ? { text: 'Ты возглавляешь Лигу', Icon: Crown }
+      : rank <= 3
+        ? { text: 'Ты на подиуме', Icon: Trophy }
+        : { text: 'Борьба ещё не окончена', Icon: Flame };
   return (
     <Frame bg="linear-gradient(165deg,#2a0a4a 0%,#6a1b9a 55%,#c2255c 100%)" glow="#ff4fa3">
       <Kicker>Итог лиговой фазы</Kicker>
@@ -211,7 +219,10 @@ function FinalPlaceSlide({ data, me }: { data: WrappedData; me: WUser }) {
           <p className="text-[36px] font-black leading-none">
             <CountUp to={me.total} decimals={1} delay={0.6} /> <span className="text-[22px] font-bold text-white/70">{pts(me.total)}</span>
           </p>
-          <p className="mt-2 text-lg font-semibold text-white/90">{tagline}</p>
+          <p className="mt-2 flex items-center gap-2 text-lg font-semibold text-white/90">
+            <tagline.Icon className="h-5 w-5 text-amber-300" />
+            {tagline.text}
+          </p>
         </Reveal>
         <Reveal delay={0.9} className="mt-8 space-y-2 text-[15px] text-white/85">
           {rank === 1 && sorted[1] ? (
@@ -399,13 +410,7 @@ function PredictionsSlide({ me }: { me: WUser }) {
 }
 
 function TitleBadge({ title, size = 52 }: { title: Title; size?: number }) {
-  const color = RARITY[title.rarity].color;
-  return (
-    <div className="flex shrink-0 items-center justify-center rounded-xl text-[26px]"
-      style={{ width: size, height: size, background: `linear-gradient(145deg, ${color}33, ${color}12)`, border: `1px solid ${color}88`, boxShadow: `0 0 18px ${color}33` }}>
-      {title.icon}
-    </div>
-  );
+  return <TitleIcon id={title.id} rarity={title.rarity} size={size} />;
 }
 
 function TitlesSlide({ data, me, titles }: { data: WrappedData; me: WUser; titles: Map<string, Title> }) {
@@ -442,7 +447,6 @@ function PodiumSlide({ data, me }: { data: WrappedData; me: WUser }) {
   const sorted = [...data.users].sort((a, b) => b.total - a.total);
   const order = [sorted[1], sorted[0], sorted[2]].filter(Boolean) as WUser[];
   const heights: Record<number, number> = { 0: 150, 1: 110, 2: 80 };
-  const medal = ['🥇', '🥈', '🥉'];
   return (
     <Frame bg="linear-gradient(170deg,#1a0f00 0%,#4a2f00 100%)" glow={GOLD}>
       <Kicker color={GOLD}>Подиум Лиги</Kicker>
@@ -453,7 +457,7 @@ function PodiumSlide({ data, me }: { data: WrappedData; me: WUser }) {
             const mine = u.user_id === me.user_id;
             return (
               <Reveal key={u.user_id} delay={0.2 + (2 - pos) * 0.25} className="flex w-[30%] flex-col items-center">
-                <span className="text-3xl">{medal[pos]}</span>
+                {pos < 3 && <Medal place={(pos + 1) as 1 | 2 | 3} size={44} />}
                 <Avatar name={nick(u)} size={52} ring={mine ? MINT : undefined} />
                 <p className="mt-1 w-full truncate text-center text-[13px] font-bold">{mine ? 'Ты' : nick(u)}</p>
                 <div className="mt-2 flex w-full flex-col items-center justify-start rounded-t-2xl pt-3"
