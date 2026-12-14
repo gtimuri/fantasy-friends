@@ -79,7 +79,7 @@ export default function WrappedPage() {
             <button type="button" onClick={close} className="rounded-2xl bg-white/10 px-5 py-3 text-sm font-bold hover:bg-white/20">Назад</button>
           </div>
         )}
-        {state.status === 'ready' && slides.length > 0 && <Stories slides={slides} onClose={close} />}
+        {state.status === 'ready' && slides.length > 0 && <Stories slides={slides} nickname={state.data.me?.nickname?.trim() || 'Менеджер'} onClose={close} />}
       </div>
     </div>
   );

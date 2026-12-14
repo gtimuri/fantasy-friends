@@ -117,7 +117,7 @@ const TITLE_DEFS: TitleDef[] = [
 const FALLBACKS: Title[] = [
   { id: 'dark-horse', name: 'Тёмная лошадка', rarity: 'common', desc: 'Ещё всё впереди' },
   { id: 'fighter', name: 'Боец до конца', rarity: 'common', desc: 'Не пропустил ни одного тура' },
-  { id: 'rookie', name: 'Участник Лиги', rarity: 'common', desc: 'Прошёл лиговую фазу' },
+  { id: 'rookie', name: 'Участник Лиги', rarity: 'common', desc: 'Прошёл первую половину сезона' },
 ];
 
 /** Каждому менеджеру достаётся один титул; редкие титулы раздаются первыми. */

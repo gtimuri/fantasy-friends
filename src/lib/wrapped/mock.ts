@@ -5,7 +5,7 @@ import type { WPlayer, WrappedData, WUser } from './types';
 
 const pl = (id: number, name: string, team: string): WPlayer => ({ id, name, team, photo: null });
 
-const NAMES = ['Лидер', 'Ты (тест)', 'Саша', 'Даня', 'Кирилл', 'Макс'];
+const NAMES = ['Капитан Очевидность', 'Ты (тест)', 'Железный Дровосек', 'Дядя Фёдор', 'Penalty King', 'Yasha'];
 const POINTS = [
   [80, 77, 75, 72, 84, 88],
   [79, 43, 52, 62, 82, 74],

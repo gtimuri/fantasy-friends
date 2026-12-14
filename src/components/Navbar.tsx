@@ -1,13 +1,14 @@
 'use client';
 
 import { supabase } from '@/lib/supabase';
+import { WRAPPED_ENABLED, WRAPPED_HREF } from '@/lib/wrapped/config';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, Suspense } from 'react';
 
 
 type LeagueKey = 'epl' | 'ucl';
-type SectionKey = 'squad' | 'predictions' | 'rounds' | 'matches' | 'leagues';
+type SectionKey = 'squad' | 'predictions' | 'rounds' | 'matches' | 'leagues' | 'wrapped';
 
 const ICON_ROOT = '/icons/navigation';
 
@@ -42,6 +43,12 @@ const COMPETITION_LINKS: Array<{
   { section: 'matches', name: 'Матчи', icon: `${ICON_ROOT}/nav-matches.png` },
   { section: 'leagues', name: 'Лиги', icon: `${ICON_ROOT}/nav-leagues.svg` },
 ];
+
+const WRAPPED_LINK: (typeof COMPETITION_LINKS)[number] = {
+  section: 'wrapped',
+  name: 'Wrapped',
+  icon: `${ICON_ROOT}/nav-wrapped.svg`,
+};
 
 function LockedIcon({
   src,
@@ -346,8 +353,16 @@ function NavbarContent() {
           ? 'profile'
           : null;
 
+  // Итоги ЛЧ (Wrapped) — постоянный пункт меню только для Лиги чемпионов
+  const links =
+    WRAPPED_ENABLED && league === 'ucl' ? [...COMPETITION_LINKS, WRAPPED_LINK] : COMPETITION_LINKS;
+
   const competitionHref = (section: SectionKey | 'leagues') =>
-    section === 'leagues' ? `/leagues?league=${league}` : `/${league}/${section}`;
+    section === 'leagues'
+      ? `/leagues?league=${league}`
+      : section === 'wrapped'
+        ? WRAPPED_HREF
+        : `/${league}/${section}`;
 
   return (
     <>
@@ -368,7 +383,7 @@ function NavbarContent() {
               />
 
               <div className="ml-3 flex min-w-0 flex-1 items-stretch justify-center">
-                {COMPETITION_LINKS.map((item) => {
+                {links.map((item) => {
                   const active = currentSection === item.section;
 
                   return (
@@ -495,7 +510,7 @@ function NavbarContent() {
           className="fixed bottom-[max(8px,env(safe-area-inset-bottom))] left-1/2 z-50 flex h-[66px] w-[calc(100%-16px)] max-w-[560px] -translate-x-1/2 items-stretch overflow-hidden rounded-[22px] border border-white/[0.09] bg-[#050b14]/[0.96] px-1 shadow-[0_14px_42px_rgba(0,0,0,0.55)] backdrop-blur-2xl lg:hidden"
           aria-label="Навигация турнира"
         >
-          {COMPETITION_LINKS.map((item) => {
+          {links.map((item) => {
             const active = currentSection === item.section;
 
             return (

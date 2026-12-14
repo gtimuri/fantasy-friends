@@ -20,15 +20,7 @@ function Frame({ bg, glow, children }: { bg: string; glow: string; children: Rea
     <div className="relative h-full w-full overflow-hidden text-white" style={{ background: bg }}>
       <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full opacity-45 blur-3xl" style={{ background: glow }} />
       <div className="pointer-events-none absolute -bottom-32 -left-24 h-80 w-80 rounded-full opacity-25 blur-3xl" style={{ background: glow }} />
-      <div
-        className="relative z-10 flex h-full flex-col px-6"
-        style={{
-          paddingTop: 'calc(env(safe-area-inset-top) + 76px)',
-          paddingBottom: 'calc(env(safe-area-inset-bottom) + 28px)',
-        }}
-      >
-        {children}
-      </div>
+      <div className="relative z-10 flex h-full flex-col px-5 pb-6 pt-14">{children}</div>
     </div>
   );
 }
@@ -103,35 +95,8 @@ const lastName = (name?: string | null) => (name ? name.split(' ').slice(-1)[0] 
 
 /* ───────────────────────── Слайды ───────────────────────── */
 
-function IntroSlide({ data, me }: { data: WrappedData; me: WUser }) {
-  return (
-    <Frame bg="linear-gradient(160deg,#050a1f 0%,#0a1f66 55%,#0b3d91 100%)" glow="#2f6bff">
-      <Kicker color={MINT}>Fantasy &amp; Friends</Kicker>
-      <div className="mt-6 flex flex-1 flex-col justify-center">
-        <Reveal delay={0.1}>
-          <h1 className="text-[84px] font-black uppercase leading-[0.88] tracking-tighter">UCL</h1>
-          <h1 className="text-[66px] font-black uppercase leading-[0.9] tracking-tighter" style={{ color: MINT }}>Wrapped</h1>
-        </Reveal>
-        <Reveal delay={0.35} className="mt-5 text-[17px] font-medium text-white/80">
-          Лига чемпионов 2026/27 · итоги лиговой фазы
-        </Reveal>
-        <Reveal delay={0.6} className="mt-10 flex items-center gap-4">
-          <Avatar name={nick(me)} url={data.me?.avatar_url} size={64} ring={MINT} />
-          <div>
-            <p className="text-[22px] font-extrabold leading-tight">{nick(me)}</p>
-            <p className="text-sm text-white/65">
-              после {data.tours.length} из {data.total_tours} туров
-            </p>
-          </div>
-        </Reveal>
-      </div>
-      <p className="text-center text-xs text-white/50">Нажимай справа, чтобы листать →</p>
-    </Frame>
-  );
-}
-
 function RankChart({ data, me }: { data: WrappedData; me: WUser }) {
-  const W = 340, H = 300, padX = 28, padY = 26;
+  const W = 340, H = 400, padX = 28, padY = 26;
   const toursCount = data.tours.length;
   const maxRank = Math.max(data.users.length, 2);
   const x = (n: number) => (toursCount <= 1 ? W / 2 : padX + ((n - 1) * (W - 2 * padX)) / (toursCount - 1));
@@ -207,7 +172,7 @@ function FinalPlaceSlide({ data, me }: { data: WrappedData; me: WUser }) {
         : { text: 'Борьба ещё не окончена', Icon: Flame };
   return (
     <Frame bg="linear-gradient(165deg,#2a0a4a 0%,#6a1b9a 55%,#c2255c 100%)" glow="#ff4fa3">
-      <Kicker>Итог лиговой фазы</Kicker>
+      <Kicker>Итог первой половины сезона</Kicker>
       <div className="flex flex-1 flex-col justify-center">
         <Reveal delay={0.1}>
           <p className="text-[150px] font-black leading-[0.85] tracking-tighter" style={{ textShadow: '0 8px 40px rgba(0,0,0,0.35)' }}>
@@ -341,7 +306,7 @@ function BenchSlide({ data, me }: { data: WrappedData; me: WUser }) {
   return (
     <Frame bg="linear-gradient(170deg,#031a1f 0%,#07424d 100%)" glow="#22d3ee">
       <Kicker color="#67e8f9">Скамейка и смелые решения</Kicker>
-      <div className="mt-5 flex flex-1 flex-col gap-5">
+      <div className="mt-5 flex flex-1 flex-col justify-center gap-5">
         {bench && (
           <Reveal delay={0.1} className="rounded-3xl border border-cyan-300/25 bg-cyan-400/10 p-5">
             <p className="text-xs font-bold uppercase tracking-widest text-cyan-200">Скамейка работала</p>
@@ -430,11 +395,16 @@ function TitlesSlide({ data, me, titles }: { data: WrappedData; me: WUser; title
             >
               <TitleBadge title={t} />
               <div className="min-w-0 flex-1">
-                <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color }}>{RARITY[t.rarity].label}</p>
-                <p className="text-[15px] font-extrabold leading-tight" style={{ color }}>{t.name}</p>
-                <p className="line-clamp-2 text-[12px] leading-snug text-white/60">{t.desc}</p>
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="truncate text-[15px] font-extrabold leading-tight" style={{ color }}>{t.name}</p>
+                  <p className="shrink-0 text-[9px] font-bold uppercase tracking-wider" style={{ color }}>{RARITY[t.rarity].label}</p>
+                </div>
+                <p className="truncate text-[15px] font-black leading-tight text-white">
+                  {nick(u)}
+                  {mine && <span className="ml-1.5 rounded-md bg-sky-400/25 px-1.5 py-0.5 align-middle text-[10px] font-bold text-sky-200">ты</span>}
+                </p>
+                <p className="truncate text-[12px] leading-snug text-white/60">{t.desc}</p>
               </div>
-              <p className="max-w-[72px] shrink-0 truncate text-right text-[13px] font-bold">{mine ? 'Ты' : nick(u)}</p>
             </Reveal>
           );
         })}
@@ -459,7 +429,7 @@ function PodiumSlide({ data, me }: { data: WrappedData; me: WUser }) {
               <Reveal key={u.user_id} delay={0.2 + (2 - pos) * 0.25} className="flex w-[30%] flex-col items-center">
                 {pos < 3 && <Medal place={(pos + 1) as 1 | 2 | 3} size={44} />}
                 <Avatar name={nick(u)} size={52} ring={mine ? MINT : undefined} />
-                <p className="mt-1 w-full truncate text-center text-[13px] font-bold">{mine ? 'Ты' : nick(u)}</p>
+                <p className="mt-1 line-clamp-2 min-h-[2.1em] w-full break-words text-center text-[12px] font-bold leading-tight">{mine ? 'Ты' : nick(u)}</p>
                 <div className="mt-2 flex w-full flex-col items-center justify-start rounded-t-2xl pt-3"
                   style={{ height: heights[pos], background: 'linear-gradient(180deg,#ffc53d,#a9740a)' }}>
                   <p className="text-[22px] font-black text-black/85">{fmt(u.total, 1)}</p>
@@ -531,7 +501,7 @@ function FinaleSlide({ data, me, title, onClose }: { data: WrappedData; me: WUse
               <Avatar name={nick(me)} url={data.me?.avatar_url} size={52} ring={MINT} />
               <div className="min-w-0">
                 <p className="truncate text-[20px] font-black leading-tight">{nick(me)}</p>
-                <p className="text-xs text-white/60">после {data.tours.length} из {data.total_tours} туров</p>
+                <p className="text-xs text-white/60">{data.tours.length} {plural(data.tours.length, ['тур', 'тура', 'туров'])} сыграно</p>
               </div>
             </div>
             <div className="mt-4 flex items-end justify-between">
@@ -582,19 +552,19 @@ export function buildSlides(data: WrappedData, onClose: () => void): StorySlide[
   const titles = assignTitles(data.users);
   const myTitle = titles.get(me.user_id)!;
   const { favorite, traitor, best_bench, unique_picks, captains } = data.my;
+  const rank = lastRank(me);
 
   const slides: StorySlide[] = [
-    { id: 'intro', duration: 6000, render: () => <IntroSlide data={data} me={me} /> },
-    { id: 'path', duration: 7500, render: () => <PathSlide data={data} me={me} /> },
-    { id: 'place', duration: 7000, render: () => <FinalPlaceSlide data={data} me={me} /> },
-    { id: 'bestworst', duration: 7000, render: () => <BestWorstSlide me={me} /> },
+    { id: 'path', rarity: 'rare', render: () => <PathSlide data={data} me={me} /> },
+    { id: 'place', rarity: rank === 1 ? 'legendary' : rank <= 3 ? 'epic' : 'rare', render: () => <FinalPlaceSlide data={data} me={me} /> },
+    { id: 'bestworst', rarity: 'epic', render: () => <BestWorstSlide me={me} /> },
   ];
-  if (captains.length > 0) slides.push({ id: 'captains', duration: 8500, render: () => <CaptainsSlide data={data} me={me} /> });
-  if (favorite || traitor) slides.push({ id: 'players', duration: 7500, render: () => <PlayersSlide data={data} /> });
-  if (best_bench || (unique_picks && unique_picks.count > 0)) slides.push({ id: 'bench', duration: 8000, render: () => <BenchSlide data={data} me={me} /> });
-  if (me.pred_answered > 0 || me.event_picked > 0) slides.push({ id: 'predictions', duration: 7000, render: () => <PredictionsSlide me={me} /> });
-  slides.push({ id: 'titles', duration: 10000, render: () => <TitlesSlide data={data} me={me} titles={titles} /> });
-  slides.push({ id: 'podium', duration: 8000, render: () => <PodiumSlide data={data} me={me} /> });
-  slides.push({ id: 'finale', duration: 0, render: () => <FinaleSlide data={data} me={me} title={myTitle} onClose={onClose} /> });
+  if (captains.length > 0) slides.push({ id: 'captains', rarity: 'legendary', render: () => <CaptainsSlide data={data} me={me} /> });
+  if (favorite || traitor) slides.push({ id: 'players', rarity: 'epic', render: () => <PlayersSlide data={data} /> });
+  if (best_bench || (unique_picks && unique_picks.count > 0)) slides.push({ id: 'bench', rarity: 'rare', render: () => <BenchSlide data={data} me={me} /> });
+  if (me.pred_answered > 0 || me.event_picked > 0) slides.push({ id: 'predictions', rarity: 'rare', render: () => <PredictionsSlide me={me} /> });
+  slides.push({ id: 'titles', rarity: myTitle.rarity, render: () => <TitlesSlide data={data} me={me} titles={titles} /> });
+  slides.push({ id: 'podium', rarity: 'epic', render: () => <PodiumSlide data={data} me={me} /> });
+  slides.push({ id: 'finale', rarity: 'legendary', render: () => <FinaleSlide data={data} me={me} title={myTitle} onClose={onClose} /> });
   return slides;
 }

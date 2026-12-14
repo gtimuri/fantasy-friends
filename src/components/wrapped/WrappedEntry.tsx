@@ -7,11 +7,8 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronRight, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { Medal, TitleIcon } from './icons';
+import { WRAPPED_ENABLED, WRAPPED_HREF } from '@/lib/wrapped/config';
 
-// Включатель: поставь false, и баннер с окошком пропадут везде.
-const WRAPPED_ENABLED = true;
-
-const WRAPPED_HREF = '/ucl/wrapped';
 const BANNER_HIDDEN_KEY = 'wrapped-ucl-26-banner-hidden';
 const WELCOME_SEEN_KEY = 'wrapped-ucl-26-welcome-seen';
 
@@ -52,6 +49,7 @@ function useHasSession(): boolean {
 /** Плашка сверху на главной и в разделах Лиги чемпионов. Можно скрыть крестиком. */
 function WrappedBanner({ visible }: { visible: boolean }) {
   const [hidden, setHidden] = useState(true); // до чтения localStorage не мигаем
+  const [hinted, setHinted] = useState(false); // короткая подсказка после закрытия крестиком
 
   useEffect(() => {
     // localStorage доступен только в браузере, поэтому читаем после монтирования
@@ -61,8 +59,20 @@ function WrappedBanner({ visible }: { visible: boolean }) {
 
   return (
     <AnimatePresence>
-      {visible && !hidden && (
+      {visible && !hidden && hinted && (
+        <motion.p
+          key="hint"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="relative z-20 mx-auto mb-4 w-full max-w-[1680px] px-3 text-center text-[13px] font-semibold text-white/70 sm:px-6 xl:px-10"
+        >
+          Итоги всегда можно найти в меню Лиги чемпионов: пункт «Wrapped»
+        </motion.p>
+      )}
+      {visible && !hidden && !hinted && (
         <motion.div
+          key="banner"
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, height: 0, marginBottom: 0 }}
@@ -81,8 +91,8 @@ function WrappedBanner({ visible }: { visible: boolean }) {
               </div>
               <div className="min-w-0 flex-1">
                 <p className="whitespace-nowrap text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#00e5a0] sm:text-[11px] sm:tracking-[0.22em]">UCL Wrapped</p>
-                <p className="line-clamp-2 text-[15px] font-black leading-tight text-white sm:text-[19px]">Итоги лиговой фазы готовы</p>
-                <p className="hidden truncate text-[13px] text-white/65 sm:block">Твой путь, титул среди друзей и карточка, которой можно поделиться</p>
+                <p className="line-clamp-2 text-[15px] font-black leading-tight text-white sm:text-[19px]">Итоги первой половины сезона готовы</p>
+                <p className="hidden truncate text-[13px] text-white/65 sm:block">Открой пак: твой путь, титул среди друзей и карточки, которыми можно поделиться</p>
               </div>
               <span className="flex h-9 w-9 shrink-0 items-center justify-center gap-1 rounded-full bg-[#00e5a0] text-sm font-extrabold text-black sm:h-auto sm:w-auto sm:rounded-2xl sm:px-5 sm:py-2">
                 <span className="hidden sm:inline">Смотреть</span> <ChevronRight className="h-5 w-5 sm:h-4 sm:w-4" />
@@ -93,7 +103,8 @@ function WrappedBanner({ visible }: { visible: boolean }) {
               aria-label="Скрыть"
               onClick={() => {
                 writeFlag(BANNER_HIDDEN_KEY);
-                setHidden(true);
+                setHinted(true);
+                window.setTimeout(() => setHidden(true), 4000);
               }}
               className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full text-white/55 transition hover:bg-white/10 hover:text-white"
             >
@@ -151,18 +162,19 @@ function WrappedWelcome({ eligible }: { eligible: boolean }) {
               <p className="mt-4 text-[11px] font-extrabold uppercase tracking-[0.22em] text-[#00e5a0]">UCL Wrapped</p>
               <h2 className="mt-1 text-[26px] font-black leading-[1.1]">Твои итоги Лиги чемпионов готовы</h2>
               <p className="mt-2 text-[14px] leading-snug text-white/75">
-                Лиговая фаза почти позади. Посмотри свой путь по таблице, лучшие и худшие туры, титул среди друзей и забери карточку, чтобы похвастаться.
+                Первая половина сезона позади. Открой пак с карточками: твой путь по таблице, лучшие и худшие туры, титул среди друзей. Карточку можно отправить в чат.
               </p>
               <Link
                 href={WRAPPED_HREF}
                 onClick={close}
                 className="mt-5 flex h-12 items-center justify-center gap-1 rounded-2xl bg-[#00e5a0] text-[15px] font-extrabold text-black transition active:scale-[0.98]"
               >
-                Смотреть мои итоги <ChevronRight className="h-5 w-5" />
+                Открыть пак <ChevronRight className="h-5 w-5" />
               </Link>
               <button type="button" onClick={close} className="mt-1 h-11 w-full rounded-2xl text-sm font-bold text-white/70 transition hover:bg-white/10">
                 Позже
               </button>
+              <p className="mt-1 text-center text-[12px] text-white/45">Итоги всегда доступны в меню: пункт «Wrapped»</p>
             </div>
           </motion.div>
         </motion.div>
