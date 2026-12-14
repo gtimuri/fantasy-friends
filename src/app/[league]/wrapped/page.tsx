@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase';
 import type { WrappedData } from '@/lib/wrapped/types';
 import Stories from '@/components/wrapped/Stories';
 import { buildSlides } from '@/components/wrapped/slides';
+import { markWrappedOpened } from '@/lib/wrapped/seen';
 
 type State =
   | { status: 'loading' }
@@ -36,7 +37,11 @@ export default function WrappedPage() {
         // ?mock=1 — тестовые данные, только при локальной разработке
         if (process.env.NODE_ENV === 'development' && new URLSearchParams(window.location.search).get('mock')) {
           const { MOCK_WRAPPED } = await import('@/lib/wrapped/mock');
-          if (!cancelled) setState({ status: 'ready', data: MOCK_WRAPPED });
+          // ?mock=1&me=u3 — посмотреть итоги глазами другого тестового менеджера
+          const asUser = new URLSearchParams(window.location.search).get('me');
+          const who = MOCK_WRAPPED.users.find((u) => u.user_id === asUser);
+          const data = who ? { ...MOCK_WRAPPED, me: { user_id: who.user_id, nickname: who.nickname, avatar_url: null } } : MOCK_WRAPPED;
+          if (!cancelled) setState({ status: 'ready', data });
           return;
         }
         const { data: sessionData } = await supabase.auth.getSession();
@@ -55,6 +60,10 @@ export default function WrappedPage() {
     load();
     return () => { cancelled = true; };
   }, [league, router]);
+
+  useEffect(() => {
+    if (state.status === 'ready') markWrappedOpened();
+  }, [state.status]);
 
   const slides = useMemo(
     () => (state.status === 'ready' ? buildSlides(state.data, close) : []),

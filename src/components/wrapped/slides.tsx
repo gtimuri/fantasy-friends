@@ -2,12 +2,12 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { animate, motion } from 'framer-motion';
-import { Crown, Download, Flame, Share2, Trophy } from 'lucide-react';
+import { Crown, Download, Flame, Share2, Sparkles, Trophy } from 'lucide-react';
 import { Medal, TitleIcon } from './icons';
 import type { StorySlide } from './Stories';
 import type { WPlayer, WrappedData, WUser } from '@/lib/wrapped/types';
 import {
-  RARITY, assignTitles, fmt, getMe, initials, lastRank, nick, plural, pts, type Title,
+  RARITY, assignLookalikes, assignTitles, fmt, getMe, initials, lastRank, nick, plural, pts, type Lookalike, type Title,
 } from '@/lib/wrapped/derive';
 
 const MINT = '#00e5a0';
@@ -374,6 +374,13 @@ function PredictionsSlide({ me }: { me: WUser }) {
   );
 }
 
+function LookalikePhoto({ id, size = 60 }: { id: number; size?: number }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return <TitleIcon id="rookie" rarity="common" size={size} />;
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={`/players/${id}.png`} alt="" onError={() => setFailed(true)} className="shrink-0 rounded-xl object-cover object-top" style={{ width: size, height: size, background: 'rgba(255,255,255,0.1)' }} />;
+}
+
 function TitleBadge({ title, size = 52 }: { title: Title; size?: number }) {
   return <TitleIcon id={title.id} rarity={title.rarity} size={size} />;
 }
@@ -453,7 +460,44 @@ function PodiumSlide({ data, me }: { data: WrappedData; me: WUser }) {
   );
 }
 
-function FinaleSlide({ data, me, title, onClose }: { data: WrappedData; me: WUser; title: Title; onClose: () => void }) {
+function InterludeSlide({ data, me }: { data: WrappedData; me: WUser }) {
+  const friends = data.users.filter((u) => u.user_id !== me.user_id).slice(0, 5);
+  return (
+    <Frame bg="linear-gradient(170deg,#1a0b3a 0%,#3b1c8c 55%,#0b3d91 100%)" glow="#a78bfa">
+      <Kicker color="#c4b5fd">Последняя карточка</Kicker>
+      <div className="flex flex-1 flex-col items-center justify-center text-center">
+        <Reveal delay={0.1}>
+          <h2 className="text-[40px] font-black leading-[1.02] tracking-tight">А теперь<br />твои итоги</h2>
+        </Reveal>
+        <motion.div
+          className="relative my-7 flex h-[190px] w-[132px] items-center justify-center rounded-[22px] border border-white/30"
+          style={{ background: 'linear-gradient(160deg,#143aa6 0%,#07123a 100%)', boxShadow: '0 0 50px rgba(167,139,250,0.55), 0 18px 40px rgba(0,0,0,0.5)' }}
+          initial={{ opacity: 0, scale: 0.7, rotate: -8 }}
+          animate={{ opacity: 1, scale: 1, rotate: [-4, 4, -4], y: [0, -8, 0] }}
+          transition={{ opacity: { delay: 0.3, duration: 0.5 }, scale: { delay: 0.3, type: 'spring', damping: 14 }, rotate: { delay: 0.8, duration: 4, repeat: Infinity, ease: 'easeInOut' }, y: { delay: 0.8, duration: 3, repeat: Infinity, ease: 'easeInOut' } }}
+        >
+          <div className="absolute inset-2 rounded-[16px] border border-white/20" />
+          <Sparkles className="h-12 w-12 text-white" />
+          <motion.div className="absolute inset-0 rounded-[22px]" style={{ background: 'linear-gradient(105deg, transparent 30%, rgba(255,255,255,0.35) 50%, transparent 70%)' }}
+            initial={{ x: '-120%' }} animate={{ x: '120%' }} transition={{ duration: 1.6, repeat: Infinity, repeatDelay: 1.4, ease: 'easeInOut' }} />
+        </motion.div>
+        <Reveal delay={0.6} className="max-w-[300px] text-[16px] leading-snug text-white/85">
+          В ней твоё место, титул и футболист, на которого ты похож. Сохрани карточку и <b>не забудь поделиться с друзьями</b>: пусть знают, кто тут чемпион.
+        </Reveal>
+        {friends.length > 0 && (
+          <Reveal delay={0.9} className="mt-5 flex max-w-[330px] flex-wrap justify-center gap-1.5">
+            {friends.map((f) => (
+              <span key={f.user_id} className="max-w-[170px] truncate rounded-full bg-white/12 px-3 py-1 text-[12px] font-bold text-white/85">{nick(f)}</span>
+            ))}
+          </Reveal>
+        )}
+      </div>
+      <p className="text-center text-xs text-white/55">Нажми справа, чтобы открыть →</p>
+    </Frame>
+  );
+}
+
+function FinaleSlide({ data, me, title, lookalike, onClose }: { data: WrappedData; me: WUser; title: Title; lookalike: Lookalike; onClose: () => void }) {
   const cardRef = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -500,7 +544,7 @@ function FinaleSlide({ data, me, title, onClose }: { data: WrappedData; me: WUse
             <div className="mt-4 flex items-center gap-3">
               <Avatar name={nick(me)} url={data.me?.avatar_url} size={52} ring={MINT} />
               <div className="min-w-0">
-                <p className="truncate text-[20px] font-black leading-tight">{nick(me)}</p>
+                <p className="line-clamp-2 break-words text-[18px] font-black leading-tight">{nick(me)}</p>
                 <p className="text-xs text-white/60">{data.tours.length} {plural(data.tours.length, ['тур', 'тура', 'туров'])} сыграно</p>
               </div>
             </div>
@@ -513,6 +557,14 @@ function FinaleSlide({ data, me, title, onClose }: { data: WrappedData; me: WUse
               <div className="min-w-0">
                 <p className="truncate text-[14px] font-extrabold" style={{ color: RARITY[title.rarity].color }}>{title.name}</p>
                 <p className="truncate text-[11px] text-white/60">{title.desc}</p>
+              </div>
+            </div>
+            <div className="mt-3 flex items-center gap-3 rounded-2xl p-3" style={{ background: 'rgba(255,255,255,0.07)' }}>
+              <LookalikePhoto id={lookalike.playerId} size={62} />
+              <div className="min-w-0">
+                <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-white/55">Ты как</p>
+                <p className="text-[16px] font-black leading-tight">{lookalike.name}</p>
+                <p className="mt-0.5 text-[10.5px] leading-snug text-white/70">{lookalike.short}</p>
               </div>
             </div>
             <div className="mt-3 grid grid-cols-3 gap-2 text-center">
@@ -551,6 +603,7 @@ export function buildSlides(data: WrappedData, onClose: () => void): StorySlide[
   if (!me || me.per_tour.length === 0) return [];
   const titles = assignTitles(data.users);
   const myTitle = titles.get(me.user_id)!;
+  const myLookalike = assignLookalikes(data.users).get(me.user_id)!;
   const { favorite, traitor, best_bench, unique_picks, captains } = data.my;
   const rank = lastRank(me);
 
@@ -565,6 +618,7 @@ export function buildSlides(data: WrappedData, onClose: () => void): StorySlide[
   if (me.pred_answered > 0 || me.event_picked > 0) slides.push({ id: 'predictions', rarity: 'rare', render: () => <PredictionsSlide me={me} /> });
   slides.push({ id: 'titles', rarity: myTitle.rarity, render: () => <TitlesSlide data={data} me={me} titles={titles} /> });
   slides.push({ id: 'podium', rarity: 'epic', render: () => <PodiumSlide data={data} me={me} /> });
-  slides.push({ id: 'finale', rarity: 'legendary', render: () => <FinaleSlide data={data} me={me} title={myTitle} onClose={onClose} /> });
+  slides.push({ id: 'interlude', rarity: 'epic', render: () => <InterludeSlide data={data} me={me} /> });
+  slides.push({ id: 'finale', rarity: 'legendary', render: () => <FinaleSlide data={data} me={me} title={myTitle} lookalike={myLookalike} onClose={onClose} /> });
   return slides;
 }

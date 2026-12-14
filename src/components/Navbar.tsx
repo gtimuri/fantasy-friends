@@ -2,6 +2,7 @@
 
 import { supabase } from '@/lib/supabase';
 import { WRAPPED_ENABLED, WRAPPED_HREF } from '@/lib/wrapped/config';
+import { useWrappedUnseen } from '@/lib/wrapped/seen';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, Suspense } from 'react';
@@ -317,6 +318,37 @@ function NavbarContent() {
     };
   }, []);
 
+  // Нижняя панель на телефоне прокручивается, если пунктов больше, чем влезает.
+  // Хуки стоят до раннего return, как требуют правила React.
+  const wrappedUnseen = useWrappedUnseen();
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ left: false, right: false });
+  const searchKey = searchParams.toString();
+
+  useEffect(() => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const update = () => {
+      const left = el.scrollLeft > 4;
+      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+      setEdges((prev) => (prev.left === left && prev.right === right ? prev : { left, right }));
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    el.addEventListener('scroll', update, { passive: true });
+    return () => {
+      observer.disconnect();
+      el.removeEventListener('scroll', update);
+    };
+  }, [pathname, searchKey]);
+
+  useEffect(() => {
+    const el = scrollerRef.current;
+    const active = el?.querySelector<HTMLElement>('[data-active="true"]');
+    if (!el || !active) return;
+    el.scrollTo({ left: active.offsetLeft - (el.clientWidth - active.offsetWidth) / 2, behavior: 'smooth' });
+  }, [pathname, searchKey]);
+
   if (pathname === '/' || pathname === '/auth') return null;
 
   const segments = pathname.split('/').filter(Boolean);
@@ -507,34 +539,54 @@ function NavbarContent() {
 
       {league && (
         <nav
-          className="fixed bottom-[max(8px,env(safe-area-inset-bottom))] left-1/2 z-50 flex h-[66px] w-[calc(100%-16px)] max-w-[560px] -translate-x-1/2 items-stretch overflow-hidden rounded-[22px] border border-white/[0.09] bg-[#050b14]/[0.96] px-1 shadow-[0_14px_42px_rgba(0,0,0,0.55)] backdrop-blur-2xl lg:hidden"
+          className="fixed bottom-[max(8px,env(safe-area-inset-bottom))] left-1/2 z-50 h-[72px] w-[calc(100%-16px)] max-w-[560px] -translate-x-1/2 overflow-hidden rounded-[24px] border border-white/[0.09] bg-[#050b14]/[0.96] shadow-[0_14px_42px_rgba(0,0,0,0.55)] backdrop-blur-2xl lg:hidden"
           aria-label="Навигация турнира"
         >
-          {links.map((item) => {
-            const active = currentSection === item.section;
+          <div
+            ref={scrollerRef}
+            className="flex h-full w-full snap-x snap-proximity items-stretch overflow-x-auto overscroll-x-contain px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {links.map((item) => {
+              const active = currentSection === item.section;
+              const isNew = item.section === 'wrapped' && wrappedUnseen;
 
-            return (
-              <Link
-                key={item.section}
-                href={competitionHref(item.section)}
-                className="relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-zinc-400 transition-colors"
-                style={{ color: active ? accent : undefined }}
-              >
-                <LockedIcon src={item.icon} className="h-[22px] w-[22px]" />
-                <span className="max-w-full truncate text-[9px] font-bold min-[380px]:text-[10px]">
-                  {item.name}
-                </span>
-                <span
-                  className="absolute bottom-0 left-1/2 h-[2.5px] -translate-x-1/2 rounded-full transition-all duration-200"
-                  style={{
-                    width: active ? '68%' : '0%',
-                    backgroundColor: accent,
-                    boxShadow: active ? `0 0 12px ${accent}88` : undefined,
-                  }}
-                />
-              </Link>
-            );
-          })}
+              return (
+                <Link
+                  key={item.section}
+                  href={competitionHref(item.section)}
+                  data-active={active ? 'true' : undefined}
+                  className="relative flex min-w-[74px] flex-1 shrink-0 snap-center flex-col items-center justify-center gap-1 text-zinc-400 transition-colors active:scale-95"
+                  style={{ color: active ? accent : undefined }}
+                >
+                  <span className="relative">
+                    <LockedIcon src={item.icon} className="h-[25px] w-[25px]" />
+                    {isNew && (
+                      <span className="absolute -right-1.5 -top-1 h-2.5 w-2.5 rounded-full bg-[#00e5a0] shadow-[0_0_8px_#00e5a0] ring-2 ring-[#050b14]" />
+                    )}
+                  </span>
+                  <span className="max-w-full truncate text-[10.5px] font-bold min-[380px]:text-[11px]">
+                    {item.name}
+                  </span>
+                  <span
+                    className="absolute bottom-0 left-1/2 h-[2.5px] -translate-x-1/2 rounded-full transition-all duration-200"
+                    style={{
+                      width: active ? '62%' : '0%',
+                      backgroundColor: accent,
+                      boxShadow: active ? `0 0 12px ${accent}88` : undefined,
+                    }}
+                  />
+                </Link>
+              );
+            })}
+          </div>
+          {edges.left && <div className="pointer-events-none absolute inset-y-0 left-0 w-9 bg-gradient-to-r from-[#050b14] to-transparent" />}
+          {edges.right && (
+            <div className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[#050b14] via-[#050b14]/80 to-transparent">
+              {wrappedUnseen && (
+                <span className="absolute right-2.5 top-3 h-2.5 w-2.5 animate-pulse rounded-full bg-[#00e5a0] shadow-[0_0_10px_#00e5a0]" />
+              )}
+            </div>
+          )}
         </nav>
       )}
     </>
