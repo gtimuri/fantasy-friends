@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
+import WrappedEntry from "@/components/wrapped/WrappedEntry";
 import { Analytics } from '@vercel/analytics/next';
 
 const geistSans = Geist({
@@ -46,6 +47,7 @@ export default function RootLayout({
         
         {/* Глобальный отступ сверху для всех страниц */}
         <main className="flex-1 pt-28">
+          <WrappedEntry />
           {children}
         </main>
 
