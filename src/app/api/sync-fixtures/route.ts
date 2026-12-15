@@ -35,6 +35,32 @@ export async function GET(request: Request) {
        events.push(...(data.events || []));
      }
      if (events.length === 0) throw new Error('SportAPI7 не вернул матчи сезона');
+
+     // Когда матч переносят, API заводит НОВОЕ событие с новым id, а старое остаётся
+     // со статусом postponed. Иначе в туре получаются два одинаковых матча.
+     // Старое событие отбрасываем, только если для той же пары команд в том же туре есть живое.
+     const DEAD_STATUSES = new Set(['postponed', 'canceled', 'cancelled']);
+     const roundOf = (event: any) => event.roundInfo?.round || event.round || 1;
+     const pairKey = (event: any) => `${roundOf(event)}:${event.homeTeam.id}:${event.awayTeam.id}`;
+     const aliveKeys = new Set(events.filter((event) => !DEAD_STATUSES.has(event.status?.type)).map(pairKey));
+     const obsoleteIds: number[] = events
+       .filter((event) => DEAD_STATUSES.has(event.status?.type) && aliveKeys.has(pairKey(event)))
+       .map((event) => event.id);
+     if (obsoleteIds.length > 0) {
+       const obsolete = new Set(obsoleteIds);
+       events.splice(0, events.length, ...events.filter((event) => !obsolete.has(event.id)));
+       // Чистим такие записи из базы, если по ним нет статистики игроков
+       for (const id of obsoleteIds) {
+         const { count } = await supabase
+           .from('player_match_stats')
+           .select('fixture_id', { count: 'exact', head: true })
+           .eq('fixture_id', id);
+         if (!count) {
+           const { error: deleteError } = await supabase.from('fixtures').delete().eq('id', id);
+           if (deleteError) console.warn(`Не удалось удалить устаревший матч ${id}:`, deleteError.message);
+         }
+       }
+     }
  
      const teams = new Map<number, any>();
      const fixtures = events.map((event: any) => {
@@ -49,7 +75,7 @@ export async function GET(request: Request) {
        return {
          id: event.id,
          season_id: SEASON_ID,
-         round: event.roundInfo?.round || event.round || 1,
+         round: roundOf(event),
          home_team_id: event.homeTeam.id,
          away_team_id: event.awayTeam.id,
          start_time: new Date(event.startTimestamp * 1000).toISOString(),
