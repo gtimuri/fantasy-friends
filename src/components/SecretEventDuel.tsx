@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, Lock, Swords } from 'lucide-react';
+import { Check, ChevronDown, Lock, Search, Swords } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 
 /** Игрок, которого можно выбрать (из сохранённого состава). */
@@ -52,7 +52,6 @@ interface Props {
 }
 
 const MINT = '#00e676';
-const POS: Record<string, string> = { G: 'ВР', D: 'ЗЩ', M: 'ПЗ', F: 'НП' };
 const surname = (name: string) => name.trim().split(' ').slice(-1)[0] || name;
 const fmt = (n: number) => new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 }).format(n);
 
@@ -80,6 +79,124 @@ function timeLeft(deadline: string, now: number): string {
   if (d > 0) return `${d} д ${h} ч`;
   if (h > 0) return `${h} ч ${m} мин`;
   return `${m} мин`;
+}
+
+const POS_GROUPS: Array<{ code: string; title: string; color: string; bg: string; short: string }> = [
+  { code: 'G', title: 'Вратари', short: 'ВР', color: '#fbbf24', bg: 'rgba(251,191,36,0.15)' },
+  { code: 'D', title: 'Защитники', short: 'ЗЩ', color: '#38bdf8', bg: 'rgba(56,189,248,0.15)' },
+  { code: 'M', title: 'Полузащитники', short: 'ПЗ', color: '#34d399', bg: 'rgba(52,211,153,0.15)' },
+  { code: 'F', title: 'Нападающие', short: 'НП', color: '#fb7185', bg: 'rgba(251,113,133,0.15)' },
+];
+
+function PosBadge({ code }: { code: string }) {
+  const g = POS_GROUPS.find((x) => x.code === code);
+  return (
+    <span
+      className="flex h-7 w-9 shrink-0 items-center justify-center rounded-lg text-[11px] font-black"
+      style={{ color: g?.color ?? '#cbd5e1', background: g?.bg ?? 'rgba(203,213,225,0.12)' }}
+    >
+      {g?.short ?? code}
+    </span>
+  );
+}
+
+/** Выпадающий список игроков: группы по позициям, поиск, клавиатура. */
+function PlayerSelect({ candidates, selectedId, onSelect }: {
+  candidates: DuelCandidate[]; selectedId: number | null; onSelect: (id: number | null) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const selected = candidates.find((c) => c.id === selectedId) ?? null;
+  const q = query.trim().toLowerCase();
+  const sorted = [...candidates].sort((a, b) => surname(a.name).localeCompare(surname(b.name), 'ru'));
+  const filtered = sorted.filter((c) => !q || c.name.toLowerCase().includes(q) || c.club.toLowerCase().includes(q));
+  const groups = POS_GROUPS.map((g) => ({ ...g, items: filtered.filter((c) => c.position === g.code) })).filter((g) => g.items.length > 0);
+
+  const choose = (id: number) => {
+    onSelect(id);
+    setOpen(false);
+    setQuery('');
+  };
+
+  return (
+    <div onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false); }}>
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className={`flex h-[60px] w-full items-center gap-3 rounded-2xl border px-4 text-left transition ${open ? 'border-emerald-300/60 bg-emerald-400/[0.08]' : 'border-white/15 bg-black/25 hover:border-white/30'}`}
+      >
+        {selected ? (
+          <>
+            <PosBadge code={selected.position} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[15px] font-extrabold text-white">{selected.name}</span>
+              <span className="block truncate text-xs text-white/50">{selected.club}</span>
+            </span>
+          </>
+        ) : (
+          <span className="flex-1 text-[15px] font-semibold text-white/55">Выбери игрока из состава</span>
+        )}
+        <ChevronDown className={`h-5 w-5 shrink-0 text-white/55 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.22, ease: 'easeOut' }}
+            className="overflow-hidden"
+          >
+            <div className="mt-2 rounded-2xl border border-white/12 bg-[#06111b]/95 p-2 shadow-[0_18px_50px_rgba(0,0,0,0.45)]">
+              {candidates.length > 6 && (
+                <div className="relative mb-2">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" />
+                  <input
+                    type="text"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Поиск по игроку или клубу"
+                    className="h-10 w-full rounded-xl border border-white/10 bg-white/[0.05] pl-9 pr-3 text-sm text-white outline-none placeholder:text-white/35 focus:border-emerald-300/50"
+                  />
+                </div>
+              )}
+              <div role="listbox" aria-label="Игроки состава" className="max-h-[320px] overflow-y-auto overscroll-contain pr-0.5">
+                {groups.length === 0 && <p className="px-3 py-4 text-center text-sm text-white/45">Никого не нашла</p>}
+                {groups.map((g) => (
+                  <div key={g.code} className="mb-1.5 last:mb-0">
+                    <p className="sticky top-0 z-10 bg-[#06111b] px-2 pb-1 pt-1.5 text-[10px] font-extrabold uppercase tracking-[0.18em]" style={{ color: g.color }}>
+                      {g.title}
+                    </p>
+                    {g.items.map((c) => {
+                      const active = c.id === selectedId;
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          role="option"
+                          aria-selected={active}
+                          onClick={() => choose(c.id)}
+                          className={`flex h-12 w-full items-center gap-3 rounded-xl px-2.5 text-left transition ${active ? 'bg-emerald-400/15' : 'hover:bg-white/[0.07] focus-visible:bg-white/[0.07]'}`}
+                        >
+                          <PosBadge code={c.position} />
+                          <span className="min-w-0 flex-1 truncate text-[14px] font-bold text-white">{c.name}</span>
+                          <span className="hidden max-w-[40%] truncate text-xs text-white/45 min-[420px]:block">{c.club}</span>
+                          {active && <Check className="h-4 w-4 shrink-0 text-emerald-300" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
 }
 
 const OUTCOME_VIEW: Record<Outcome, { label: string; color: string; bg: string }> = {
@@ -240,26 +357,7 @@ export default function SecretEventDuel({ candidates, hasUnsavedChanges }: Props
                   В составе есть несохранённые изменения. Сначала сохрани состав: выбирать можно только игроков из сохранённого состава.
                 </p>
               )}
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
-                {candidates.map((p) => {
-                  const active = p.id === selectedId;
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => setSelectedId(active ? null : p.id)}
-                      className={`relative flex items-center gap-2.5 rounded-2xl border p-2.5 text-left transition ${active ? 'border-emerald-300 bg-emerald-400/15 shadow-[0_0_24px_rgba(0,230,118,0.25)]' : 'border-white/10 bg-white/[0.04] hover:border-white/25'}`}
-                    >
-                      <Portrait id={p.id} name={p.name} size={44} round />
-                      <span className="min-w-0">
-                        <span className="block truncate text-[13px] font-bold text-white">{surname(p.name)}</span>
-                        <span className="block truncate text-[11px] text-white/50">{POS[p.position] ?? p.position} · {p.club}</span>
-                      </span>
-                      {active && <Check className="absolute right-2 top-2 h-4 w-4 text-emerald-300" />}
-                    </button>
-                  );
-                })}
-              </div>
+              <PlayerSelect candidates={candidates} selectedId={selectedId} onSelect={setSelectedId} />
               <div className="mt-4 flex flex-wrap items-center gap-3">
                 <button
                   type="button"
