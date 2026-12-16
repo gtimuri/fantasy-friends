@@ -18,6 +18,7 @@ import { getRussianTeamName, getTeamLogoUrl } from '@/lib/team-names';
 import { ScoringEngine } from '@/lib/scoring';
 import { getLeagueConfig } from '@/lib/league-config';
 import SecretEventDoubleHit, { type SecretEventStage } from '@/components/SecretEventDoubleHit';
+import SecretEventDuel, { type DuelCandidate } from '@/components/SecretEventDuel';
 
 
 interface Team {
@@ -1066,6 +1067,17 @@ export default function SquadPage() {
     return startersChanged || benchChanged || captainChanged || viceCaptainChanged;
   }, [starterIds, savedStarterIds, benchSlots, savedBenchSlots, captainId, savedCaptainId, viceCaptainId, savedViceCaptainId]);
 
+  // «Дуэль друзей» (АПЛ, 16 тур): выбирать можно только игроков из СОХРАНЁННОГО состава, кроме капитана
+  const isDuelEvent = league === 'epl' && currentGameweekId === 16;
+  const duelCandidates: DuelCandidate[] = useMemo(() => {
+    const ids = [...savedStarterIds, ...savedBenchSlots.filter((id): id is number => id !== null)];
+    return ids
+      .filter((id) => id !== savedCaptainId)
+      .map((id) => players.find((p) => p.id === id))
+      .filter((p): p is Player => !!p)
+      .map((p) => ({ id: p.id, name: p.name, club: p.teams?.name || 'Клуб', position: p.position }));
+  }, [savedStarterIds, savedBenchSlots, savedCaptainId, players]);
+
   const currentStarterPlayers = starterIds.map(id => players.find(p => p.id === id)).filter((p): p is Player => !!p);
   const hasValidStartingLineup = isValidLineup(currentStarterPlayers);
   const canSave = selectedPlayerIds.length === MAX_PLAYERS && hasUnsavedChanges && hasValidStartingLineup;
@@ -1933,6 +1945,12 @@ export default function SquadPage() {
             </div>
           </aside>
         </div>
+
+        {isDuelEvent && (
+          <div id="secret-event" className="mt-12 scroll-mt-24 sm:mt-16">
+            <SecretEventDuel candidates={duelCandidates} hasUnsavedChanges={hasUnsavedChanges} />
+          </div>
+        )}
 
         {secretEventActive && (
           <div id="secret-event" className="mt-12 scroll-mt-24 sm:mt-16">
