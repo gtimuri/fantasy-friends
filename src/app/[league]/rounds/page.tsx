@@ -337,7 +337,8 @@ export default function RoundsPage() {
     const ranking = allSquads.map((sq: any) => {
       const isCurrent = sq.user_id === currentUser.id;
       const eventPts = getEventPoints(sq);
-      const eventAlreadyIncludedInSquadPoints = leagueConfig.slug === 'epl' && Number(selectedGwId) === 11;
+      // Скрипт расчёта очков кладёт бонус любого секретного события в total_points, поэтому второй раз его не прибавляем
+      const eventAlreadyIncludedInSquadPoints = true;
       const total = (sq.total_points || 0) + (sq.prediction_points || 0) + (eventAlreadyIncludedInSquadPoints ? 0 : eventPts);
       const nick = isCurrent ? 'Вы' : (profilesMap.get(sq.user_id) || `Менеджер ${String(sq.user_id).substring(0, 4)}`);
       

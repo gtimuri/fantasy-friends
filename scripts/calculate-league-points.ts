@@ -23,6 +23,9 @@ const SEASON_ID = leagueConfig.seasonId;
 
 // Константы ивента АПЛ (Серверный источник правды)
 const SECRET_EVENT_GW = 4;
+// «Дуэль друзей» (АПЛ, 16 тур): победа в дуэли даёт +2, результат считает функция duel_compute_for_gameweek
+const DUEL_GW = 16;
+const DUEL_REWARD = 2;
 const CAPS: Record<string, number> = { G: 4.5, D: 5.5, M: 6.0, F: 6.5 };
 
 interface SquadRow {
@@ -195,6 +198,16 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
     );
   }
 
+  // Результаты дуэлей: считаются в базе одной функцией (единственный источник правды)
+  const duelOutcomeByUser = new Map<string, string>();
+  if (LEAGUE === 'epl' && dbGameweekId === DUEL_GW) {
+    const { data: duelRows, error: duelError } = await supabase.rpc('duel_compute_for_gameweek', { p_gameweek_id: DUEL_GW });
+    if (duelError) throw duelError;
+    for (const row of (duelRows || []) as Array<{ challenger: string; outcome: string }>) {
+      duelOutcomeByUser.set(row.challenger, row.outcome);
+    }
+  }
+
   const recalculatedSquadPoints = new Map<string, number>();
   for (const squad of targetSquads) {
     const starters = (squad.starters || []).map((playerId) =>
@@ -265,8 +278,16 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
             }
           }
         }
-      } else {
-        if (squad.secret_event_success) eventBonus = 2;
+      }
+      // Для других туров бонус уже входит в сохранённый total_points (иначе он считался бы дважды)
+    } else if (LEAGUE === 'epl' && Number(squad.gameweek_id) === DUEL_GW) {
+      // Для остальных туров бонус уже входит в сохранённый total_points: второй раз его не добавляем
+      if (dbGameweekId === DUEL_GW && duelOutcomeByUser.get(squad.user_id) === 'win') {
+        eventBonus = DUEL_REWARD;
+        if (!squad.secret_event_success) {
+          isNewlySuccessful = true;
+          console.log(`✅ Дуэль друзей выиграна! Пользователь ${squad.user_id.slice(0, 8)}... получает +${DUEL_REWARD} очка`);
+        }
       }
     } else if (LEAGUE === 'ucl' && Number(squad.gameweek_id) === 103) {
       // Ивент ЛЧ: Двойной удар (103 тур)
@@ -289,9 +310,8 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
             }
           }
         }
-      } else {
-        if (squad.secret_event_success) eventBonus = 2;
       }
+      // Для других туров бонус уже входит в сохранённый total_points (иначе он считался бы дважды)
     }
 
     const finalSquadPoints = squadBasePoints + eventBonus;
@@ -307,6 +327,9 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
 
       if (isTargetGw && isNewlySuccessful) {
         update.secret_event_success = true;
+      }
+      if (isTargetGw && LEAGUE === 'epl' && dbGameweekId === DUEL_GW) {
+        update.secret_event_success = eventBonus > 0;
       }
 
       const { error: updateError } = await supabase
