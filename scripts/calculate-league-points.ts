@@ -26,6 +26,9 @@ const SECRET_EVENT_GW = 4;
 // «Дуэль друзей» (АПЛ, 16 тур): победа в дуэли даёт +2, результат считает функция duel_compute_for_gameweek
 const DUEL_GW = 16;
 const DUEL_REWARD = 2;
+// «Тайный союз» (АПЛ, 17 тур): победа команды 2 на 2 даёт +3 каждому участнику.
+const TEAM_DUEL_GW = 17;
+const TEAM_DUEL_REWARD = 3;
 const CAPS: Record<string, number> = { G: 4.5, D: 5.5, M: 6.0, F: 6.5 };
 
 interface SquadRow {
@@ -208,6 +211,24 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
     }
   }
 
+  // Результат командного ивента 2 на 2: каждому участнику команды присваивается общий исход.
+  const teamDuelOutcomeByUser = new Map<string, string>();
+  if (LEAGUE === 'epl' && dbGameweekId === TEAM_DUEL_GW) {
+    const { data: teamRows, error: teamDuelError } = await supabase.rpc(
+      'team_duel_compute_for_gameweek',
+      { p_gameweek_id: TEAM_DUEL_GW },
+    );
+    if (teamDuelError) throw teamDuelError;
+    for (const teamRow of (teamRows || []) as Array<{
+      outcome: string;
+      members: Array<{ user_id: string }>;
+    }>) {
+      for (const member of teamRow.members || []) {
+        teamDuelOutcomeByUser.set(member.user_id, teamRow.outcome);
+      }
+    }
+  }
+
   const recalculatedSquadPoints = new Map<string, number>();
   for (const squad of targetSquads) {
     const starters = (squad.starters || []).map((playerId) =>
@@ -289,6 +310,15 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
           console.log(`✅ Дуэль друзей выиграна! Пользователь ${squad.user_id.slice(0, 8)}... получает +${DUEL_REWARD} очка`);
         }
       }
+    } else if (LEAGUE === 'epl' && Number(squad.gameweek_id) === TEAM_DUEL_GW) {
+      // Для GW17 +3 получают оба участника победившей команды; ничья и поражение дают 0.
+      if (dbGameweekId === TEAM_DUEL_GW && teamDuelOutcomeByUser.get(squad.user_id) === 'win') {
+        eventBonus = TEAM_DUEL_REWARD;
+        if (!squad.secret_event_success) {
+          isNewlySuccessful = true;
+          console.log(`✅ «Тайный союз» выигран! Пользователь ${squad.user_id.slice(0, 8)}... получает +${TEAM_DUEL_REWARD} очка`);
+        }
+      }
     } else if (LEAGUE === 'ucl' && Number(squad.gameweek_id) === 103) {
       // Ивент ЛЧ: Двойной удар (103 тур)
       if (dbGameweekId === 103) {
@@ -329,6 +359,9 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
         update.secret_event_success = true;
       }
       if (isTargetGw && LEAGUE === 'epl' && dbGameweekId === DUEL_GW) {
+        update.secret_event_success = eventBonus > 0;
+      }
+      if (isTargetGw && LEAGUE === 'epl' && dbGameweekId === TEAM_DUEL_GW) {
         update.secret_event_success = eventBonus > 0;
       }
 
