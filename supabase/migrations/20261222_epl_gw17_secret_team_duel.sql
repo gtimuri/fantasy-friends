@@ -108,6 +108,10 @@ as $$
          and pk.player_id = any(coalesce(us.starters, '{}'::bigint[]) || coalesce(us.bench, '{}'::bigint[]))
          and pk.player_id <> coalesce(us.captain_id, -1)
         then pk.player_id
+        when us.id is null
+         and pk.player_id = any(coalesce(ut.starters, '{}'::bigint[]) || coalesce(ut.bench, '{}'::bigint[]))
+         and pk.player_id <> coalesce(ut.captain_id, -1)
+        then pk.player_id
         else null
       end as player_id
     from team_members tm
@@ -116,6 +120,9 @@ as $$
       on us.user_id = tm.user_id
      and us.league = 'epl'
      and us.gameweek_id = tm.gameweek_id
+    left join public.user_teams ut
+      on ut.user_id = tm.user_id
+     and ut.league = 'epl'
   ),
   points as (
     select player_id, sum(points_earned)::numeric as player_points
