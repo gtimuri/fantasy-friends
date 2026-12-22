@@ -19,6 +19,7 @@ import { ScoringEngine } from '@/lib/scoring';
 import { getLeagueConfig } from '@/lib/league-config';
 import SecretEventDoubleHit, { type SecretEventStage } from '@/components/SecretEventDoubleHit';
 import SecretEventDuel, { type DuelCandidate } from '@/components/SecretEventDuel';
+import SecretEventTeamDuel from '@/components/SecretEventTeamDuel';
 
 
 interface Team {
@@ -1069,6 +1070,8 @@ export default function SquadPage() {
 
   // «Дуэль друзей» (АПЛ, 16 тур): выбирать можно только игроков из СОХРАНЁННОГО состава, кроме капитана
   const isDuelEvent = league === 'epl' && currentGameweekId === 16;
+  // «Тайный союз» (АПЛ, 17 тур): отдельная командная дуэль 2 на 2.
+  const isTeamDuelEvent = league === 'epl' && currentGameweekId === 17;
   const duelCandidates: DuelCandidate[] = useMemo(() => {
     const ids = [...savedStarterIds, ...savedBenchSlots.filter((id): id is number => id !== null)];
     return ids
@@ -1949,6 +1952,12 @@ export default function SquadPage() {
         {isDuelEvent && (
           <div id="secret-event" className="mt-12 scroll-mt-24 sm:mt-16">
             <SecretEventDuel candidates={duelCandidates} hasUnsavedChanges={hasUnsavedChanges} />
+          </div>
+        )}
+
+        {isTeamDuelEvent && (
+          <div id="secret-event" className="mt-12 scroll-mt-24 sm:mt-16">
+            <SecretEventTeamDuel candidates={duelCandidates} hasUnsavedChanges={hasUnsavedChanges} />
           </div>
         )}
 
