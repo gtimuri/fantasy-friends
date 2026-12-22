@@ -147,7 +147,10 @@ export default function SecretEventTeamDuel({ candidates, hasUnsavedChanges }: P
 
   useEffect(() => {
     void load();
-    const timer = window.setInterval(() => setNow(Date.now()), 30000);
+    const timer = window.setInterval(() => {
+      setNow(Date.now());
+      void load();
+    }, 30000);
     const onVisible = () => {
       if (!document.hidden) void load();
     };
