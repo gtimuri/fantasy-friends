@@ -109,7 +109,13 @@ as $$
          and pk.player_id <> coalesce(us.captain_id, -1)
         then pk.player_id
         when us.id is null
-         and pk.player_id = any(coalesce(ut.starters, '{}'::bigint[]) || coalesce(ut.bench, '{}'::bigint[]))
+         and exists (
+           select 1
+           from jsonb_array_elements_text(
+             coalesce(ut.starters, '[]'::jsonb) || coalesce(ut.bench, '[]'::jsonb)
+           ) squad_player
+           where squad_player = pk.player_id::text
+         )
          and pk.player_id <> coalesce(ut.captain_id, -1)
         then pk.player_id
         else null
