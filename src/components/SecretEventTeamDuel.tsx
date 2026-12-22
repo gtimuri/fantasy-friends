@@ -249,7 +249,7 @@ export default function SecretEventTeamDuel({ candidates, hasUnsavedChanges }: P
                 </div>
               </div>
               <div className="flex gap-2">
-                <button type="button" onClick={() => setEditing(true)} className="rounded-xl border border-white/15 px-4 py-2 text-xs font-bold text-white/85 transition hover:bg-white/10">Изменить</button>
+                <button type="button" onClick={() => { setSelectedId(state.my_pick?.id ?? null); setEditing(true); }} className="rounded-xl border border-white/15 px-4 py-2 text-xs font-bold text-white/85 transition hover:bg-white/10">Изменить</button>
                 <button type="button" onClick={clear} disabled={busy} className="rounded-xl px-3 py-2 text-xs font-bold text-white/50 transition hover:text-rose-300 disabled:opacity-50">Сбросить</button>
               </div>
             </div>
