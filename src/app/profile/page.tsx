@@ -136,7 +136,7 @@ export default function ProfilePage() {
   async function checkNicknameAvailability(nickname: string) {
     if (!nickname.trim()) return false;
     const { data, error } = await supabase
-      .from('profiles')
+      .from('public_profiles')
       .select('id, nickname')
       .eq('nickname', nickname)
       .maybeSingle();

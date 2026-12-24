@@ -49,8 +49,8 @@ export default function RivalrySection() {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session) return;
         const [teamsResult, profilesResult] = await Promise.all([
-          supabase.from('user_teams').select('user_id, league, total_points, team_name').in('league', ['epl', 'ucl']).limit(1000),
-          supabase.from('profiles').select('id, nickname, avatar_url').limit(2000),
+          supabase.from('public_user_teams').select('user_id, league, total_points, team_name').in('league', ['epl', 'ucl']).limit(1000),
+          supabase.from('public_profiles').select('id, nickname, avatar_url').limit(2000),
         ]);
         if (teamsResult.error) throw teamsResult.error;
         if (profilesResult.error) throw profilesResult.error;

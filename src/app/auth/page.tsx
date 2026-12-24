@@ -31,7 +31,7 @@ export default function AuthPage() {
 
   async function checkNicknameAvailability(nick: string) {
     const { data, error } = await supabase
-      .from('profiles')
+      .from('public_profiles')
       .select('id')
       .eq('nickname', nick)
       .maybeSingle();

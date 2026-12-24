@@ -1023,7 +1023,7 @@ export default function LeaderboardSystemV2() {
         const [teamsResult, squadsResult, membershipsResult, gameweeksResult, bdpResult] =
           await Promise.all([
             supabase
-              .from('user_teams')
+              .from('public_user_teams')
               .select('user_id, league, total_points, team_name')
               .in('league', ['epl', 'ucl'])
               .limit(1000),
@@ -1067,7 +1067,7 @@ export default function LeaderboardSystemV2() {
         const profilesResult =
           userIds.length > 0
             ? await supabase
-                .from('profiles')
+                .from('public_profiles')
                 .select('id, nickname, avatar_url')
                 .in('id', userIds)
             : { data: [], error: null };
@@ -1180,7 +1180,7 @@ export default function LeaderboardSystemV2() {
 
       const [teamsResult, squadsResult, profilesResult, bdpResult] = await Promise.all([
         supabase
-          .from('user_teams')
+          .from('public_user_teams')
           .select('user_id, league, total_points, team_name')
           .in('user_id', memberIds)
           .in('league', ['epl', 'ucl'])
@@ -1194,7 +1194,7 @@ export default function LeaderboardSystemV2() {
           .in('league', ['epl', 'ucl'])
           .limit(5000),
         supabase
-          .from('profiles')
+          .from('public_profiles')
           .select('id, nickname, avatar_url')
           .in('id', memberIds),
         supabase

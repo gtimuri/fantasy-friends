@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import Loader from '@/components/ui/loader';
 import { getRussianTeamName, getTeamLogoUrl } from '@/lib/team-names';
 import { getLeagueConfig } from '@/lib/league-config';
+import type { ResultsEvent } from '@/components/results/types';
 import ResultsV2 from '@/components/ResultsV2';
 
 
@@ -152,7 +153,7 @@ export default function RoundsPage() {
           const userIds = Array.from(new Set(squadsList.map(s => s.user_id)));
           
           const { data: profData } = await supabase
-            .from('profiles')
+            .from('public_profiles')
             .select('id, nickname')
             .in('id', userIds);
             
@@ -217,6 +218,15 @@ export default function RoundsPage() {
         }
       }
 
+      // Секретное событие тура: описание и (после дедлайна) выборы/результаты. Если события нет, вернётся null.
+      let eventInfo: any = null;
+      try {
+        const { data: eventData } = await supabase.rpc('round_event_info', { p_gameweek_id: selectedGwId, p_league: leagueConfig.slug });
+        eventInfo = eventData || null;
+      } catch {
+        eventInfo = null;
+      }
+
       setGameweekPoints(pointsByPlayer);
 
       if (sourceData) {
@@ -227,6 +237,7 @@ export default function RoundsPage() {
           playersMap,
           profilesMap,
           matchTeamsMap,
+          eventInfo,
           currentUser: session.user
         });
       } else {
@@ -261,7 +272,7 @@ export default function RoundsPage() {
   let fixtureData: any = null;
 
   if (roundData && roundData.sourceData) {
-    const { sourceData, allSquads, matches, playersMap, profilesMap, matchTeamsMap, currentUser } = roundData;
+    const { sourceData, allSquads, matches, playersMap, profilesMap, matchTeamsMap, currentUser, eventInfo } = roundData;
     
     const normalizePlayerIds = (ids: any): number[] => {
       if (typeof ids === 'string') {
@@ -340,7 +351,7 @@ export default function RoundsPage() {
       // Скрипт расчёта очков кладёт бонус любого секретного события в total_points, поэтому второй раз его не прибавляем
       const eventAlreadyIncludedInSquadPoints = true;
       const total = (sq.total_points || 0) + (sq.prediction_points || 0) + (eventAlreadyIncludedInSquadPoints ? 0 : eventPts);
-      const nick = isCurrent ? 'Вы' : (profilesMap.get(sq.user_id) || `Менеджер ${String(sq.user_id).substring(0, 4)}`);
+      const nick = profilesMap.get(sq.user_id) || (isCurrent ? 'Вы' : `Менеджер ${String(sq.user_id).substring(0, 4)}`);
       
       return {
         nickname: nick,
@@ -354,7 +365,8 @@ export default function RoundsPage() {
       };
     }).sort((a: any, b: any) => b.total - a.total).map((r: any, i: number) => ({ ...r, rank: i + 1 }));
 
-    const myRank = ranking.find((r: any) => r.currentUser)?.rank || 1;
+    const myRow = ranking.find((r: any) => r.currentUser);
+    const myRank = myRow?.rank || 1;
     const myNickname = ranking.find((r: any) => r.currentUser)?.nickname || 'Вы';
     const myEventPts = getEventPoints(sourceData);
 
@@ -399,6 +411,46 @@ export default function RoundsPage() {
       return currentPoints > bestPoints ? current : best;
     }) : null;
 
+    // Секретное событие тура: дуэли (из базы) или выборы менеджеров (из их составов)
+    let eventSummary: ResultsEvent | null = null;
+    if (eventInfo) {
+      const reward = Number(eventInfo.reward) || 2;
+      eventSummary = {
+        mechanic: eventInfo.mechanic,
+        title: eventInfo.title,
+        description: eventInfo.description || '',
+        reward,
+        revealed: Boolean(eventInfo.revealed),
+        final: Boolean(eventInfo.final),
+      };
+      if (eventInfo.mechanic === 'FRIEND_DUEL') {
+        eventSummary.duels = (eventInfo.duels || []).map((d: any) => ({
+          challenger: { nickname: d.challenger?.nickname || 'Менеджер', currentUser: d.challenger?.user_id === currentUser.id },
+          opponent: { nickname: d.opponent?.nickname || 'Менеджер', currentUser: d.opponent?.user_id === currentUser.id },
+          challengerPlayer: d.c_player || null,
+          opponentPlayer: d.o_player || null,
+          challengerPoints: Number(d.c_points) || 0,
+          opponentPoints: Number(d.o_points) || 0,
+          outcome: d.outcome,
+        }));
+      } else if (eventSummary.revealed) {
+        const pickOf = (id: any, success: boolean | undefined) => {
+          const pid = Number(id);
+          if (!pid) return null;
+          const p = playersMap.get(pid);
+          return { id: pid, name: p?.name || `Игрок #${pid}`, team: p?.teams?.name ?? null, points: gameweekPoints[pid] ?? null, success };
+        };
+        eventSummary.entries = ranking.map((r: any) => {
+          const sq = r._raw;
+          const picks = (eventInfo.mechanic === 'CLEAN_SHEET_LINK'
+            ? [pickOf(sq.clean_sheet_goalkeeper_id, sq.secret_event_player_1_success), pickOf(sq.clean_sheet_defender_id, sq.secret_event_player_2_success)]
+            : [pickOf(sq.secret_event_player_id, sq.secret_event_success), pickOf(sq.secret_event_player_id_2, sq.secret_event_success)]
+          ).filter(Boolean);
+          return { nickname: r.nickname, currentUser: r.currentUser, picks, bonus: r.event };
+        }).filter((e: any) => e.picks.length > 0);
+      }
+    }
+
     fixtureData = {
       _meta: { purpose: 'production', source: 'supabase' },
       league: params?.league === 'ucl' ? 'ucl' : 'epl',
@@ -414,10 +466,9 @@ export default function RoundsPage() {
         nickname: myNickname,
         rank: myRank,
         participants: Math.max(ranking.length, 1),
-        totalPoints: (sourceData.total_points || 0) + (sourceData.prediction_points || 0) +
-          (leagueConfig.slug === 'epl' && Number(selectedGwId) === 11 ? 0 : myEventPts),
-        squadPoints: sourceData.total_points || 0,
-        predictionPoints: sourceData.prediction_points || 0,
+        totalPoints: myRow ? myRow.total : (sourceData.total_points || 0) + (sourceData.prediction_points || 0),
+        squadPoints: myRow ? myRow.squad : (sourceData.total_points || 0),
+        predictionPoints: myRow ? myRow.predictions : (sourceData.prediction_points || 0),
         eventPoints: myEventPts,
         averageDelta: null,
         squadBreakdown: {
@@ -455,7 +506,8 @@ export default function RoundsPage() {
           date: m.start_time ? new Date(m.start_time).toLocaleDateString('ru-RU', { month: 'short', day: 'numeric' }) : ''
         };
       }),
-      participantSquads
+      participantSquads,
+      event: eventSummary
     };
   }
 

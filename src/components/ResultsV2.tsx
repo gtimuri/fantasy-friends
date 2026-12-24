@@ -6,6 +6,10 @@ import EplPlayerCardV1 from '@/components/EplPlayerCardV1';
 import UclPlayerCardV1 from '@/components/UclPlayerCardV1';
 import { ScoringEngine } from '@/lib/scoring';
 import { getRussianTeamName } from '@/lib/team-names';
+import ScoreHero from '@/components/results/ScoreHero';
+import Standings from '@/components/results/Standings';
+import EventPanel from '@/components/results/EventPanel';
+import type { ResultsEvent } from '@/components/results/types';
 import { getLeagueConfig } from '@/lib/league-config';
 
 
@@ -112,6 +116,8 @@ export interface ResultsSquadSnapshot {
 }
 
 export interface ResultsFixture {
+  /** Секретное событие тура (если было) */
+  event?: ResultsEvent | null;
   _meta: any;
   league: ResultsLeague;
   round: ResultsRound;
@@ -403,29 +409,6 @@ function RoundMatches({ matches }: { matches: ResultsPlayedMatch[] }) {
   );
 }
 
-function RoundRanking({ fixture, selectedNickname, onSelectNickname }: { fixture: ResultsFixture; selectedNickname: string; onSelectNickname: (nickname: string) => void; }) {
-  return (
-    <section className="rankingSection">
-      <div className="rankingSectionHeader">
-        <div><span className="sectionEyebrow">Рейтинг тура</span><strong>{fixture.uiRules?.rankingTitle ?? 'Участники'}</strong></div>
-        <span className="rankingCount">{fixture.manager.participants}</span>
-      </div>
-      <div className="rankingRows">
-        {fixture.ranking.map((row) => (
-          <button type="button" key={`${row.rank}-${row.nickname}`} className={`rankingRow${row.currentUser ? ' current' : ''}${selectedNickname === row.nickname ? ' selected' : ''}`} onClick={() => onSelectNickname(row.nickname)}>
-            <span className="rankingPlace">{row.rank}</span>
-            <span className="rankingName">
-              <span className="rankingNameLine"><strong>{row.nickname}</strong>{row.currentUser ? <small>Вы</small> : null}</span>
-              <span className="rankingMeta">{formatPoints(row.squad)} состав · {formatPoints(row.predictions)} предикты {row.event !== null && row.event !== 0 ? ` · ${formatSignedPoints(row.event)} ивент` : ''}</span>
-            </span>
-            <strong className="rankingTotal">{formatPoints(row.total)}</strong>
-          </button>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 function ResultsPitch({ players, onPlayerClick }: { players: ResultsPlayer[]; onPlayerClick?: (player: ResultsPlayer) => void; }) {
   const goalkeepers = players.filter(p => normalizePosition(p.position) === 'GK');
   const defenders = players.filter(p => normalizePosition(p.position) === 'DEF');
@@ -447,50 +430,6 @@ function ResultsPitch({ players, onPlayerClick }: { players: ResultsPlayer[]; on
         </div>
       </div>
     </section>
-  );
-}
-
-function RoundSummary({ fixture, selectedSnapshot }: { fixture: ResultsFixture; selectedSnapshot?: NonNullable<ResultsFixture['participantSquads']>[string]; }) {
-  const { manager, round, uiRules } = fixture;
-  const isLive = round.status === 'live';
-  const isCurrentUser = !selectedSnapshot || selectedSnapshot.nickname === fixture.manager.nickname;
-  const nickname = selectedSnapshot?.nickname ?? manager.nickname;
-  const totalPoints = selectedSnapshot?.totalPoints ?? manager.totalPoints;
-  const squadPoints = selectedSnapshot?.squadPoints ?? manager.squadPoints;
-  const predictionPoints = selectedSnapshot?.predictionPoints ?? manager.predictionPoints;
-  const eventPoints = selectedSnapshot?.eventPoints ?? manager.eventPoints;
-  const rank = selectedSnapshot ? selectedSnapshot.rank : isLive ? manager.provisionalRank ?? manager.rank : manager.rank ?? manager.provisionalRank;
-
-  return (
-    <aside className="summary">
-      <div className="summaryEyebrow"><span>{fixture.league === 'epl' ? 'АПЛ' : 'ЛЧ'}</span><span className={`status ${isLive ? 'live' : 'finished'}`}>{isLive ? 'LIVE' : 'ЗАВЕРШЁН'}</span></div>
-      <div className="roundBlock">
-        <div><p className="roundName">{round.name}</p><p className="roundDate">{round.dateLabel}</p></div>
-        <div className="matchesProgress"><strong>{round.matchesFinished}/{round.matchesTotal}</strong><span>матчей</span></div>
-      </div>
-      <div className="managerBlock"><span className="muted">{isCurrentUser ? 'Менеджер' : 'Участник'}</span><strong className="managerName">{nickname}</strong></div>
-      <div className="totalBlock">
-        <span className="muted">{isLive ? 'Очки сейчас' : 'Итого тура'}</span><strong className="totalPoints">{formatPoints(totalPoints)}</strong>
-        <span className="totalBreakdown">{formatPoints(squadPoints)} состав {' + '} {formatPoints(predictionPoints)} предикты {eventPoints !== null && eventPoints !== 0 ? ` + ${formatPoints(eventPoints)} ивент` : ''}</span>
-      </div>
-      <div className="summaryGrid">
-        <div className="summaryStat"><span>Состав</span><strong>{formatPoints(squadPoints)}</strong></div>
-        <div className="summaryStat"><span>Предикты</span><strong>{formatPoints(predictionPoints)}</strong></div>
-        <div className="summaryStat"><span>Ивент</span><strong>{formatPoints(eventPoints)}</strong></div>
-        <div className="summaryStat"><span>{isLive ? 'Место сейчас' : 'Место'}</span><strong>{rank ? `${rank}/${manager.participants}` : '—'}</strong></div>
-      </div>
-      {isCurrentUser ? (
-        <div className="squadBreakdown">
-          <div className="breakdownHeader"><span>Состав</span><strong>{formatPoints(manager.squadPoints)}</strong></div>
-          <div className="breakdownRows">
-            <div><span>Игроки</span><strong>{formatPoints(manager.squadBreakdown.startersRawPoints)}</strong></div>
-            <div><span>Капитан</span><strong>{formatSignedPoints(manager.squadBreakdown.captainBonus)}</strong></div>
-            <div><span>Скамейка</span><strong>{formatSignedPoints(manager.squadBreakdown.benchContribution)}</strong></div>
-          </div>
-        </div>
-      ) : null}
-      {isLive && uiRules?.showProvisionalLabel ? <div className="provisional">Предварительный результат. Тур ещё продолжается.</div> : null}
-    </aside>
   );
 }
 
@@ -691,6 +630,13 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
     return () => { cancelled = true; };
   }, [selectedCardPlayer, fixture.league]);
 
+  const accent = fixture.league === 'ucl' ? '#4cb3ff' : '#00e676';
+  const standingRows = fixture.ranking.map((row) => ({ ...row, event: row.event ?? 0, predictions: row.predictions ?? 0 }));
+  const selectedRow = standingRows.find((row) => row.nickname === selectedNickname);
+  const sortedTotals = standingRows.map((row) => row.total).sort((a, b) => b - a);
+  const leaderTotal = sortedTotals[0] ?? 0;
+  const secondTotal = sortedTotals.length > 1 ? sortedTotals[1] : null;
+  const averageTotal = standingRows.length > 1 ? standingRows.reduce((sum, row) => sum + row.total, 0) / standingRows.length : null;
   const selectedSnapshot = fixture.participantSquads?.[selectedNickname];
   const activeStarters = selectedSnapshot?.starters ?? fixture.starters;
   const activeBench = selectedSnapshot?.bench ?? fixture.bench;
@@ -727,73 +673,91 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
 
   return (
     <main className="resultsPage">
-      <header className="pageHeader">
-        <div>
-          <p className="eyebrow">Fantasy & Friends</p>
-          <h1>Итоги тура</h1>
-        </div>
+      <div className="mx-auto w-full max-w-[1500px]">
+        <header className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 lg:mb-7">
+          <div>
+            <p className="eyebrow">Fantasy &amp; Friends</p>
+            <h1>Итоги тура</h1>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="text-[15px] font-bold text-white/70">{fixture.round.name}</span>
+            {fixture.round.status === 'live' ? (
+              <span className="flex items-center gap-1.5 rounded-full border border-emerald-300/30 bg-emerald-400/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-emerald-300">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-300" /> Live
+              </span>
+            ) : (
+              <span className="rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-white/70">Завершён</span>
+            )}
+            <div className="flex items-center gap-2">
+              <div className="h-1.5 w-24 overflow-hidden rounded-full bg-white/10 sm:w-32">
+                <div className="h-full rounded-full" style={{ width: `${fixture.round.matchesTotal ? (fixture.round.matchesFinished / fixture.round.matchesTotal) * 100 : 0}%`, background: accent }} />
+              </div>
+              <span className="text-xs font-bold text-white/60">{fixture.round.matchesFinished}/{fixture.round.matchesTotal} матчей</span>
+            </div>
+          </div>
+        </header>
 
-        <div className="headerRound">
-          <span>{fixture.round.name}</span>
-          <strong>
-            {fixture.round.status === 'live'
-              ? `${fixture.round.matchesFinished}/${fixture.round.matchesTotal}`
-              : 'Завершен'}
-          </strong>
-        </div>
-      </header>
-
-      <div className="mainGrid">
-        <div className="leftColumn">
-          <div className="selectedSquadBar">
-            <span>Состав</span>
-            <strong>{selectedNickname}</strong>
+        <div className="space-y-5 lg:space-y-6">
+          <div className="grid gap-5 lg:grid-cols-12 lg:gap-6">
+            <div className="lg:col-span-5">
+              <ScoreHero
+                nickname={selectedRow?.nickname ?? selectedNickname}
+                isMe={Boolean(selectedRow?.currentUser)}
+                rank={selectedRow?.rank ?? fixture.manager.rank ?? 0}
+                participants={standingRows.length}
+                total={selectedRow?.total ?? fixture.manager.totalPoints}
+                squad={selectedRow?.squad ?? fixture.manager.squadPoints ?? 0}
+                predictions={selectedRow?.predictions ?? fixture.manager.predictionPoints ?? 0}
+                event={selectedRow?.event ?? fixture.manager.eventPoints ?? 0}
+                leaderTotal={leaderTotal}
+                secondTotal={secondTotal}
+                averageTotal={averageTotal}
+                live={fixture.round.status === 'live'}
+                accent={accent}
+                onBackToMe={() => setSelectedNickname(fixture.manager.nickname)}
+              />
+            </div>
+            <div className="lg:col-span-7">
+              <Standings
+                rows={standingRows}
+                selectedNickname={selectedNickname}
+                onSelect={setSelectedNickname}
+                accent={accent}
+                live={fixture.round.status === 'live'}
+                eventTitle={fixture.event?.title ?? null}
+              />
+            </div>
           </div>
 
-          <ResultsPitch
-            players={activeStarters}
-            onPlayerClick={setSelectedCardPlayer}
-          />
+          {fixture.event && <EventPanel event={fixture.event} accent={accent} />}
 
-          <ResultsBench 
-            bench={activeBench} 
-            onPlayerClick={(benchPlayer) =>
-              setSelectedCardPlayer({
-                id: benchPlayer.id,
-                name: benchPlayer.name,
-                position: benchPlayer.position,
-                teamId: benchPlayer.teamId ?? 0,
-                team: benchPlayer.team,
-                points: benchPlayer.rawPoints, 
-              })
-            }
-          />
-
-          {/* УДАЛЕН БЛОК ТОП-5 ИЗ ЛЕВОЙ КОЛОНКИ */}
-
-          <RoundKeyPlayers
-            starters={activeStarters}
-            bench={activeBench}
-          />
-          <RoundMatches matches={fixture.playedMatches} />
-        </div>
-
-        <div className="rightColumn">
-          <RoundSummary
-            fixture={fixture}
-            selectedSnapshot={selectedSnapshot}
-          />
-          <RoundRanking
-            fixture={fixture}
-            selectedNickname={selectedNickname}
-            onSelectNickname={setSelectedNickname}
-          />
-          
-          {/* ТОП-5 ВСЕГО ТУРА ПОД УЧАСТНИКАМИ (ОСТАЕТСЯ ЗДЕСЬ) */}
-          <RoundTopPerformers 
-            players={topOverallPlayers}
-            onPlayerClick={setSelectedCardPlayer}
-          />
+          <div className="grid gap-5 lg:grid-cols-12 lg:gap-6">
+            <div className="space-y-5 lg:col-span-7">
+              <div className="selectedSquadBar">
+                <span>Состав</span>
+                <strong>{selectedNickname}</strong>
+              </div>
+              <ResultsPitch players={activeStarters} onPlayerClick={setSelectedCardPlayer} />
+              <ResultsBench
+                bench={activeBench}
+                onPlayerClick={(benchPlayer) =>
+                  setSelectedCardPlayer({
+                    id: benchPlayer.id,
+                    name: benchPlayer.name,
+                    position: benchPlayer.position,
+                    teamId: benchPlayer.teamId ?? 0,
+                    team: benchPlayer.team,
+                    points: benchPlayer.rawPoints,
+                  })
+                }
+              />
+            </div>
+            <div className="space-y-5 lg:col-span-5">
+              <RoundKeyPlayers starters={activeStarters} bench={activeBench} />
+              <RoundMatches matches={fixture.playedMatches} />
+              <RoundTopPerformers players={topOverallPlayers} onPlayerClick={setSelectedCardPlayer} />
+            </div>
+          </div>
         </div>
       </div>
 
@@ -894,10 +858,16 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
 
         .resultsPage {
           min-height: 100vh;
-          padding: 34px;
+          padding: 20px 14px 96px;
           font-family:
             Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
             'Segoe UI', sans-serif;
+        }
+
+        @media (min-width: 1024px) {
+          .resultsPage {
+            padding: 28px 34px 56px;
+          }
         }
 
         .pageHeader {
