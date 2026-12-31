@@ -198,7 +198,7 @@ export default function PredictionsPage() {
     }
   };
 
-  if (loadError) return <p role="alert" className="p-8 text-center">Не удалось загрузить предикты.</p>;
+  if (loadError) return <div className="squad-shell"><p role="alert" className="squad-panel p-8 text-center">Не удалось загрузить предикты.</p></div>;
 
   const chosen = questions.filter(q => q.id in predictions);
   const status = isLoading ? 'Загрузка…' : !questions.length ? 'Нет вопросов' : isNotYetOpen ? 'Тур ещё закрыт' :
@@ -298,13 +298,21 @@ export default function PredictionsPage() {
       <footer className="squad-footer">FANTASY &amp; FRIENDS · 26/27</footer>
       {/* Модальное окно подтверждения */}
       {isConfirmModalOpen && !isCardsDisabled && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-md px-4">
+        <div className="pred-confirm-backdrop">
           <motion.div
             initial={{ scale: 0.95, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             role="dialog" aria-modal="true" aria-label="Подтвердить выбор" tabIndex={-1}
-            ref={node => node?.focus()} onKeyDown={event => { if (event.key === "Escape") setIsConfirmModalOpen(false); }}
-            className="panel w-full max-w-sm p-6 text-center shadow-2xl relative"
+            ref={node => node?.focus()} onKeyDown={event => {
+              if (event.key === 'Escape') setIsConfirmModalOpen(false);
+              if (event.key === 'Tab') {
+                const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
+                const first = buttons[0], last = buttons[buttons.length - 1];
+                if (event.shiftKey && (document.activeElement === first || document.activeElement === event.currentTarget)) { event.preventDefault(); last?.focus(); }
+                else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+              }
+            }}
+            className="pred-confirm"
           >
             <div className="flex justify-center mb-5 relative">
               <div className={`w-16 h-16 rounded-full flex items-center justify-center border ${isUcl ? 'bg-[#2182ff]/10 border-[#2182ff]/20' : 'bg-[#00e676]/10 border-[#00e676]/20'}`}>
@@ -323,6 +331,9 @@ export default function PredictionsPage() {
               После подтверждения изменить выбранные предикты в этом туре будет нельзя.
             </p>
 
+            <div className="pred-confirm-choices" aria-label="Выбранные ответы">
+              {chosen.map(question => <div key={question.id}><span>{question.question_text}</span><strong>{predictions[question.id] ? 'Да' : 'Нет'}</strong></div>)}
+            </div>
             <div className="flex flex-col sm:flex-row gap-3">
               <button
                 onClick={() => setIsConfirmModalOpen(false)}

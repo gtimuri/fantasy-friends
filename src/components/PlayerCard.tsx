@@ -1,8 +1,11 @@
 'use client';
 
+import './player-card-premium.css';
+
 import { X } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useState } from 'react';
+import { ClubCardArt, clubCardStyle } from './ClubCardArt';
 
 // Типы для наших данных
 interface MatchResult {
@@ -20,6 +23,7 @@ interface PlayerStats {
   firstName: string;
   lastName: string;
   team: string;
+  teamId?: number;
   position?: string;
   jerseyNumber: string;
   imageUrl: string;
@@ -50,34 +54,36 @@ export default function PlayerCard({ player, onClose }: PlayerCardProps) {
     <motion.div 
       initial={{ opacity: 0, y: 20, scale: 0.95 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      className="relative w-full max-w-md mx-auto bg-[#101e31] rounded-xl overflow-y-auto flex flex-col"
+      style={clubCardStyle(player.teamId)}
+      className="premium-card premium-card-legacy relative w-full max-w-md mx-auto bg-[#101e31] rounded-xl overflow-y-auto flex flex-col"
     >
       {/* Кнопка закрытия (если используется как модалка) */}
       {onClose && (
         <button 
           onClick={onClose}
           aria-label="Закрыть карточку"
-          className="absolute top-4 right-4 z-50 p-2 bg-white/10 rounded-full hover:bg-white/20 transition-colors"
+          className="premium-card-close absolute top-4 right-4 z-50 p-2 bg-white/10 rounded-full hover:bg-white/20 transition-colors"
         >
           <X className="w-5 h-5 text-white" />
         </button>
       )}
 
       {/* ВЕРХНЯЯ ЧАСТЬ: ФОН, ИМЯ И ФОТО */}
-      <div className="relative shrink-0 bg-gradient-to-b from-[#25466c] to-[#101e31] overflow-hidden">
+      <div className="premium-card-hero relative shrink-0 bg-gradient-to-b from-[#25466c] to-[#101e31] overflow-hidden">
 
         {/* Имя и команда — чётко сверху, поверх всего */}
-        <div className="relative z-30 pt-6 pl-6 pr-14 pb-2">
-          <h4 className="text-blue-100 font-bold uppercase tracking-widest text-xs mb-1">
-            {player.team}
-          </h4>
+        <ClubCardArt key={player.teamId} teamId={player.teamId} team={player.team} />
+        <div className="premium-card-score"><span>ОЧКИ</span><strong>{player.points}</strong></div>
+        <div className="premium-card-legacy-identity relative z-30 pt-6 pl-6 pr-14 pb-2">
+          <h4 className="premium-card-position">ЛЧ · {{G:'ВР',D:'ЗЩ',M:'ПЗ',F:'НП'}[player.position ?? ''] ?? player.position ?? 'Игрок'}</h4>
           <h2 className="text-[clamp(20px,6vw,32px)] uppercase leading-tight break-words">
-            {player.firstName} <span className="text-[#bbd7ff]">{player.lastName}</span>
+            {player.firstName} <span>{player.lastName}</span>
           </h2>
+
         </div>
 
         {/* Номер — позади фото, по центру зоны фото */}
-        <div className="absolute bottom-0 left-0 right-0 flex justify-center items-end pointer-events-none select-none z-0">
+        <div className="premium-card-legacy-number absolute bottom-0 left-0 right-0 flex justify-center items-end pointer-events-none select-none z-0">
           <span
             className="font-black leading-none tracking-tighter"
             style={{
@@ -91,7 +97,7 @@ export default function PlayerCard({ player, onClose }: PlayerCardProps) {
         </div>
 
         {/* Фотография — поверх номера */}
-        <div className="relative flex justify-center z-10">
+        <div className="premium-card-legacy-portrait relative flex justify-center z-10">
           {/* Градиент снизу — лёгкое растворение */}
           <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-[#101e31] to-transparent z-20" />
           <img
@@ -124,13 +130,12 @@ export default function PlayerCard({ player, onClose }: PlayerCardProps) {
         
         {/* Главные цифры (Очки, Игры, Победы) */}
         <div className="mb-4 flex flex-wrap justify-between gap-2 text-sm text-blue-100">
-          {player.price != null && <span>Цена {player.price.toFixed(1)}</span>}
           {player.nextMatch && <span>Следующий матч · {player.nextMatch}</span>}
         </div>
-        <div className="flex justify-between items-end border-b border-white/10 pb-6 mb-6">
+        <div className="premium-card-legacy-metrics flex justify-between items-end border-b border-white/10 pb-6 mb-6">
           <div className="flex items-baseline gap-1.5">
-            <span className="text-4xl font-black text-white leading-none">{player.points}</span>
-            <span className="text-[9px] font-black text-[#b8c8dd] uppercase tracking-widest">Очков</span>
+            <span className="text-4xl font-black text-white leading-none">{player.price != null ? player.price.toFixed(1) : '—'}</span>
+            <span className="text-[9px] font-black text-[#b8c8dd] uppercase tracking-widest">Цена, млн</span>
           </div>
           
           <div className="flex items-baseline gap-1.5">
@@ -154,7 +159,7 @@ export default function PlayerCard({ player, onClose }: PlayerCardProps) {
               const isExpanded = expandedMatchId === match.id;
 
               return (
-                <div key={match.id} className="rounded-2xl bg-white/5 border border-white/10 overflow-hidden transition-colors hover:bg-white/10">
+                <div key={match.id} className="premium-card-legacy-match rounded-2xl bg-white/5 border border-white/10 overflow-hidden transition-colors hover:bg-white/10">
                   <button
                     type="button"
                     onClick={() => setExpandedMatchId(isExpanded ? null : match.id)}

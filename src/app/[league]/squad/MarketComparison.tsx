@@ -6,6 +6,10 @@ import type { Player, UpcomingFixture } from './page';
 interface Props {
   outgoing?: Player;
   incoming?: Player;
+  alreadyRemoved: boolean;
+  purchaseBlocked: string;
+  reviewOnly: boolean;
+  onExitReview: () => void;
   fixtures: UpcomingFixture[];
   seasonFixtures: number[];
   round: number | string;
@@ -35,8 +39,8 @@ const format = (value: number) => value.toFixed(1).replace('.', ',');
 const money = (value: number) => format(value) + ' млн';
 
 export default function MarketComparison({
-  outgoing, incoming, fixtures, seasonFixtures, round, budget, available, transfers, transfersAfter, limitExceeded, closed,
-  onInfo, onTransfer, onSave, onReset, onRemove, onClear,
+  outgoing, incoming, alreadyRemoved, purchaseBlocked, reviewOnly, fixtures, seasonFixtures, round, budget, available, transfers, transfersAfter, limitExceeded, closed,
+  onInfo, onTransfer, onExitReview, onSave, onReset, onRemove, onClear,
 }: Props) {
   const [stats, setStats] = useState<MatchStats[]>([]);
   useEffect(() => {
@@ -67,13 +71,13 @@ export default function MarketComparison({
   const after = values(incoming);
   const remaining = incoming ? Number((available - (incoming.price ?? 0)).toFixed(1)) : null;
   const wrongPosition = outgoing && incoming && outgoing.position !== incoming.position;
-  const canTransfer = incoming && !closed && !wrongPosition && remaining !== null && remaining >= 0 && !limitExceeded;
+  const canTransfer = incoming && !closed && !reviewOnly && !wrongPosition && remaining !== null && !limitExceeded && !purchaseBlocked;
 
   return (
     <aside id="market-comparison" className="squad-panel" tabIndex={-1} aria-label="Сравнение трансфера">
       <div className="market-heading">
-        <div><b className="squad-kicker">Transfer Lab</b><h2>Сравнение трансфера</h2></div>
-        <span>1 : 1</span>
+        <div><b className="squad-kicker">Transfer Lab</b><h2>Сравнение игроков</h2></div>
+        <span>По желанию</span>
       </div>
       <div className="market-players">
         {[outgoing, incoming].map((player, index) => (
@@ -117,16 +121,18 @@ export default function MarketComparison({
       </div>
       <h3>Финансы</h3>
       <div className="squad-ready">Сейчас в бюджете <strong>{money(budget)}</strong></div>
-      <div className="squad-ready">Продажа <strong>{outgoing ? '+' + money(outgoing.price ?? 0) : '—'}</strong></div>
+      <div className="squad-ready">Продажа <strong>{outgoing ? (alreadyRemoved ? 'Учтена' : '+' + money(outgoing.price ?? 0)) : '—'}</strong></div>
       <div className="squad-ready">Покупка <strong>{incoming ? '−' + money(incoming.price ?? 0) : '—'}</strong></div>
       <div className="market-total">Остаток после <strong>{remaining === null ? '—' : money(remaining)}</strong></div>
       <div className="squad-ready">Лимит после <strong>{transfers === null ? 'Без лимита' : (canTransfer ? transfersAfter : transfers) + ' / 3'}</strong></div>
+      {purchaseBlocked && !closed && !reviewOnly && <p className="squad-alert">{purchaseBlocked}.</p>}
       {limitExceeded && <p className="squad-alert">Лимит трансферов исчерпан.</p>}
       {wrongPosition && <p className="squad-alert">Выбери игрока той же позиции.</p>}
       {remaining !== null && remaining < 0 && <p className="squad-alert">Не хватает {money(-remaining)}.</p>}
       <button className="squad-button primary" onClick={onTransfer} disabled={!canTransfer}>
-        {closed ? 'Дедлайн закрыт' : outgoing ? 'Подтвердить трансфер' : 'Добавить игрока'}
+        {closed ? 'Дедлайн закрыт' : reviewOnly ? 'Просмотр пары' : 'Добавить в пакет'}
       </button>
+      {reviewOnly && <button className="squad-button" onClick={onExitReview}>Вернуться к подбору</button>}
       {onSave && <button className="squad-button highlight" onClick={onSave}>Сохранить состав</button>}
       {onReset && <button className="squad-button" onClick={onReset}>Сбросить изменения</button>}
       {onRemove && <button className="squad-button" onClick={onRemove}>Убрать {outgoing?.name}</button>}

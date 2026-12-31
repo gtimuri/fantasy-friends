@@ -10,7 +10,7 @@ import UclPlayerCardV1 from '@/components/UclPlayerCardV1';
 import EplPlayerCardV1 from '@/components/EplPlayerCardV1';
 import { UclPlayerRankingModal } from '@/components/UclPlayerRankingV1';
 import { EplPlayerRankingCompact, EplPlayerRankingModal } from '@/components/EplPlayerRankingV1';
-import { useCallback, useEffect, useState, useMemo } from 'react';
+import { useCallback, useEffect, useState, useMemo, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Loader from '@/components/ui/loader'; 
 import { motion, AnimatePresence } from 'framer-motion';
@@ -19,7 +19,7 @@ import { Info, X, CheckCircle2, AlertTriangle, ArrowLeftRight, LockKeyhole } fro
 import { getRussianTeamName, getTeamLogoUrl } from '@/lib/team-names';
 import { ScoringEngine } from '@/lib/scoring';
 import { currentGameweek, previousSquad as previousSquadForUser, transferCount as countTransfers } from '@/lib/current-gameweek';
-import { isPastDeadline, resolveCaptaincy } from '@/lib/squad-safety';
+import { isPastDeadline, resolveCaptaincy, validateSquad } from '@/lib/squad-safety';
 import { getLeagueConfig } from '@/lib/league-config';
 import { SECRET_EVENT_ENABLED } from '@/lib/secret-event';
 import SecretEventDoubleHit, { type SecretEventStage } from '@/components/SecretEventDoubleHit';
@@ -218,6 +218,7 @@ function SquadInfoButton({ league }: { league?: string }) {
 }
 
 export default function SquadPage() {
+  const savingRef = useRef(false);
   const [isDeadlinePassed, setIsDeadlinePassed] = useState(true);
   const [deadlineTime, setDeadlineTime] = useState<string | null>(null);
 
@@ -288,6 +289,15 @@ export default function SquadPage() {
   const [savedBenchSlots, setSavedBenchSlots] = useState<(number | null)[]>([null, null, null, null]);
   
   const [isTransferMode, setIsTransferMode] = useState<boolean>(false);
+  const [marketPane, setMarketPane] = useState<'squad' | 'catalog'>('squad');
+  const [onlyNeeded, setOnlyNeeded] = useState(true);
+  const [mobileSalePosition, setMobileSalePosition] = useState('ALL');
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const packageReviewRef = useRef<HTMLDialogElement>(null);
+  const [draftSlots, setDraftSlots] = useState<Array<{player: Player; benchIndex: number | null}>>([]);
+  const [draftSlotId, setDraftSlotId] = useState<number | null>(null);
+  const [draftPairs, setDraftPairs] = useState<Array<{outgoing: Player; incoming: Player}>>([]);
+  const [reviewPairId, setReviewPairId] = useState<number | null>(null);
   const [swapSourceId, setSwapSourceId] = useState<number | null>(null);
   const [mobileTransferPlayer, setMobileTransferPlayer] = useState<Player | null>(null);
 
@@ -446,6 +456,10 @@ export default function SquadPage() {
 
   const openMarket = useCallback((position = 'ALL') => {
     resetMarket(position);
+    setOnlyNeeded(true);
+    setMarketPane(position === 'ALL' ? 'squad' : 'catalog');
+    setMobileSalePosition('ALL');
+    setMobileFiltersOpen(false);
     setSwapSourceId(null);
     setTargetBenchIndex(null);
     setIsTransferMode(true);
@@ -985,8 +999,48 @@ export default function SquadPage() {
   const price = (value: number) => value.toFixed(1).replace('.', ',');
   const surname = (player: Player) => player.name.trim().split(' ').pop();
   const marketOpen = isTransferMode;
-  const outgoing = selectedPlayerIds.length === MAX_PLAYERS ? selected : undefined;
-  const available = Number((remainingBudget + (outgoing ? calculateAutomaticPrice(outgoing) : 0)).toFixed(1));
+  const savedPlayerIds = [...savedStarterIds, ...savedBenchSlots.filter((id): id is number => id !== null)];
+  const savedSpent = players.filter(player => savedPlayerIds.includes(player.id)).reduce((sum,player) => sum + calculateAutomaticPrice(player),0);
+  const soldPlayers = savedPlayerIds.filter(id => !selectedPlayerIds.includes(id)).map(id => players.find(player => player.id === id)).filter((player): player is Player => !!player);
+  const boughtPlayers = selectedPlayers.filter(player => !savedPlayerIds.includes(player.id));
+  const draftSlot = draftSlots.find(slot => slot.player.id === draftSlotId);
+  const reviewPair = draftPairs.find(pair => pair.outgoing.id === reviewPairId);
+  const chosenCandidate = players.find(player => player.id === candidateId);
+  const matchingSlot = (position: string) => draftSlot?.player.position === position ? draftSlot : draftSlots.find(slot => slot.player.position === position);
+  const outgoing = reviewPair?.outgoing ?? (chosenCandidate ? matchingSlot(chosenCandidate.position)?.player : draftSlot?.player);
+  const available = remainingBudget;
+  const baselineIds = transferWindowBaseline ? [...transferWindowBaseline.starters, ...transferWindowBaseline.bench] : [];
+  const savedSales = baselineIds.filter(id => id !== null && !savedPlayerIds.includes(id)).map(id => players.find(player => player.id === id)).filter((player): player is Player => !!player);
+  const savedPurchases = baselineIds.length ? savedPlayerIds.filter(id => !baselineIds.includes(id)).map(id => players.find(player => player.id === id)).filter((player): player is Player => !!player) : [];
+  const positionNeeds = [{id:'G', label:'ВР', name:'Вратари', max:2}, {id:'D', label:'ЗЩ', name:'Защитники', max:5}, {id:'M', label:'ПЗ', name:'Полузащитники', max:5}, {id:'F', label:'НП', name:'Нападающие', max:3}]
+    .map(pos => ({...pos, missing: Math.max(0, pos.max - selectedPlayers.filter(player => player.position === pos.id).length)}));
+  const saleRoster = [...selectedPlayers, ...draftSlots.map(slot => slot.player).filter(player => !selectedPlayerIds.includes(player.id))];
+  // Reserve is an indicative lower bound; a future choice of club can reduce availability.
+  const reserveByPosition = useMemo(() => {
+    const roster = players.filter(player => selectedPlayerIds.includes(player.id));
+    const pool = players.filter(player => !selectedPlayerIds.includes(player.id) && player.team_id != null && (player.price ?? 0) > 0)
+      .sort((a, b) => calculateAutomaticPrice(a) - calculateAutomaticPrice(b));
+    const positions = [{id:'G',max:2},{id:'D',max:5},{id:'M',max:5},{id:'F',max:3}];
+    const cheapest = positions.map(pos => {
+      const need = Math.max(0, pos.max - roster.filter(player => player.position === pos.id).length);
+      const chosen: Player[] = [];
+      for (const player of pool) {
+        if (chosen.length >= need) break;
+        if (player.position === pos.id && [...roster, ...chosen].filter(p => p.team_id === player.team_id).length < 3) chosen.push(player);
+      }
+      return {id:pos.id, need, prices:chosen.map(calculateAutomaticPrice)};
+    });
+    return Object.fromEntries(cheapest.map(pos => {
+      const others = cheapest.map(group => ({...group, required: Math.max(0, group.need - (group.id === pos.id ? 1 : 0))}));
+      return [pos.id, others.some(group => group.prices.length < group.required) ? null : others.reduce((sum, group) => sum + group.prices.slice(0, group.required).reduce((a,b) => a+b, 0), 0)];
+    })) as Record<string, number | null>;
+  }, [players, selectedPlayerIds]);
+  const openCatalog = (position = 'ALL') => {
+    setMarketPane('catalog'); setReviewPairId(null);
+    setDraftSlotId(draftSlots.find(slot => slot.player.position === position)?.player.id ?? null);
+    setOnlyNeeded(position === 'ALL' || positionNeeds.some(pos => pos.id === position && pos.missing > 0)); resetMarket(position);
+    requestAnimationFrame(() => { if (window.matchMedia('(max-width:800px)').matches) window.scrollTo({top:0,behavior:'auto'}); else document.getElementById('market-workspace')?.scrollIntoView({block:'start', behavior:'smooth'}); });
+  };
   useEffect(() => {
     window.scrollTo({ top: 0 });
   }, [marketOpen]);
@@ -995,10 +1049,24 @@ export default function SquadPage() {
     document.getElementById('market-list')?.scrollTo({ top: 0 });
   }, [activeTab, searchQuery, maxPrice, selectedTeamId, onlyAffordable, sortConfig]);
 
-  const canSave = selectedPlayerIds.length === MAX_PLAYERS && hasUnsavedChanges && hasValidStartingLineup;
+  const canSave = hasUnsavedChanges && hasValidStartingLineup && !validateSquad(starterIds, benchSlots.filter((id): id is number => id !== null), players).error;
+
+  const discardDraft = () => {
+    setStarterIds([...savedStarterIds]);
+    setBenchSlots([...savedBenchSlots]);
+    setCaptainId(savedCaptainId);
+    setViceCaptainId(savedViceCaptainId);
+    setCandidateId(null);
+    setTargetBenchIndex(null);
+    setDraftSlots([]);
+    setDraftSlotId(null);
+    setDraftPairs([]);
+    setReviewPairId(null);
+  };
 
   const resetTransferWindowToPreviousSquad = async () => {
     if (!transferWindowBaseline || !user || !userTeamName) return;
+    if (!window.confirm('Вернуть сохранённый состав к началу тура? Это отменит уже сохранённые трансферы этого тура.')) return;
 
     const baselineStarters = [...transferWindowBaseline.starters];
     const baselineBench = [null, null, null, null].map((_, i) => transferWindowBaseline.bench[i] ?? null);
@@ -1006,13 +1074,11 @@ export default function SquadPage() {
     const baselineCaptainId = transferWindowBaseline.captainId ?? null;
     const baselineViceCaptainId = transferWindowBaseline.viceCaptainId ?? null;
 
-    setStarterIds(baselineStarters);
-    setBenchSlots(baselineBench);
-    setCaptainId(baselineCaptainId);
-    setViceCaptainId(baselineViceCaptainId);
-    setTransfersUsed(0);
-
-    await saveToDatabase(userTeamName, baselineStarters, baselineBenchIds, baselineCaptainId, baselineViceCaptainId, 0);
+    const saved = await saveToDatabase(userTeamName, baselineStarters, baselineBenchIds, baselineCaptainId, baselineViceCaptainId, 0);
+    if (saved) {
+      setStarterIds(baselineStarters);
+      setBenchSlots(baselineBench);
+    }
   };
 
   const handleSaveTeam = () => {
@@ -1114,7 +1180,12 @@ export default function SquadPage() {
     vice: number | null,
     transfersOverride?: number,
   ) => {
-    if (!user) return;
+    if (!user || savingRef.current) return;
+    const validation = validateSquad(starters, bench, players);
+    if (validation.error) { alert(validation.error); return; }
+    const baseline = transferWindowBaseline ? [...transferWindowBaseline.starters, ...transferWindowBaseline.bench.filter((id): id is number => id !== null)] : [];
+    const finalTransferCount = hasTransferLimit ? countTransfers(baseline, [...starters, ...bench]) : 0;
+    if (hasTransferLimit && (transfersOverride ?? Math.max(transfersUsed, finalTransferCount)) > 3) { alert('Лимит трансферов исчерпан.'); return; }
     // Enforce formation rules at the persistence boundary so no save path can bypass them.
     const starterPlayers = starters.map(id => players.find(p => p.id === id)).filter((p): p is Player => !!p);
     if (!isValidLineup(starterPlayers) || starterPlayers.length !== starters.length) {
@@ -1126,79 +1197,71 @@ export default function SquadPage() {
       return;
     }
 
-    // Перепроверяем дедлайн по свежим данным из базы прямо перед сохранением
-    const { data: freshGw, error: freshError } = await currentGameweek(leagueConfig);
-    if (freshError || !freshGw || Number(freshGw.id) !== currentGameweekId) {
-      alert('Не удалось подтвердить актуальный тур. Обнови страницу перед сохранением.');
-      return;
-    }
-    if (isPastDeadline(freshGw.deadline_time)) {
-      setIsDeadlinePassed(true);
-      setIsTransferMode(false);
-      alert('Дедлайн тура уже прошёл, состав больше нельзя менять.');
-      return;
-    }
-
-    const { captain: safeCaptain, vice: safeVice } = resolveCaptaincy(starters, cap, vice);
-    const nextTransfersUsed = transfersOverride ?? (hasTransferLimit ? Math.max(transfersUsed, transferCount) : 0);
-
-    const { error } = await supabase
-      .from('user_teams')
-      .upsert({ 
-        user_id: user.id, 
-        league,
-        team_name: teamName,
-        starters: starters,
-        bench: bench,
-        captain_id: safeCaptain,
-        vice_captain_id: safeVice,
-        budget_spent: currentSpent,
-        transfers_used: nextTransfersUsed,
-        transfers_gameweek_id: currentGameweekId,
-      }, { onConflict: 'user_id,league' });
-
-    if (error) {
-      alert('Ошибка при сохранении команды: ' + error.message);
-    } else {
-      setSavedStarterIds([...starters]);
-      
-      const paddedBench = [null, null, null, null].map((_, i) => bench[i] || null);
-      setSavedBenchSlots([...paddedBench]);
-      
-      setCaptainId(safeCaptain);
-      setViceCaptainId(safeVice);
-      setSavedCaptainId(safeCaptain);
-      setSavedViceCaptainId(safeVice);
-      setTransfersUsed(nextTransfersUsed);
-      setUserTeamName(teamName);
-      setIsTransferMode(false);
-      setSwapSourceId(null);
-      setTargetBenchIndex(null);
-      setShowTeamNameModal(false);
-    }
-  };
-
-  const handleExitTransferMode = async () => {
-    if (hasUnsavedChanges && !isDeadlinePassed) {
-      if (!canSave || transferLimitExceeded) {
-        alert(`Нужно собрать полную команду из ${MAX_PLAYERS} игроков и не превысить лимит замен.`);
+    savingRef.current = true;
+    try {
+      // Перепроверяем дедлайн по свежим данным из базы прямо перед сохранением
+      const { data: freshGw, error: freshError } = await currentGameweek(leagueConfig);
+      if (freshError || !freshGw || Number(freshGw.id) !== currentGameweekId) {
+        alert('Не удалось подтвердить актуальный тур. Обнови страницу перед сохранением.');
+        return;
+      }
+      if (isPastDeadline(freshGw.deadline_time)) {
+        setIsDeadlinePassed(true);
+        setIsTransferMode(false);
+        alert('Дедлайн тура уже прошёл, состав больше нельзя менять.');
         return;
       }
 
-      const finalCap = captainId && starterIds.includes(captainId) ? captainId : starterIds[0] || null;
-      const finalVice = viceCaptainId && starterIds.includes(viceCaptainId) && viceCaptainId !== finalCap
-        ? viceCaptainId
-        : starterIds.find(id => id !== finalCap) || null;
-      await saveToDatabase(
-        userTeamName,
-        starterIds,
-        benchSlots.filter((id): id is number => id !== null),
-        finalCap,
-        finalVice,
-      );
-      return;
-    }
+      const { captain: safeCaptain, vice: safeVice } = resolveCaptaincy(starters, cap, vice);
+      const nextTransfersUsed = transfersOverride ?? (hasTransferLimit ? Math.max(transfersUsed, finalTransferCount) : 0);
 
+      const { error } = await supabase
+        .from('user_teams')
+        .upsert({
+          user_id: user.id,
+          league,
+          team_name: teamName,
+          starters: starters,
+          bench: bench,
+          captain_id: safeCaptain,
+          vice_captain_id: safeVice,
+          budget_spent: validation.spent,
+          transfers_used: nextTransfersUsed,
+          transfers_gameweek_id: currentGameweekId,
+        }, { onConflict: 'user_id,league' });
+
+      if (error) {
+        alert('Ошибка при сохранении команды: ' + error.message);
+      } else {
+        setSavedStarterIds([...starters]);
+      
+        const paddedBench = [null, null, null, null].map((_, i) => bench[i] || null);
+        setSavedBenchSlots([...paddedBench]);
+      
+        setCaptainId(safeCaptain);
+        setViceCaptainId(safeVice);
+        setSavedCaptainId(safeCaptain);
+        setSavedViceCaptainId(safeVice);
+        setTransfersUsed(nextTransfersUsed);
+        setUserTeamName(teamName);
+        setIsTransferMode(false);
+        setSwapSourceId(null);
+        setTargetBenchIndex(null);
+        setShowTeamNameModal(false);
+        setDraftSlots([]);
+        setDraftSlotId(null);
+        setDraftPairs([]);
+        setReviewPairId(null);
+        return true;
+      }
+    } catch {
+      alert('Не удалось сохранить состав. Попробуй ещё раз.');
+    } finally {
+      savingRef.current = false;
+    }
+  };
+
+  const handleExitTransferMode = () => {
     setIsTransferMode(false);
     setSwapSourceId(null);
     setTargetBenchIndex(null);
@@ -1240,11 +1303,24 @@ export default function SquadPage() {
     
     // Удаление игрока
     if (selectedPlayerIds.includes(player.id)) {
+      if (hasTransferLimit && transferWindowBaseline) {
+        const baseline = [...transferWindowBaseline.starters, ...transferWindowBaseline.bench.filter((id): id is number => id !== null)];
+        if (countTransfers(baseline, selectedPlayerIds.filter(id => id !== player.id)) > 3) {
+          alert('Лимит трансферов исчерпан.');
+          return;
+        }
+      }
       if (secretPlayerIds.includes(player.id)) {
         setSecretPlayerIds(prev => prev.filter(id => id !== player.id));
         setSecretEventStage('idle');
         setSecretEventResolvedPoints(null);
       }
+      const benchIndex = benchSlots.indexOf(player.id);
+      const pair = draftPairs.find(item => item.incoming.id === player.id);
+      const removed = pair?.outgoing ?? player;
+      setDraftPairs(prev => prev.filter(item => item.incoming.id !== player.id));
+      setDraftSlots(prev => [...prev, {player: removed, benchIndex: benchIndex < 0 ? null : benchIndex}]);
+      setDraftSlotId(removed.id);
       setStarterIds(prev => prev.filter(id => id !== player.id));
       setBenchSlots(prev => prev.map(id => id === player.id ? null : id));
       setTargetBenchIndex(null); // Сбрасываем таргет
@@ -1254,8 +1330,6 @@ export default function SquadPage() {
       if (replacing && hasTransferLimit && transferCountAfter(player, replacing) > 3) return alert('Лимит трансферов исчерпан.');
       if (replacing && replacing.position !== player.position) return alert('Выбери игрока той же позиции.');
       const retained = selectedPlayers.filter(p => p.id !== replacing?.id);
-      const budget = replacing ? available : remainingBudget;
-      if (calculateAutomaticPrice(player) > budget) return alert('Недостаточно бюджета!');
       if (retained.length >= MAX_PLAYERS) return alert('Команда полностью укомплектована!');
 
       const limits = POSITION_LIMITS[player.position];
@@ -1271,7 +1345,25 @@ export default function SquadPage() {
         return alert(`Из одного клуба можно взять не более ${MAX_PER_TEAM} игроков!`);
       }
 
+      const vacantSlot = draftSlots.find(slot => slot.player.id === replacing?.id);
+      if (replacing && vacantSlot) {
+        if (vacantSlot.benchIndex === null) setStarterIds(prev => [...prev, player.id]);
+        else setBenchSlots(prev => prev.map((id, index) => index === vacantSlot.benchIndex ? player.id : id));
+        const remainingSlots = draftSlots.filter(slot => slot.player.id !== replacing.id);
+        if (player.id !== replacing.id) setDraftPairs(prev => [...prev, {outgoing: replacing, incoming: player}]);
+        setDraftSlots(remainingSlots);
+        setDraftSlotId(remainingSlots[0]?.player.id ?? null);
+        setSelectedId(player.id);
+        setCandidateId(null);
+        return;
+      }
       if (replacing) {
+        const previous = draftPairs.find(pair => pair.incoming.id === replacing.id);
+        setDraftPairs(prev => {
+          const others = prev.filter(pair => pair.incoming.id !== replacing.id);
+          const original = previous?.outgoing ?? replacing;
+          return player.id === original.id ? others : [...others, {outgoing: original, incoming: player}];
+        });
         setStarterIds(prev => prev.map(id => id === replacing.id ? player.id : id));
         setBenchSlots(prev => prev.map(id => id === replacing.id ? player.id : id));
         setSelectedId(player.id);
@@ -1577,15 +1669,37 @@ export default function SquadPage() {
     update();
   }
 
-  const candidates = marketOpen ? filteredAndSortedPlayers.filter(p => !selectedPlayerIds.includes(p.id)) : [];
-  const incoming = candidates.find(p => p.id === candidateId);
+  const hasVacancies = positionNeeds.some(pos => pos.missing > 0);
+  const candidates = marketOpen ? filteredAndSortedPlayers.filter(p => !selectedPlayerIds.includes(p.id) && (!onlyNeeded || !hasVacancies || positionNeeds.some(pos => pos.id === p.position && pos.missing > 0))) : [];
+  const incoming = reviewPair?.incoming ?? candidates.find(p => p.id === candidateId);
   const marketCount = marketOpen ? players.filter(p => p.team_id != null && !selectedPlayerIds.includes(p.id)).length : 0;
   const marketPositions = ['Все', 'Вратари', 'Защитники', 'Полузащитники', 'Нападающие'];
+  const buyReason = (player: Player) => {
+    if (isDeadlinePassed) return 'Дедлайн закрыт';
+    if (!positionNeeds.some(pos => pos.id === player.position && pos.missing > 0)) return 'Сначала продай игрока этой позиции';
+    if (selectedPlayers.filter(p => p.team_id === player.team_id).length >= 3) return 'Лимит клуба';
+    if (hasTransferLimit && transferCountAfter(player, matchingSlot(player.position)?.player) > 3) return 'Лимит трансферов';
+    if (calculateAutomaticPrice(player) > available) return 'Не хватает бюджета';
+    return '';
+  };
+  const buyPlayer = (player: Player) => {
+    if (buyReason(player)) return;
+    togglePlayerSelection(player, matchingSlot(player.position)?.player);
+    setReviewPairId(null);
+    const remainingPositions = positionNeeds.filter(pos => pos.missing - (pos.id === player.position ? 1 : 0) > 0);
+    if (remainingPositions.length === 0) {
+      setMarketPane('catalog');
+      requestAnimationFrame(() => window.scrollTo({top:0,behavior:'auto'}));
+    } else {
+      setSearchQuery('');
+      if (!remainingPositions.some(pos => pos.id === activeTab)) setActiveTab(remainingPositions.length === 1 ? remainingPositions[0].id : 'ALL');
+    }
+  };
 
-  if (loadError) return <p role="alert" className="p-8 text-center">Не удалось загрузить игроков.</p>;
+  if (loadError) return <div className="squad-shell"><p role="alert" className="squad-panel p-8 text-center">Не удалось загрузить игроков.</p></div>;
   if (loading) return (
     <div className="min-h-screen bg-transparent flex items-center justify-center relative overflow-hidden">
-      <div className="fixed inset-0 bg-cover pointer-events-none z-0" style={{ backgroundImage: params.league === 'ucl' ? "url('/ucl-bg-squad.png')" : "url('/wallpaper-team-epl.png')", backgroundPosition: 'center 15%' }} />
+      <div className="fixed inset-0 bg-cover pointer-events-none z-0" style={{ backgroundImage: "url('/tournament-background.jpg')", backgroundPosition: 'center 15%' }} />
       <div className="fixed inset-0 bg-black/42 pointer-events-none z-0" />
       <div className="relative z-10">
         <Loader title="Загрузка дашборда" subtitle="Готовим ваше футбольное поле..." size="lg" />
@@ -1699,7 +1813,7 @@ export default function SquadPage() {
                 </div>
                 {hasUnsavedChanges && (
                   <button
-                    onClick={resetTransferWindowToPreviousSquad}
+                    onClick={discardDraft}
                     className={`ml-1 rounded-lg border border-white/[0.08] bg-black/20 px-2 py-1 text-[9px] font-black uppercase tracking-wider transition ${league === 'ucl' ? 'text-[#58a9ff] hover:border-[#2182ff]/50 hover:bg-[#2182ff]/10' : 'text-[#00e676] hover:border-[#00e676]/40 hover:bg-[#00e676]/10'}`}
                   >
                     Сбросить изменения
@@ -1713,15 +1827,15 @@ export default function SquadPage() {
         </div>
 
         )}
-        {tacticalLayout && (
+        {tacticalLayout && !marketOpen && (
           <section className="squad-metrics" aria-label="Показатели состава">
             <div><small>Команда</small><strong>{starterPlayers.length}<em> / 11</em></strong>
-              {ready ? 'Состав готов' : 'Состав не готов'} · {formationStr}</div>
+              {marketOpen && hasUnsavedChanges ? 'Черновик состава' : ready ? 'Состав готов' : 'Состав не готов'} · {formationStr}</div>
             <div><small>Бюджет команды</small><strong>{price(currentSpent)} <em>/ {MAX_BUDGET} млн</em></strong>
               Осталось <b>{price(remainingBudget)} млн</b>
               <div className="squad-meter"><span style={{ width: `${Math.min(100, currentSpent / MAX_BUDGET * 100)}%` }} /></div>
             </div>
-            <div><small>Трансферы</small><strong>{hasTransferLimit ? transfersRemaining : '∞'}{hasTransferLimit && <em> / 3</em>}</strong>
+            <div><small>Осталось трансферов</small><strong>{hasTransferLimit ? transfersRemaining : '∞'}{hasTransferLimit && <em> / 3</em>}</strong>
               {hasTransferLimit ? `Использовано ${transferWindowUsed} из 3` : 'Без лимита'}</div>
             <div><small>Дедлайн · Тур {round}</small><strong className="deadline">{isDeadlinePassed ? 'Закрыт' : deadlineTime ? new Date(deadlineTime).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '—'}</strong>
               {isDeadlinePassed ? `Тур ${round} · изменения недоступны` : deadlineTime && new Date(deadlineTime).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}</div>
@@ -1954,7 +2068,8 @@ export default function SquadPage() {
                 {isTransferMode && !isDeadlinePassed && <button className="squad-button" onClick={() => {
                   setStarterIds([]); setBenchSlots([null, null, null, null]); setSwapSourceId(null); setTargetBenchIndex(null);
                 }}>Очистить поле</button>}
-                {hasTransferLimit && hasUnsavedChanges && <button className="squad-button" onClick={resetTransferWindowToPreviousSquad}>Сбросить изменения</button>}
+                {hasUnsavedChanges && <button className="squad-button" onClick={discardDraft}>Отменить несохранённые изменения</button>}
+                {hasTransferLimit && transfersUsed > 0 && !isDeadlinePassed && <button className="squad-button" onClick={resetTransferWindowToPreviousSquad}>Сбросить сохранённые трансферы тура</button>}
               </section>
             </aside>
           ) : (
@@ -2062,27 +2177,108 @@ export default function SquadPage() {
         {marketOpen ? (
           <div id="player-market">
             {isDeadlinePassed && <p className="market-notice"><LockKeyhole size={20} /><span><b>Дедлайн закрыт.</b> Сравнивать игроков можно, подтверждать трансфер нельзя.</span></p>}
-            <div className="market-grid">
-              <section className="squad-panel market-catalog">
+            <section className="market-live" aria-label="Черновик трансферов">
+                <div className="basket-heading">
+                  <div><span className="squad-kicker">Трансферное окно{deadlineTime ? ' · до ' + new Date(deadlineTime).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) : ''}</span><h2>Пакет · {selectedPlayerIds.length}/15</h2></div>
+                  <span className="basket-state" data-ready={canSave && !transferLimitExceeded && !isDeadlinePassed}>{isDeadlinePassed ? 'Дедлайн закрыт' : canSave && !transferLimitExceeded ? 'Готов к сохранению' : hasVacancies ? positionNeeds.filter(pos=>pos.missing).map(pos=>pos.label+' ×'+pos.missing).join(' · ') : 'Состав полный'}</span>
+                </div>
+                <div className="basket-metrics">
+                  <div><small>Продажи</small><strong className="basket-out">+{price(soldPlayers.reduce((sum, player) => sum + calculateAutomaticPrice(player), 0))}</strong></div>
+                  <div><small>Покупки</small><strong className="basket-in">−{price(boughtPlayers.reduce((sum, player) => sum + calculateAutomaticPrice(player), 0))}</strong></div>
+                  <div><small>Остаток из 100</small><strong data-negative={remainingBudget < 0}>{price(remainingBudget)}</strong></div>
+                  <div><small>Занято в туре</small><strong>{hasTransferLimit ? `${transferWindowUsed}/3` : '∞'}</strong></div>
+                </div>
+                <div className="market-live-trades">
+                  <div><small>На выход · {soldPlayers.length}</small><span>{soldPlayers.length ? soldPlayers.map(surname).join(' · ') : '—'}</span></div>
+                  <div><small>На вход · {boughtPlayers.length}</small><span>{boughtPlayers.length ? boughtPlayers.map(surname).join(' · ') : '—'}</span></div>
+                  <button type="button" className="squad-button primary" onClick={() => packageReviewRef.current?.showModal()} disabled={!canSave || isDeadlinePassed || transferLimitExceeded}>Проверить пакет {soldPlayers.length || ''}</button>
+                </div>
+                <div className="market-mobile-tabs" aria-label="Шаги трансферов">
+                  <button aria-pressed={marketPane === 'squad'} onClick={() => {setMarketPane('squad');requestAnimationFrame(() => window.scrollTo({top:0,behavior:'auto'}));}}><span>{marketPane==='catalog' && soldPlayers.length ? '✓' : '1'}</span> Продать</button>
+                  <button aria-pressed={marketPane === 'catalog'} onClick={() => openCatalog()}><span>{hasVacancies ? '2' : boughtPlayers.length ? '✓' : '2'}</span> Купить</button>
+                  <button disabled={!canSave || isDeadlinePassed || transferLimitExceeded} onClick={() => packageReviewRef.current?.showModal()}><span>3</span> Проверить</button>
+                </div>
+            </section>
+            <div className="market-workspace" id="market-workspace" data-pane={marketPane}>
+              <div className="market-left">
+              <section className="market-notice market-basket" aria-label="Мой состав и пакет">
+                <div className="market-step"><h3>1. Кого продаём?</h3><p>Отметь всех, кого хочешь убрать. Деньги сразу поступят в общий бюджет черновика.</p></div>
+                {hasUnsavedChanges && <button type="button" className="market-mobile-reset" onClick={discardDraft}>Сбросить весь черновик</button>}
+                <div className="market-mobile-sale-filter" aria-label="Позиция игрока на продажу">
+                  {POSITION_TABS.map(tab => <button type="button" key={tab.id} aria-pressed={mobileSalePosition===tab.id} onClick={() => setMobileSalePosition(tab.id)}>{tab.label}</button>)}
+                </div>
+                <div className="market-sale-roster" data-mobile-position={mobileSalePosition}>
+                  {positionNeeds.map(pos => <section key={pos.id} data-position={pos.id} className="market-sale-group"><h4>{pos.name}</h4>
+                    {saleRoster.filter(player => player.position === pos.id).sort((a,b) => a.id - b.id).map(player => {
+                      const sold = !selectedPlayerIds.includes(player.id);
+                      return <button type="button" key={player.id} aria-label={sold ? 'Вернуть ' + player.name : 'Продать ' + player.name} aria-pressed={sold} disabled={isDeadlinePassed} className="market-sale-player" data-sold={sold} onClick={() => {
+                        if (sold) { togglePlayerSelection(player, player); return; }
+                        togglePlayerSelection(player);
+                        setReviewPairId(null);
+                        setOnlyNeeded(true);
+                        setActiveTab('ALL');
+                        setSearchQuery('');
+                        setMarketLimit(60);
+                      }}>
+                        <PlayerAvatar id={player.id} name="" className="basket-photo" />
+                        <span><b>{player.name}</b><small>{price(calculateAutomaticPrice(player))} млн{boughtPlayers.some(p=>p.id===player.id) ? ' · куплен' : ''}</small></span><strong>{sold ? '↶' : '−'}</strong><span className="mobile-sale-mark">{sold ? 'Вернуть' : 'Продать'}</span>
+                      </button>;
+                    })}
+                  </section>)}
+                </div>
+                <div className="market-desktop-needs"><div className="market-step"><h3>2. Кого покупаем?</h3><p>{selectedPlayerIds.length === MAX_PLAYERS ? 'Все позиции заполнены. Для новой покупки отметь игрока на продажу.' : 'Заполни недостающие позиции. Можно покупать в любом порядке.'}</p></div>
+                <div className="market-needs" aria-label="Недостающие позиции">
+                  {positionNeeds.map(pos => <button key={pos.id} type="button" data-missing={pos.missing > 0} aria-label={pos.name + ': нужно ' + pos.missing} onClick={() => openCatalog(pos.id)}>
+                    <span>{pos.name}</span><b>{pos.missing ? 'Нужно ' + pos.missing : '✓ Полный'}</b>{pos.missing > 0 && <small>{reserveByPosition[pos.id] === null ? 'Нет оценки' : 'До ' + price(Math.max(0, available - reserveByPosition[pos.id]!)) + ' млн*'}</small>}
+                  </button>)}
+                </div>
+                {hasVacancies && <p className="market-reserve-note">*Ориентир: оставляем деньги на самых доступных игроков других свободных мест. Лимиты клубов и окончательный выбор могут изменить цену.</p>}
+                <button type="button" className="squad-button market-open-catalog" onClick={() => openCatalog()}>Подобрать игроков →</button></div>
+                <div className="market-package-block" data-changed={hasUnsavedChanges} data-mobile-completed={draftPairs.length>0}>
+                <div id="market-package" className="market-step"><h3><span className="desktop-package-label">3. Итоговый пакет</span><span className="mobile-package-label">Подобранные замены</span> · {selectedPlayerIds.length}/{MAX_PLAYERS}</h3><p>{soldPlayers.length} на выход · {boughtPlayers.length} на вход · {hasUnsavedChanges ? 'Пока не сохранён' : 'Изменений нет'}</p></div>
+                <div className="basket-pairs">
+                  {draftPairs.map(pair => <div className="basket-pair" key={pair.outgoing.id}>
+                    <div className="basket-person"><PlayerAvatar id={pair.outgoing.id} name="" className="basket-photo" /><div><small>НА ВЫХОД · {getRuPosition(pair.outgoing.position)}</small><b>{pair.outgoing.name}</b><span>+{price(calculateAutomaticPrice(pair.outgoing))}</span></div></div>
+                    <ArrowLeftRight className="basket-arrow" size={17} />
+                    <div className="basket-person"><PlayerAvatar id={pair.incoming.id} name="" className="basket-photo" /><div><small>НА ВХОД · {getRuPosition(pair.incoming.position)}</small><b>{pair.incoming.name}</b><span>−{price(calculateAutomaticPrice(pair.incoming))}</span></div></div>
+                    <div className="basket-pair-actions">
+                      <button type="button" className="basket-action" aria-label={`Сравнить: ${pair.outgoing.name} → ${pair.incoming.name}`} onClick={() => { setMarketPane('catalog'); setReviewPairId(pair.outgoing.id); setCandidateId(null); requestAnimationFrame(() => document.getElementById('market-comparison')?.focus()); }}>Сравнить</button>
+                      <button type="button" className="basket-action" aria-label={`Отменить: ${pair.outgoing.name} → ${pair.incoming.name}`} onClick={() => {
+                  const linked = draftPairs.find(item => item.incoming.id === pair.outgoing.id);
+                  if (selectedPlayerIds.includes(pair.outgoing.id) && !linked) { alert('Этот игрок уже в составе.'); return; }
+                  const restore = (id: number) => id === pair.incoming.id ? pair.outgoing.id : linked && id === pair.outgoing.id ? pair.incoming.id : id;
+                  setStarterIds(ids => ids.map(restore));
+                  setBenchSlots(ids => ids.map(id => id === null ? null : restore(id)));
+                  setDraftPairs(pairs => pairs.filter(item => item.incoming.id !== pair.incoming.id).map(item => linked && item.incoming.id === linked.incoming.id ? {...item, incoming: pair.incoming} : item));
+                  setReviewPairId(null);
+                  setSelectedId(pair.outgoing.id);
+                  setCandidateId(null);
+                 }}><X size={16} /><span className="sr-only">Отменить</span></button>
+                    </div>
+                  </div>)}
+                  {draftSlots.map(slot => <div key={`open-${slot.player.id}`} className="basket-pair" data-vacant="true">
+                    <div className="basket-person"><PlayerAvatar id={slot.player.id} name="" className="basket-photo" /><div><small>НА ВЫХОД · {getRuPosition(slot.player.position)}</small><b>{slot.player.name}</b><span>+{price(calculateAutomaticPrice(slot.player))}</span></div></div>
+                    <ArrowLeftRight className="basket-arrow" size={17} />
+                    <button type="button" className="basket-vacant" onClick={() => {openCatalog(slot.player.position); setDraftSlotId(slot.player.id);}}>+ Выбрать {getRuPosition(slot.player.position)}</button>
+                  </div>)}
+                </div>
+                <div className="basket-footer"><small>{selectedPlayerIds.length < MAX_PLAYERS ? 'Заполни все позиции, чтобы подтвердить пакет.' : remainingBudget < 0 ? 'Бюджет превышен.' : 'Все изменения сохраняются одним подтверждением.'}</small><button type="button" className="squad-button" onClick={discardDraft} disabled={!hasUnsavedChanges}>Сбросить изменения</button><button type="button" className="squad-button primary" aria-label="Проверить состав" onClick={() => packageReviewRef.current?.showModal()} disabled={!canSave || isDeadlinePassed || transferLimitExceeded}>Проверить {soldPlayers.length ? `пакет · ${soldPlayers.length}` : 'состав'}</button></div></div>
+              </section>
+              {(savedSales.length > 0 || savedPurchases.length > 0) && <details className="squad-panel market-history"><summary>Уже сохранённые трансферы тура · {transfersUsed}</summary><div><p><b>Проданы:</b> {savedSales.map(player => player.name).join(', ') || '—'}</p><p><b>Куплены:</b> {savedPurchases.map(player => player.name).join(', ') || '—'}</p></div></details>}
+              </div>
+            <div className="market-grid market-right">
+              <section className="squad-panel market-catalog" id="market-catalog" data-mobile-complete={!hasVacancies && boughtPlayers.length>0 && canSave && !reviewPair}>
+                <div className="market-mobile-complete"><CheckCircle2 size={36}/><h2>Все места заполнены</h2><p>Куплено {boughtPlayers.length} · состав {selectedPlayerIds.length}/15. Теперь проверь пакет и подтверди изменения.</p>{boughtPlayers.map(player=><div key={player.id}><PlayerAvatar id={player.id} name="" className="basket-photo"/><b>{player.name}</b><span>{price(calculateAutomaticPrice(player))} млн</span></div>)}<button type="button" className="squad-button" onClick={() => {setMarketPane('squad');requestAnimationFrame(() => document.getElementById('market-package')?.scrollIntoView({block:'start'}));}}>Изменить пакет</button></div>
                 <div className="market-heading">
                   <div><b className="squad-kicker">Scouting / {isEpl ? "АПЛ" : "ЛЧ"}</b><h2>Подбор игроков</h2></div>
                   <span><b>{marketCount}</b> в рынке</span>
                 </div>
-                <div className="market-source">
-                  {outgoing && <PlayerAvatar id={outgoing.id} name={outgoing.name} className="market-photo" />}
-                  {outgoing ? (
-                    <label>Кого заменить
-                      <select aria-label="Кого заменить" value={outgoing.id} onChange={event => {
-                        setSelectedId(Number(event.target.value));
-                        setCandidateId(null);
-                      }}>
-                        {selectedPlayers.map(p => <option key={p.id} value={p.id}>
-                          {surname(p)} · {getRuPosition(p.position)} · {price(calculateAutomaticPrice(p))}
-                        </option>)}
-                      </select>
-                    </label>
-                  ) : <span>{targetBenchIndex === null ? 'Свободное место' : `Запас · слот ${targetBenchIndex + 1}`}</span>}
-                  <div className="market-funds">Бюджет на покупку<b>{price(available)} млн</b></div>
+                <div className="market-source market-pool"><div><b>Общий бюджет покупок</b><p>{positionNeeds.filter(pos => pos.missing).map(pos => pos.label + ' ×' + pos.missing).join(' · ') || 'Все позиции заполнены'}</p></div><div className="market-funds">Доступно<b>{price(available)} млн</b></div></div>
+                <button type="button" className="squad-button market-return" onClick={() => {setMarketPane('squad'); requestAnimationFrame(() => document.getElementById('market-package')?.scrollIntoView({block:'start', behavior:'smooth'}));}}>↑ К пакету · {soldPlayers.length} продано / {boughtPlayers.length} куплено</button>
+                <div className="market-mobile-buy-needs">
+                  <h3>{hasVacancies ? '2. Заполни свободные позиции' : '2. Рынок игроков'}</h3>
+                  {hasVacancies ? <div>{positionNeeds.filter(pos=>pos.missing>0).map(pos=><button type="button" key={pos.id} aria-pressed={activeTab===pos.id} aria-label={pos.name + ': нужно ' + pos.missing} onClick={()=>{setActiveTab(pos.id);setOnlyNeeded(true);setSearchQuery('');setMarketLimit(60);}}><b>{pos.name} ×{pos.missing}</b>{reserveByPosition[pos.id] != null && <small>До {price(Math.max(0,available-reserveByPosition[pos.id]!))} млн*</small>}</button>)}</div> : <p>Сначала отметь игрока на продажу, чтобы купить замену.</p>}
+                  {hasVacancies && <small>*С учётом ориентировочного резерва на остальные места.</small>}
                 </div>
                 <div className="market-search">
                   <label>Поиск по фамилии
@@ -2090,7 +2286,8 @@ export default function SquadPage() {
                   </label>
                   <button className="squad-button" aria-pressed={onlyAffordable} onClick={() => changeMarketFilter(() => setOnlyAffordable(!onlyAffordable))}>По бюджету</button>
                 </div>
-                <div className="market-filters">
+                <button type="button" className="market-mobile-filter-switch" aria-expanded={mobileFiltersOpen} onClick={() => setMobileFiltersOpen(!mobileFiltersOpen)}>{mobileFiltersOpen ? 'Скрыть фильтры ↑' : 'Клуб, цена и другие фильтры ↓'}</button>
+                <div className="market-filters" data-mobile-open={mobileFiltersOpen}>
                   <label>Клуб
                     <select aria-label="Клуб" value={selectedTeamId} onChange={event => changeMarketFilter(() => setSelectedTeamId(event.target.value))}>
                       <option value="all">Все клубы</option>
@@ -2104,13 +2301,15 @@ export default function SquadPage() {
                     </select>
                   </label>
                 </div>
-                <div className="market-tabs" aria-label="Фильтр по позиции">
+                <div className="market-tabs" data-mobile-open={mobileFiltersOpen || !hasVacancies} aria-label="Фильтр по позиции">
                   {POSITION_TABS.map((tab, index) => (
-                    <button key={tab.id} aria-label={marketPositions[index]} aria-pressed={activeTab === tab.id} onClick={() => changeMarketFilter(() => setActiveTab(tab.id))}>
+                    <button key={tab.id} aria-label={marketPositions[index]} aria-pressed={activeTab === tab.id} onClick={() => changeMarketFilter(() => {setActiveTab(tab.id); if (tab.id !== 'ALL' && !positionNeeds.some(pos => pos.id === tab.id && pos.missing > 0)) setOnlyNeeded(false);})}>
                       <span>{marketPositions[index]}</span><abbr>{tab.label}</abbr>
                     </button>
                   ))}
                 </div>
+                <button type="button" className="squad-button market-needed-toggle" data-mobile-open={mobileFiltersOpen} aria-pressed={onlyNeeded} onClick={() => {setOnlyNeeded(!onlyNeeded);setActiveTab('ALL');setMarketLimit(60);}}>Только нужные позиции {onlyNeeded ? '✓' : ''}</button>
+                {hasVacancies && activeTab !== 'ALL' && reserveByPosition[activeTab] != null && <div className="market-reserve">На эту позицию до <b>{price(Math.max(0,available-reserveByPosition[activeTab]!))} млн*</b> · резерв на остальные {price(reserveByPosition[activeTab]!)} млн</div>}
                 <div className="market-caption">
                   <span><b>{candidates.length}</b> игроков · показано {Math.min(candidates.length, marketLimit)}</span>
                   <button onClick={() => resetMarket()}>Сбросить фильтры</button>
@@ -2124,22 +2323,22 @@ export default function SquadPage() {
                 </div>
                 <div className="market-list" id="market-list">
                   {candidates.slice(0, marketLimit).map(p => {
-                    const wrongPosition = outgoing && outgoing.position !== p.position;
-                    const expensive = p.calculatedPrice > available;
+                    const unavailable = buyReason(p);
+                    const reserveRisk = reserveByPosition[p.position] != null && available - p.calculatedPrice + 0.001 < reserveByPosition[p.position]!;
                     return (
                       <div className="market-record" key={p.id}>
                         <button className="market-choice" aria-pressed={p.id === candidateId} onClick={() => {
+                          setReviewPairId(null);
                           setCandidateId(p.id);
-                          if (window.matchMedia('(max-width: 800px)').matches) {
-                            document.getElementById('market-comparison')?.focus();
-                          }
+                          requestAnimationFrame(() => document.getElementById('market-comparison')?.focus());
                         }}>
                           <PlayerAvatar id={p.id} name="" className="market-photo" />
                           <span>{p.name}<small>{getRuPosition(p.position)} · {p.teams?.name}{isPlayerInjured(p) && ` · ${getInjuryLabel(p.injury_status)}`}</small></span>
                           <b>{p.total_points ?? '—'}</b>
-                          <b>{price(p.calculatedPrice)}<small data-fit={!wrongPosition && !expensive}>{wrongPosition ? 'Другая поз.' : expensive ? 'Дорого' : 'Доступен'}</small></b>
+                          <b>{price(p.calculatedPrice)}<small data-fit={!unavailable && !reserveRisk}>{unavailable ? (unavailable === 'Сначала продай игрока этой позиции' ? 'Нет места' : unavailable === 'Не хватает бюджета' ? 'Дорого' : unavailable) : reserveRisk ? 'Риск для резерва' : 'Доступен'}</small></b>
                         </button>
                         <button className="market-info" aria-label={`Карточка ${p.name}`} onClick={() => setInfoPlayer(p)}>i</button>
+                        <button type="button" className="market-buy" disabled={!!unavailable} aria-label={`Купить ${p.name}`} title={unavailable || 'Добавить в пакет'} onClick={() => buyPlayer(p)}><span className="desktop-buy-mark">+</span><span className="mobile-buy-mark">Купить</span></button>
                       </div>
                     );
                   })}
@@ -2149,24 +2348,36 @@ export default function SquadPage() {
                   </button>}
                 </div>
               </section>
-              <MarketComparison
-                outgoing={outgoing} incoming={incoming} fixtures={upcomingFixtures} seasonFixtures={seasonFixtures}
+              {incoming ? <div className="market-comparison-wrap"><button type="button" className="market-mobile-compare-back" onClick={()=>{setCandidateId(null);setReviewPairId(null);requestAnimationFrame(()=>document.getElementById('market-catalog')?.scrollIntoView({block:'start'}));}}>← Назад к игрокам</button><MarketComparison
+                outgoing={outgoing} incoming={incoming} alreadyRemoved={Boolean(outgoing)} purchaseBlocked={incoming ? buyReason(incoming) : ''} reviewOnly={Boolean(reviewPair)} onExitReview={() => setReviewPairId(null)} fixtures={upcomingFixtures} seasonFixtures={seasonFixtures}
                 round={round} budget={remainingBudget} available={available} transfers={hasTransferLimit ? transfersRemaining : null}
                 transfersAfter={hasTransferLimit && incoming ? Math.max(0, 3 - Math.max(transfersUsed, transferCountAfter(incoming, outgoing))) : null}
                 limitExceeded={Boolean(hasTransferLimit && incoming && outgoing && transferCountAfter(incoming, outgoing) > 3)}
                 closed={isDeadlinePassed} onInfo={setInfoPlayer}
-                onTransfer={() => incoming && togglePlayerSelection(incoming, outgoing)}
-                onSave={canSave && !transferLimitExceeded && !isDeadlinePassed ? handleSaveTeam : undefined}
-                onReset={hasUnsavedChanges && hasTransferLimit && !isDeadlinePassed ? resetTransferWindowToPreviousSquad : undefined}
-                onRemove={outgoing && !isDeadlinePassed ? () => togglePlayerSelection(outgoing) : undefined}
-                onClear={!isDeadlinePassed && selectedPlayers.length ? () => {
-                  setStarterIds([]);
-                  setBenchSlots([null, null, null, null]);
-                  setTargetBenchIndex(null);
-                  setCandidateId(null);
-                } : undefined}
-              />
+                onTransfer={() => incoming && buyPlayer(incoming)}
+                onSave={undefined}
+                onReset={undefined}
+                onRemove={undefined}
+              /></div> : <aside className="squad-panel market-compare-empty" id="market-comparison" tabIndex={-1}><h2>Сравнение игроков</h2><p>Нажми на имя игрока в каталоге, чтобы сравнить очки, статистику и ближайшие матчи. Для покупки без сравнения нажми «+».</p></aside>}
             </div>
+            </div>
+            <div className="market-mobile-dock">
+              <div className="market-dock-summary"><div><small>Доступно на покупки</small><b>{price(available)} млн</b></div><div><small>Трансферы · состав</small><b>{hasTransferLimit ? transferWindowUsed+'/3' : '∞'} · {selectedPlayerIds.length}/15</b></div></div>
+              {hasUnsavedChanges && <div className="market-dock-trades"><span>− {soldPlayers.length ? soldPlayers.map(surname).join(', ') : '—'}</span><span>+ {boughtPlayers.length ? boughtPlayers.map(surname).join(', ') : '—'}</span></div>}
+              {marketPane==='squad' && hasVacancies ? <button type="button" className="market-dock-next" disabled={isDeadlinePassed} onClick={()=>openCatalog(positionNeeds.filter(pos=>pos.missing>0).length===1 ? positionNeeds.find(pos=>pos.missing>0)!.id : 'ALL')}>К покупкам · {MAX_PLAYERS-selectedPlayerIds.length} →</button> :
+              canSave && !isDeadlinePassed && !transferLimitExceeded ? <button type="button" className="market-dock-next" onClick={()=>packageReviewRef.current?.showModal()}>Проверить пакет →</button> :
+              <button type="button" className="market-dock-next" disabled>{isDeadlinePassed ? 'Дедлайн закрыт' : marketPane==='squad' ? 'Выбери игроков на продажу' : 'Выбери ещё '+(MAX_PLAYERS-selectedPlayerIds.length)+' игрока'}</button>}
+            </div>
+            <dialog ref={packageReviewRef} className="market-review" aria-label="Подтверждение пакета">
+              <div className="market-review-heading"><div><span className="squad-kicker">Тур {round}</span><h2>Проверь изменения</h2></div><button type="button" aria-label="Закрыть подтверждение" onClick={() => packageReviewRef.current?.close()}><X size={22}/></button></div>
+              <div className="market-review-totals"><div><small>Стоимость до</small><b>{price(savedSpent)}</b></div><div><small>Стоимость после</small><b>{price(currentSpent)}</b><small>{currentSpent > savedSpent ? '+' : ''}{price(currentSpent-savedSpent)} млн</small></div><div><small>Свободно</small><b>{price(remainingBudget)}</b></div></div>
+              <div className="market-review-changes"><h3>Изменения состава</h3><div><section><small>Продажа</small>{soldPlayers.map(player=><p key={player.id}><b>{player.name}</b><span>+{price(calculateAutomaticPrice(player))}</span></p>)}</section><section><small>Покупка</small>{boughtPlayers.map(player=><p key={player.id}><b>{player.name}</b><span>−{price(calculateAutomaticPrice(player))}</span></p>)}</section></div></div>
+              {boughtPlayers.length > 0 && <div className="market-review-fixtures"><h3>Ближайшие матчи новичков</h3>{boughtPlayers.map(player => {const match=upcomingFixtures.find(f=>f.homeTeamId===player.team_id||f.awayTeamId===player.team_id);return <p key={player.id}><b>{surname(player)}</b><span>{match ? (match.homeTeamId===player.team_id ? match.awayTeam+' · дома' : match.homeTeam+' · в гостях') : 'Нет данных'}</span></p>})}</div>}
+              <details className="market-review-roster"><summary>Весь состав до и после</summary>
+              {positionNeeds.map(pos => <div className="market-review-line" key={pos.id}><h3>{pos.name}</h3><div><section><small>До</small>{savedPlayerIds.map(id => players.find(p => p.id === id)).filter((p): p is Player => p?.position === pos.id).map(player => <p key={player.id} data-change={!selectedPlayerIds.includes(player.id) ? 'out' : 'same'}>{!selectedPlayerIds.includes(player.id) ? '− ' : ''}{player.name}</p>)}</section><section><small>После</small>{selectedPlayers.filter(player => player.position === pos.id).map(player => <p key={player.id} data-change={!savedPlayerIds.includes(player.id) ? 'in' : 'same'}>{!savedPlayerIds.includes(player.id) ? '+ ' : ''}{player.name}</p>)}</section></div></div>)}
+              </details>
+              <div className="market-review-footer"><button type="button" className="squad-button" onClick={() => packageReviewRef.current?.close()}>Назад</button><button type="button" className="squad-button primary" aria-label="Сохранить состав" disabled={!canSave || isDeadlinePassed || transferLimitExceeded} onClick={() => {packageReviewRef.current?.close();handleSaveTeam();}}>Подтвердить пакет</button></div>
+            </dialog>
           </div>
         ) : isTransferMode ? (
               <div id="player-market" className="relative w-full overflow-hidden panel p-4 shadow-[0_24px_75px_rgba(0,0,0,.3)] backdrop-blur-xl space-y-5 animate-fade-in scroll-mt-24 sm:p-6">
@@ -2652,9 +2863,10 @@ export default function SquadPage() {
               onViceCaptain={() => setLeader(infoPlayer, 'V')}
               transferAction={isTransferMode ? {
                 selected: selectedPlayerIds.includes(infoPlayer.id),
-                disabled: isDeadlinePassed,
+                disabled: isDeadlinePassed || (!selectedPlayerIds.includes(infoPlayer.id) && !!buyReason(infoPlayer)),
                 onToggle: () => {
-                  togglePlayerSelection(infoPlayer);
+                  if (selectedPlayerIds.includes(infoPlayer.id)) togglePlayerSelection(infoPlayer);
+                  else buyPlayer(infoPlayer);
                   setInfoPlayer(null);
                 },
               } : undefined}
@@ -2701,9 +2913,10 @@ export default function SquadPage() {
               onViceCaptain={() => setLeader(infoPlayer, 'V')}
               transferAction={isTransferMode ? {
                 selected: selectedPlayerIds.includes(infoPlayer.id),
-                disabled: isDeadlinePassed,
+                disabled: isDeadlinePassed || (!selectedPlayerIds.includes(infoPlayer.id) && !!buyReason(infoPlayer)),
                 onToggle: () => {
-                  togglePlayerSelection(infoPlayer);
+                  if (selectedPlayerIds.includes(infoPlayer.id)) togglePlayerSelection(infoPlayer);
+                  else buyPlayer(infoPlayer);
                   setInfoPlayer(null);
                 },
               } : undefined}
@@ -2715,6 +2928,7 @@ export default function SquadPage() {
                   firstName: infoPlayer.name.split(' ')[0] || '',
                   lastName: infoPlayer.name.split(' ').slice(1).join(' ') || '',
                   team: infoPlayer.teams?.name || 'Клуб не указан',
+                  teamId: infoPlayer.team_id,
                   position: infoPlayer.position,
                   jerseyNumber: String(infoPlayer.jersey_number ?? ''),
                   imageUrl: `/players/${infoPlayer.id}.png`,
@@ -2735,12 +2949,13 @@ export default function SquadPage() {
                 onClose={() => setInfoPlayer(null)}
               />
 
-              <div className="panel shrink-0 p-3">
+              <div className="premium-card-legacy-actions panel shrink-0 p-3">
                 {isTransferMode ? (
                   <button
-                    disabled={isDeadlinePassed}
-                    onClick={() => { togglePlayerSelection(infoPlayer); setInfoPlayer(null); }}
-                    className={`w-full py-3.5 rounded-xl font-black text-xs uppercase tracking-wider transition shadow-lg ${isDeadlinePassed ? 'opacity-50 cursor-not-allowed bg-zinc-800 text-zinc-500' : selectedPlayerIds.includes(infoPlayer.id) ? 'bg-red-500/10 text-red-400 border border-red-500/30 hover:bg-red-500 hover:text-white' : 'bg-[#00e676] text-black hover:bg-[#00c853] shadow-[0_0_20px_rgba(0,230,118,0.25)]'}`}
+                    disabled={isDeadlinePassed || (!selectedPlayerIds.includes(infoPlayer.id) && !!buyReason(infoPlayer))}
+                    title={selectedPlayerIds.includes(infoPlayer.id) ? undefined : buyReason(infoPlayer) || undefined}
+                    onClick={() => { if(selectedPlayerIds.includes(infoPlayer.id)) togglePlayerSelection(infoPlayer); else buyPlayer(infoPlayer); setInfoPlayer(null); }}
+                    className={`w-full disabled:opacity-40 disabled:cursor-not-allowed py-3.5 rounded-xl font-black text-xs uppercase tracking-wider transition shadow-lg ${isDeadlinePassed ? 'opacity-50 cursor-not-allowed bg-zinc-800 text-zinc-500' : selectedPlayerIds.includes(infoPlayer.id) ? 'bg-red-500/10 text-red-400 border border-red-500/30 hover:bg-red-500 hover:text-white' : 'bg-[#00e676] text-black hover:bg-[#00c853] shadow-[0_0_20px_rgba(0,230,118,0.25)]'}`}
                   >
                     {selectedPlayerIds.includes(infoPlayer.id) ? 'Убрать из состава' : 'Добавить в состав'}
                   </button>

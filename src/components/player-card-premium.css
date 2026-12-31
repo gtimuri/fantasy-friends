@@ -1,0 +1,216 @@
+/* Fantasy & Friends • editorial player collectible.
+   Score, portrait and club are the hero. Data and actions stay readable below. */
+.premium-card {
+  --card-accent:#c7fa83;--card-bright:#f1ffd4;--card-bg:#0a1822;
+  --card-line:#46616b;--card-deep:#08151e;--card-glow:#91f06f;
+  --card-art:url('/epl-bg.png');
+  border:1px solid #6b9980!important;border-radius:12px!important;
+  background:linear-gradient(145deg,#142932,var(--card-bg) 45%)!important;
+  box-shadow:0 26px 85px #000c,0 0 35px #b5ff8114!important;
+}
+.premium-card-ucl,.premium-card-legacy {
+  --card-accent:#9fd3ff;--card-bright:#e5f3ff;--card-bg:#0b1b30;
+  --card-deep:#071426;--card-line:#3c6488;--card-glow:#51a5ff;
+  --card-art:url('/ucl-bg.png');
+  border-color:#648eb4!important;
+  box-shadow:0 26px 85px #000c,0 0 35px #69b9ff18!important;
+}
+.premium-card .premium-card-hero {
+  position:relative!important;isolation:isolate;height:294px!important;
+  background:linear-gradient(108deg,var(--card-deep) 5%,transparent 88%),var(--card-art) center / cover no-repeat!important;
+}
+.premium-card .premium-card-hero::before {
+  content:'';position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:
+    linear-gradient(110deg,var(--card-deep) 0%,#091821c9 32%,transparent 72%),
+    radial-gradient(ellipse at 78% 28%,color-mix(in srgb,var(--card-glow) 36%,transparent),transparent 65%),
+    linear-gradient(0deg,var(--card-bg) 0%,transparent 28%);
+}
+.premium-card .premium-card-hero::after {
+  content:'';position:absolute;inset:0;z-index:35;pointer-events:none;
+  background:linear-gradient(105deg,transparent 0 90%,color-mix(in srgb,var(--card-accent) 35%,transparent) 90.2% 90.6%,transparent 91%);
+  border-top:2px solid var(--card-accent);
+  box-shadow:inset 0 0 32px #01070b40;
+}
+.premium-card:not(.premium-card-legacy) .premium-card-hero > div:first-child {background:transparent!important;}
+.premium-card:not(.premium-card-legacy) .premium-card-hero > div:not(:first-child):not(.premium-card-portrait):not(.premium-card-mask):not(.premium-card-identity):not(.premium-card-score):not(.club-card-art):not(.club-card-lockup) {display:none!important;}
+.premium-card .premium-card-portrait {width:62%!important;top:10px!important;bottom:0!important;right:-2%!important;z-index:10!important;}
+.premium-card .premium-card-portrait img,.premium-card .premium-card-legacy-portrait img {filter:drop-shadow(0 11px 10px #0007);}
+.premium-card .premium-card-portrait > div:last-child {background:linear-gradient(0deg,var(--card-bg),transparent 75%)!important;height:75px!important;opacity:.72;}
+.premium-card .premium-card-mask {background:linear-gradient(90deg,var(--card-deep),#09172277 60%,transparent)!important;width:52%!important;z-index:20!important;}
+.premium-card .premium-card-score {
+  position:absolute;left:17px;top:25px;z-index:32;display:flex;flex-direction:column;
+  color:var(--card-bright);line-height:.9;pointer-events:none;
+}
+.premium-card .premium-card-score span {font-size:10px;font-weight:800;letter-spacing:.21em;color:var(--card-accent);margin-bottom:5px;}
+.premium-card .premium-card-score strong {font-family:Jost,Inter,sans-serif;font-size:clamp(54px,16vw,76px);font-weight:900;letter-spacing:-.075em;text-shadow:0 5px 24px #071521,0 0 26px color-mix(in srgb,var(--card-glow) 26%,transparent);}
+.premium-card .premium-card-identity,.premium-card-legacy .premium-card-legacy-identity {
+  position:absolute!important;bottom:22px!important;left:17px!important;width:51%!important;z-index:30!important;padding:0!important;
+}
+.premium-card .premium-card-identity > div:first-child,.premium-card .premium-card-position {
+  display:inline-flex;gap:5px;align-items:center;margin:0 0 7px!important;padding:5px 6px;
+  border:1px solid color-mix(in srgb,var(--card-accent) 38%,transparent);
+  background:#0b1826d9;color:var(--card-accent)!important;font-size:10px!important;
+  font-weight:800;letter-spacing:.08em;line-height:1.1;
+}
+.premium-card .premium-card-identity > div:first-child svg {width:13px;height:13px;}
+.premium-card .premium-card-identity > div:nth-child(2),
+.premium-card-legacy .premium-card-legacy-identity h2 {
+  font-family:Jost,Inter,sans-serif;font-size:clamp(23px,6.2vw,31px);
+  font-weight:900!important;line-height:.98!important;letter-spacing:-.04em!important;
+  color:#fff!important;text-shadow:0 2px 5px #050b13;
+}
+.premium-card-legacy .premium-card-legacy-identity h2 {font-size:clamp(21px,5.9vw,30px)!important;overflow-wrap:anywhere;}
+.premium-card-legacy .premium-card-legacy-identity h2 span {color:inherit;}
+.premium-card .premium-card-club {
+ display:flex;align-items:center;gap:5px;margin-top:9px;color:#e1eaf0;font-size:12px;font-weight:700;line-height:1.2;
+}
+.premium-card .premium-card-club span:last-child {min-width:0;overflow-wrap:anywhere;}
+.premium-card .premium-card-crest {
+  flex:0 0 24px;height:24px;width:24px;object-fit:contain;margin:0!important;
+  border:1px solid #b5d2da48;border-radius:4px!important;background:#102232aa;color:#d5e8f4;font-weight:800;font-size:9px;
+}
+.premium-card-crest-fallback{display:grid;place-items:center;}
+.premium-card .premium-card-close {border-radius:7px!important;background:#07141ddc!important;border:1px solid #afc8d676!important;box-shadow:0 3px 14px #0004;}
+.premium-card .premium-card-metrics,.premium-card-legacy .premium-card-legacy-metrics {
+  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;
+  background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+  padding:0!important;margin-top:0!important;
+}
+.premium-card .premium-card-metrics > div,.premium-card-legacy-metrics > div {
+  background:linear-gradient(155deg,color-mix(in srgb,var(--card-accent) 8%,#122331),var(--card-bg));
+  border:1px solid var(--card-line)!important;border-radius:5px;
+  text-align:center;padding:12px 4px;
+}
+.premium-card .premium-card-metrics > div > div:first-child,
+.premium-card-legacy-metrics > div > span:first-child {
+  color:var(--card-bright)!important;font-family:Jost,Inter,sans-serif;
+  font-size:25px;font-weight:800;line-height:.95;
+}
+.premium-card .premium-card-metrics > div > div:last-child,.premium-card-legacy-metrics > div > span:last-child {
+  font-size:9px!important;letter-spacing:.06em;color:#b9cdd9!important;
+}
+.premium-card .premium-card-panel {
+  background:linear-gradient(150deg,#ffffff05,transparent)!important;border:1px solid #56717f60!important;border-radius:6px!important;
+}
+.premium-card .premium-card-panel button {border-color:#7895a32e!important;}
+.premium-card .premium-card-panel button > span {color:inherit;}
+.premium-card .premium-card-actions {
+  background:linear-gradient(180deg,var(--card-bg),var(--card-deep))!important;
+  border-color:var(--card-line)!important;
+}
+.premium-card .premium-card-actions button,.premium-card-legacy-actions button {border-radius:5px!important;transition:background .18s,border-color .18s;}
+.premium-card .premium-card-actions button:is([class~="bg-[#00e676]"],[class~="bg-[#00e6a7]"]):not(:disabled) {background:linear-gradient(110deg,var(--card-accent),var(--card-bright))!important;color:var(--card-deep)!important;border-color:var(--card-accent)!important;}
+.premium-card .premium-card-actions button:not(:disabled):hover {outline:1px solid var(--card-accent);}
+.premium-card button:focus-visible {outline:2px solid var(--card-accent);outline-offset:2px;}
+.premium-card-legacy {max-height:calc(100dvh - 90px);}
+.premium-card-legacy .premium-card-legacy-number {z-index:2;opacity:.8;}
+.premium-card-legacy .premium-card-legacy-portrait {position:absolute;right:-2%;bottom:0;width:64%;height:100%;align-items:flex-end;z-index:10;}
+.premium-card-legacy .premium-card-legacy-portrait img {height:96%!important;width:100%!important;object-position:center bottom;}
+.premium-card-legacy .premium-card-legacy-portrait > div {background:linear-gradient(0deg,var(--card-bg),transparent 75%)!important;height:75px;}
+.premium-card-legacy .premium-card-hero + div {background:var(--card-bg)!important;padding-top:6px;}
+.premium-card-legacy-metrics > div {display:block;}
+.premium-card-legacy-metrics > div > span:first-child {display:block;}
+.premium-card-legacy-match {border-radius:6px!important;background:linear-gradient(120deg,#14283b,#102137)!important;border-color:#526b8770!important;}
+.premium-card-legacy-actions {border-radius:8px!important;background:#0b1b30!important;border:1px solid #648eb4!important;}
+.premium-card-legacy-actions button[class~="bg-[#00e676]"]:not(:disabled) {background:linear-gradient(110deg,#91cfff,#d5edff)!important;color:#071426!important;border-color:#9fd3ff!important;}
+@media(min-width:640px){
+ .premium-card .premium-card-hero{height:318px!important;}
+ .premium-card .premium-card-score{left:22px;top:28px;}
+ .premium-card .premium-card-identity,.premium-card-legacy .premium-card-legacy-identity{left:22px!important;bottom:24px!important;}
+}
+@media(max-width:370px){
+ .premium-card .premium-card-hero{height:275px!important;}
+ .premium-card .premium-card-score{left:12px;top:22px;}
+ .premium-card .premium-card-identity,.premium-card-legacy .premium-card-legacy-identity{left:12px!important;}
+ .premium-card .premium-card-club{font-size:11px;}
+}
+
+.premium-card-ucl .premium-card-actions button[class~="text-[#00e6a7]"],.premium-card-legacy-actions button[class~="text-[#00e676]"]{color:#9fd3ff!important;border-color:#76aed5!important;}
+
+/* Club-first collectible artwork. League colour stays reserved for controls. */
+.premium-card {
+ --club-primary:var(--card-accent);
+ --club-secondary:var(--card-bright);
+ border-color:color-mix(in srgb,var(--club-primary) 55%,#637989)!important;
+}
+.premium-card .premium-card-hero {height:326px!important;}
+.premium-card .premium-card-hero::before {
+  background:linear-gradient(90deg,#08141eea 0%,#0a1825b0 36%,transparent 83%),linear-gradient(0deg,var(--card-bg) 0%,transparent 25%)!important;
+  z-index:7;
+}
+.premium-card .premium-card-hero::after {
+ border-top:0;
+ background:linear-gradient(115deg,transparent 0 94%,color-mix(in srgb,var(--club-secondary) 80%,transparent) 94.2% 94.6%,transparent 94.8%);
+ box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--club-primary) 44%,transparent);
+}
+.premium-card:not(.premium-card-legacy) .premium-card-hero > .club-card-art {display:block!important;}
+.premium-card:not(.premium-card-legacy) .premium-card-hero > .club-card-lockup {display:flex!important;}
+.premium-card .club-card-art {
+ position:absolute;inset:0;z-index:4;overflow:hidden;pointer-events:none;
+ background:
+ radial-gradient(ellipse at 78% 30%,color-mix(in srgb,var(--club-primary) 78%,#07131f),transparent 77%),
+ linear-gradient(135deg,color-mix(in srgb,var(--club-primary) 33%,#07131f),#0a1825 70%);
+}
+.premium-card .club-kit-texture {
+ position:absolute;inset:-12% -8% 0 24%;transform:skewX(-9deg);
+ background:linear-gradient(112deg,transparent 15%,color-mix(in srgb,var(--club-secondary) 38%,transparent) 16% 17%,transparent 18% 68%,color-mix(in srgb,var(--club-primary) 60%,transparent) 69% 86%,transparent 87%);
+ opacity:.68;
+}
+.premium-card .club-card-art[data-kit="stripes"] .club-kit-texture {
+ background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--club-primary) 58%,transparent) 0 42px,color-mix(in srgb,var(--club-secondary) 42%,transparent) 42px 84px);
+}
+.premium-card .club-card-art[data-kit="hoops"] .club-kit-texture {
+ background:repeating-linear-gradient(0deg,color-mix(in srgb,var(--club-primary) 55%,transparent) 0 49px,color-mix(in srgb,var(--club-secondary) 43%,transparent) 49px 98px);
+}
+.premium-card .club-card-art[data-kit="split"] .club-kit-texture {
+ background:linear-gradient(105deg,transparent 0 22%,color-mix(in srgb,var(--club-primary) 75%,transparent) 22.2% 58%,color-mix(in srgb,var(--club-secondary) 43%,transparent) 58.2% 88%,transparent 88.2%);
+}
+.premium-card .club-card-watermark {
+ position:absolute;width:60%;height:85%;right:-4%;top:3%;object-fit:contain;
+ opacity:.33;filter:grayscale(1) brightness(1.4) drop-shadow(0 3px 8px #08131b);
+}
+.premium-card .club-card-lockup {
+ position:absolute;left:16px;top:17px;z-index:32;width:52%;
+ display:flex!important;align-items:center;gap:9px;
+}
+.premium-card .club-card-lockup img,.premium-card .club-card-fallback {
+ width:49px;height:49px;flex:0 0 49px;object-fit:contain;filter:drop-shadow(0 3px 4px #0008);
+}
+.premium-card .club-card-fallback {
+ display:grid;place-items:center;border:1px solid var(--club-secondary);border-radius:50%;
+ color:#fff;font-weight:900;font-size:16px;background:#091824;
+}
+.premium-card .club-card-lockup > span:last-child {font-size:13px;line-height:1.2;max-width:126px;color:#f2f7fb;font-weight:800;text-shadow:0 2px 6px #07111b;}
+.premium-card .premium-card-score {top:87px;left:17px;}
+.premium-card .premium-card-score span {color:var(--card-bright);}
+.premium-card .premium-card-score strong {color:#fff;letter-spacing:-.04em;}
+.premium-card .premium-card-identity,.premium-card-legacy .premium-card-legacy-identity {bottom:24px!important;width:51%!important;}
+.premium-card .premium-card-identity > div:first-child,.premium-card .premium-card-position {
+ background:#081726cc;border-color:color-mix(in srgb,var(--club-secondary) 70%,transparent);
+}
+.premium-card .premium-card-portrait {top:4px!important;right:-1%!important;width:64%!important;}
+.premium-card .premium-card-mask {background:linear-gradient(90deg,#08141ec7,#09172266 63%,transparent)!important;width:52%!important;}
+.premium-card .premium-card-legacy-number{z-index:8;}
+.premium-card .premium-card-legacy-portrait {width:65%;}
+.premium-card .premium-card-metrics > div,.premium-card-legacy-metrics > div {
+ background:linear-gradient(155deg,color-mix(in srgb,var(--club-primary) 14%,#0b1e2b),var(--card-bg));
+ border-color:color-mix(in srgb,var(--club-primary) 36%,var(--card-line))!important;
+}
+.premium-card .premium-card-panel {border-color:color-mix(in srgb,var(--club-primary) 30%,#344c5b)!important;}
+.premium-card ::selection {background:var(--club-primary);color:#07141e;}
+@media(min-width:640px){
+ .premium-card .premium-card-hero{height:344px!important;}
+ .premium-card .club-card-lockup{left:22px;top:20px;gap:10px;}
+ .premium-card .club-card-lockup img,.premium-card .club-card-fallback{width:54px;height:54px;flex-basis:54px;}
+ .premium-card .club-card-lockup > span:last-child{font-size:14px;}
+ .premium-card .premium-card-score{left:22px;top:92px;}
+}
+@media(max-width:370px){
+ .premium-card .premium-card-hero{height:300px!important;}
+ .premium-card .club-card-lockup{left:12px;top:13px;gap:5px;}
+ .premium-card .club-card-lockup img,.premium-card .club-card-fallback{width:41px;height:41px;flex-basis:41px;}
+ .premium-card .club-card-lockup > span:last-child{font-size:11px;}
+ .premium-card .premium-card-score{left:12px;top:69px;}
+ .premium-card .premium-card-identity,.premium-card-legacy .premium-card-legacy-identity{bottom:19px!important;}
+}

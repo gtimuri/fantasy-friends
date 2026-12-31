@@ -1,5 +1,7 @@
 'use client';
 
+import './player-card-premium.css';
+
 import { motion } from 'framer-motion';
 import {
   BarChart3,
@@ -21,7 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { getTeamLogoUrl } from '@/lib/team-names';
+import { ClubCardArt, clubCardStyle, getCardCrestUrl } from './ClubCardArt';
 
 export interface UclPlayerCardV1Match {
   id: string;
@@ -116,7 +118,7 @@ function TeamCrest({ teamId, teamName, className }: { teamId: number; teamName: 
 
   return (
     <img
-      src={getTeamLogoUrl(teamId)}
+      src={getCardCrestUrl(teamId)}
       alt={teamName}
       className={`${className} object-contain`}
       onError={() => setFailed(true)}
@@ -238,6 +240,10 @@ export default function UclPlayerCardV1({
       const probe = element.cloneNode(true) as HTMLDivElement;
       probe.removeAttribute('id');
       probe.setAttribute('aria-hidden', 'true');
+      probe.style.fontFamily = computed.fontFamily;
+      probe.style.fontWeight = computed.fontWeight;
+      probe.style.letterSpacing = computed.letterSpacing;
+      probe.style.lineHeight = '0.98';
       probe.style.position = 'fixed';
       probe.style.left = '-10000px';
       probe.style.top = '0';
@@ -256,7 +262,7 @@ export default function UclPlayerCardV1({
 
       document.body.appendChild(probe);
 
-      const minSize = 18;
+      const minSize = availableWidth < 170 ? 15 : 18;
       let size = startingSize;
 
       while (size > minSize) {
@@ -308,10 +314,11 @@ export default function UclPlayerCardV1({
     <motion.section
       initial={{ opacity: 0, y: 18, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      className="relative flex max-h-[calc(100dvh-16px)] w-full max-w-[500px] flex-col overflow-hidden rounded-[22px] border border-[#0ea5e9]/60 bg-[#00142d] text-white shadow-[0_24px_90px_rgba(0,0,0,0.65)]"
+      style={clubCardStyle(player.teamId)}
+      className="premium-card premium-card-ucl relative flex max-h-[calc(100dvh-16px)] w-full max-w-[500px] flex-col overflow-hidden rounded-[22px] border border-[#0ea5e9]/60 bg-[#00142d] text-white shadow-[0_24px_90px_rgba(0,0,0,0.65)]"
     >
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <div className="relative h-[320px] overflow-hidden bg-[#001737] sm:h-[350px]">
+        <div className="premium-card-hero relative h-[320px] overflow-hidden bg-[#001737] sm:h-[350px]">
           <div
             className="absolute inset-0 opacity-80"
             style={{
@@ -326,16 +333,17 @@ export default function UclPlayerCardV1({
           <div className="absolute -right-10 top-16 h-52 w-52 rotate-12 rounded-[38%] border border-[#30a7ff]/20" />
           <div className="absolute left-24 top-8 h-px w-72 rotate-[24deg] bg-gradient-to-r from-transparent via-[#43b8ff]/45 to-transparent" />
 
+          <ClubCardArt key={player.teamId} teamId={player.teamId} team={player.team} />
           <button
             type="button"
             aria-label="Закрыть карточку"
             onClick={onClose}
-            className="absolute right-4 top-4 z-40 flex h-10 w-10 items-center justify-center rounded-full border border-[#28a7ff]/65 bg-[#00142d]/70 text-white transition hover:bg-[#06356a] sm:right-5 sm:top-5"
+            className="premium-card-close absolute right-4 top-4 z-40 flex h-10 w-10 items-center justify-center rounded-full border border-[#28a7ff]/65 bg-[#00142d]/70 text-white transition hover:bg-[#06356a] sm:right-5 sm:top-5"
           >
             <X className="h-5 w-5" />
           </button>
 
-          <div className="absolute inset-y-0 right-0 z-10 w-[68%]">
+          <div className="premium-card-portrait absolute inset-y-0 right-0 z-10 w-[68%]">
             {!imageFailed ? (
               <img
                 src={player.imageUrl}
@@ -415,17 +423,13 @@ export default function UclPlayerCardV1({
             <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#00142d] via-[#00142d]/55 to-transparent" />
           </div>
 
-          <div className="absolute inset-y-0 left-0 z-20 w-[50%] bg-gradient-to-r from-[#00142d] via-[#00142d]/88 to-transparent" />
+          <div className="premium-card-mask absolute inset-y-0 left-0 z-20 w-[50%] bg-gradient-to-r from-[#00142d] via-[#00142d]/88 to-transparent" />
 
-          <div className="absolute bottom-7 left-5 z-30 w-[44%] sm:left-6">
-            <TeamCrest
-              teamId={player.teamId}
-              teamName={player.team}
-              className="mb-3 h-11 w-11 sm:h-12 sm:w-12"
-            />
+          <div className="premium-card-score"><span>ОЧКИ</span><strong>{player.points}</strong></div>
+          <div className="premium-card-identity absolute bottom-7 left-5 z-30 w-[44%] sm:left-6">
             <div className="mb-3 flex items-center gap-2 text-sm font-black tracking-wide text-white/90">
   <PositionIcon position={position} />
-  <span>
+  <span>ЛЧ ·
     {position === 'GK' ? 'ВР' : position === 'DEF' ? 'ЗЩ' : position === 'MID' ? 'ПЗ' : 'НП'}
   </span>
 </div>
@@ -448,15 +452,14 @@ export default function UclPlayerCardV1({
         </div>
 
         <div className="relative z-30 -mt-1 px-3 pb-4 sm:px-4">
-          <div className="grid grid-cols-4 overflow-hidden rounded-xl border border-[#0d6ca6]/60 bg-[#001a36]/95 shadow-[0_8px_30px_rgba(0,0,0,0.28)]">
+          <div className="premium-card-metrics grid grid-cols-3 overflow-hidden rounded-xl border border-[#0d6ca6]/60 bg-[#001a36]/95 shadow-[0_8px_30px_rgba(0,0,0,0.28)]">
             {[
-  { label: 'ОЧКИ', value: player.points, accent: true },
   { label: 'СР. ЗА МАТЧ', value: player.averagePoints.toFixed(1) },
   { label: 'ЦЕНА', value: typeof player.price === 'number' ? player.price.toFixed(1) : '—' },
   { label: 'МИНУТЫ', value: player.minutes },
 ].map((item, index) => (
               <div key={item.label} className={`px-1.5 py-3 text-center ${index > 0 ? 'border-l border-[#0d6ca6]/45' : ''}`}>
-                <div className={`text-[20px] font-black leading-none sm:text-[23px] ${item.accent ? 'text-[#00e6a7]' : 'text-white'}`}>
+                <div className="text-[20px] font-black leading-none sm:text-[23px] text-white">
                   {item.value}
                 </div>
                 <div className="mt-1.5 text-[8px] font-bold uppercase leading-tight tracking-[0.04em] text-[#b8cae0] sm:text-[9px]">
@@ -495,7 +498,7 @@ export default function UclPlayerCardV1({
             </div>
           )}
 
-          <div className="mt-3 overflow-hidden rounded-xl border border-[#0d6ca6]/50 bg-[#001a36]/72">
+          <div className="premium-card-panel mt-3 overflow-hidden rounded-xl border border-[#0d6ca6]/50 bg-[#001a36]/72">
             <div className="flex items-center justify-between px-3 py-3">
               <h3 className="text-sm font-black tracking-wide text-white">Последние матчи ЛЧ</h3>
               {player.recentMatches.length > 3 && (
@@ -584,7 +587,7 @@ export default function UclPlayerCardV1({
             )}
           </div>
 
-          <div className="mt-3 overflow-hidden rounded-xl border border-[#0d6ca6]/50 bg-[#001a36]/72">
+          <div className="premium-card-panel mt-3 overflow-hidden rounded-xl border border-[#0d6ca6]/50 bg-[#001a36]/72">
             <button
               type="button"
               onClick={() => setSeasonOpen(value => !value)}
@@ -619,7 +622,7 @@ export default function UclPlayerCardV1({
         </div>
       </div>
 
-      <div className="z-50 shrink-0 border-t border-[#0d6ca6]/55 bg-[#00142d]/96 p-3 backdrop-blur-xl">
+      <div className="premium-card-actions z-50 shrink-0 border-t border-[#0d6ca6]/55 bg-[#00142d]/96 p-3 backdrop-blur-xl">
         {transferAction ? (
           <button
             type="button"

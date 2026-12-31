@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import { validateSquad } from '../src/lib/squad-safety';
+const positions = ['G',...'DDDD'.split(''),...'MMMM'.split(''),'F','F','G','D','M','F'];
+const players=positions.map((position,i)=>({id:i+1,position,team_id:Math.floor(i/3)+1,price:6}));
+const starters=players.slice(0,11).map(p=>p.id), bench=players.slice(11).map(p=>p.id);
+assert.equal(validateSquad(starters,bench,players).spent,90);
+assert.ok(validateSquad(starters,[...bench.slice(0,3),1],players).error);
+assert.ok(validateSquad(starters,bench,players.map((p,i)=>i===0?{...p,price:20}:p)).error);
+assert.ok(validateSquad(starters,bench,players.map((p,i)=>i===3?{...p,team_id:1}:p)).error);
+assert.ok(validateSquad(starters,bench,players.map((p,i)=>i===3?{...p,position:'M'}:p)).error);
+assert.ok(validateSquad(starters,[bench[1],bench[0],...bench.slice(2)],players).error);
+assert.ok(validateSquad(starters,bench,players.slice(0,14)).error);
+console.log('PASS squad validation: size, uniqueness, positions, budget, clubs, bench, missing player');

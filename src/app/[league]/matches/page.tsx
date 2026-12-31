@@ -520,7 +520,7 @@ export default function MatchesPage() {
     setFilter('Все');
   }
 
-  if (failed) return <p role="alert" className="p-8 text-center">Не удалось загрузить матчи.</p>;
+  if (failed) return <div className="squad-shell"><p role="alert" className="squad-panel p-8 text-center">Не удалось загрузить матчи.</p></div>;
 
   if (loading) {
     return (
@@ -528,9 +528,7 @@ export default function MatchesPage() {
         <div
           className="pointer-events-none fixed inset-0 bg-cover z-0"
           style={{
-            backgroundImage: isUcl
-              ? "url('/ucl-bg-squad.png')"
-              : "url('/wallpaper-team-epl.png')",
+            backgroundImage: "url('/tournament-background.jpg')",
             backgroundPosition: 'center 15%',
           }}
         />
