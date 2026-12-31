@@ -9,9 +9,9 @@ import { YEAR_RECAP_ENABLED } from '@/lib/year-recap/config';
 type State={status:'loading'|'empty'|'error'|'disabled'}|{status:'ready';html:string};
 export default function YearRecap(){
   const router=useRouter(), frame=useRef<HTMLIFrameElement>(null);
-  const [state,setState]=useState<State>({status:'loading'});
+  const [state,setState]=useState<State>({status:YEAR_RECAP_ENABLED?'loading':'disabled'});
   useEffect(()=>{
-    if(!YEAR_RECAP_ENABLED){setState({status:'disabled'});return;}
+    if(!YEAR_RECAP_ENABLED)return;
     let active=true,revision=0,loadedUid:string|null=null;
     const load=async(uid:string|null)=>{
       if(!active)return;
