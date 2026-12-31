@@ -7,8 +7,11 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import Loader from '@/components/ui/loader';
 import { getRussianTeamName, getTeamLogoUrl } from '@/lib/team-names';
 import { getLeagueConfig } from '@/lib/league-config';
+import { SECRET_EVENT_ENABLED, savedEventBonus } from '@/lib/secret-event';
+import { effectiveCaptainId } from '@/lib/squad-safety';
 import type { ResultsEvent } from '@/components/results/types';
 import ResultsV2 from '@/components/ResultsV2';
+import '../squad/squad.css';
 
 
 interface Player {
@@ -33,7 +36,6 @@ export default function RoundsPage() {
   const [selectedGwId, setSelectedGwId] = useState<number | null>(null);
   
   const [roundData, setRoundData] = useState<any>(null);
-  const [gameweekPoints, setGameweekPoints] = useState<Record<number, number>>({});
   const [loading, setLoading] = useState(true);
 
   // 1. Загрузка туров
@@ -47,7 +49,7 @@ export default function RoundsPage() {
       if (leagueConfig.slug === 'ucl') {
         gameweeksQuery = gameweeksQuery.eq('league', 'ucl').limit(12);
       } else {
-        gameweeksQuery = gameweeksQuery.or(`season_id.eq.${leagueConfig.seasonId},season_id.is.null`);
+        gameweeksQuery = gameweeksQuery.eq('league', 'epl').or(`season_id.eq.${leagueConfig.seasonId},season_id.is.null`);
       }
 
       let { data } = await gameweeksQuery;
@@ -76,6 +78,7 @@ export default function RoundsPage() {
 
   // 2. Безопасный сбор данных
   useEffect(() => {
+    let cancelled = false;
     async function fetchSquadSnapshot() {
       if (!selectedGwId) return;
       setLoading(true);
@@ -84,7 +87,7 @@ export default function RoundsPage() {
       const gwNum = currentGwObj?.round || selectedGwId;
       const now = new Date();
       const deadlineTime = currentGwObj?.deadline_time ? new Date(currentGwObj.deadline_time) : null;
-      const isLiveOrFinished = deadlineTime ? now >= deadlineTime : false;
+      const isLiveOrFinished = currentGwObj?.is_finished || (deadlineTime ? now >= deadlineTime : false);
 
       // БЕЗОПАСНЫЙ ЗАПРОС МАТЧЕЙ (без сложных джоинов)
       const { data: fixturesData, error: fixturesErr } = await supabase
@@ -110,7 +113,7 @@ export default function RoundsPage() {
       if (matchTeamIds.size > 0) {
         const { data: tData } = await supabase.from('teams').select('id, name').in('id', Array.from(matchTeamIds));
         if (tData) {
-          tData.forEach(t => matchTeamsMap.set(t.id, t.name));
+          tData.forEach(t => matchTeamsMap.set(t.id, getRussianTeamName(t.id, t.name)));
         }
       }
 
@@ -129,13 +132,14 @@ export default function RoundsPage() {
         .maybeSingle();
 
       let sourceData = snapshotData;
-      if (!sourceData) {
+      if (!sourceData && currentGwObj?.is_current && !isLiveOrFinished) {
         const { data: teamData } = await supabase
           .from('user_teams')
           .select('*')
+          .eq('league', leagueConfig.slug)
           .eq('user_id', session.user.id)
           .maybeSingle();
-        sourceData = teamData;
+        sourceData = teamData ? { ...teamData, total_points: 0, prediction_points: 0 } : null;
       }
 
       let allSquadsData: any[] = [];
@@ -183,6 +187,7 @@ export default function RoundsPage() {
 
       const playersMap = new Map<number, Player>();
       const pointsByPlayer: Record<number, number> = {};
+      const minutesByPlayer: Record<number, number> = {};
 
       if (allPlayerIds.size > 0) {
         const [playersRes, statsRes] = await Promise.all([
@@ -193,7 +198,7 @@ export default function RoundsPage() {
           fixtureIds.length > 0 
             ? supabase
                 .from('player_match_stats')
-                .select('player_id, points_earned')
+                .select('player_id, points_earned, minutes_played')
                 .in('fixture_id', fixtureIds)
                 .in('player_id', Array.from(allPlayerIds))
             : Promise.resolve({ data: [] })
@@ -214,27 +219,31 @@ export default function RoundsPage() {
           statsRes.data.forEach(stat => {
             const pid = Number(stat.player_id);
             pointsByPlayer[pid] = (pointsByPlayer[pid] || 0) + (Number(stat.points_earned) || 0);
+            minutesByPlayer[pid] = (minutesByPlayer[pid] || 0) + (Number(stat.minutes_played) || 0);
           });
         }
       }
 
       // Секретное событие тура: описание и (после дедлайна) выборы/результаты. Если события нет, вернётся null.
       let eventInfo: any = null;
-      try {
-        const { data: eventData } = await supabase.rpc('round_event_info', { p_gameweek_id: selectedGwId, p_league: leagueConfig.slug });
-        eventInfo = eventData || null;
-      } catch {
-        eventInfo = null;
+      if (SECRET_EVENT_ENABLED || currentGwObj?.is_finished) {
+        try {
+          const { data: eventData } = await supabase.rpc('round_event_info', { p_gameweek_id: selectedGwId, p_league: leagueConfig.slug });
+          eventInfo = eventData || null;
+        } catch {
+          eventInfo = null;
+        }
       }
 
-      setGameweekPoints(pointsByPlayer);
-
+      if (cancelled) return;
       if (sourceData) {
         setRoundData({
           sourceData,
           allSquads: allSquadsData,
           matches: fixturesData || [],
           playersMap,
+          gameweekPoints: pointsByPlayer,
+          minutesByPlayer,
           profilesMap,
           matchTeamsMap,
           eventInfo,
@@ -247,6 +256,7 @@ export default function RoundsPage() {
       setLoading(false);
     }
     fetchSquadSnapshot();
+    return () => { cancelled = true; };
   }, [selectedGwId, gameweeks, leagueConfig]);
 
   const handlePrevGw = () => {
@@ -262,17 +272,19 @@ export default function RoundsPage() {
   };
 
   const currentGwObj = gameweeks.find(gw => gw.id === selectedGwId);
+  const current = gameweeks.find(gw => gw.is_current);
+  const index = gameweeks.indexOf(currentGwObj);
   const now = new Date();
   const deadlineTime = currentGwObj?.deadline_time ? new Date(currentGwObj.deadline_time) : null;
   const isFinished = currentGwObj?.is_finished || false;
-  const isLiveOrFinished = deadlineTime ? now >= deadlineTime : false;
-  const status = isFinished ? 'finished' : (isLiveOrFinished ? 'live' : 'live');
+  const isLiveOrFinished = isFinished || (deadlineTime ? now >= deadlineTime : false);
+  const status = isFinished ? 'finished' : 'live';
 
   // 3. ADAPTER
   let fixtureData: any = null;
 
   if (roundData && roundData.sourceData) {
-    const { sourceData, allSquads, matches, playersMap, profilesMap, matchTeamsMap, currentUser, eventInfo } = roundData;
+    const { sourceData, allSquads, matches, playersMap, gameweekPoints, minutesByPlayer, profilesMap, matchTeamsMap, currentUser, eventInfo } = roundData;
     
     const normalizePlayerIds = (ids: any): number[] => {
       if (typeof ids === 'string') {
@@ -282,7 +294,7 @@ export default function RoundsPage() {
       return ids.map(id => Number(id)).filter(id => !isNaN(id));
     };
 
-    const mapPlayer = (id: any, isCaptain: boolean, isVice: boolean) => {
+    const mapPlayer = (id: any, isCaptain: boolean, isVice: boolean, doublePoints: boolean) => {
       const p = playersMap.get(Number(id));
       if (!p) return null;
       const pts = isLiveOrFinished && gameweekPoints[p.id] !== undefined ? gameweekPoints[p.id] : null;
@@ -295,6 +307,7 @@ export default function RoundsPage() {
         points: pts,
         captain: isCaptain,
         viceCaptain: isVice,
+        doublePoints,
         photoUrl: (p as any).photo_url || (p as any).photo,
         price: p.price,
         injuryStatus: (p as any).injury_status // <-- запятая на месте, синтаксической ошибки не будет
@@ -304,7 +317,8 @@ export default function RoundsPage() {
     const myStartersIds = normalizePlayerIds(sourceData.starters);
     const myBenchIds = normalizePlayerIds(sourceData.bench);
 
-    const myStarters = myStartersIds.map(id => mapPlayer(id, sourceData.captain_id === Number(id), sourceData.vice_captain_id === Number(id))).filter(Boolean);
+    const myEffectiveCaptain = effectiveCaptainId(Number(sourceData.captain_id) || null, Number(sourceData.vice_captain_id) || null, minutesByPlayer);
+    const myStarters = myStartersIds.map(id => mapPlayer(id, Number(sourceData.captain_id) === id, Number(sourceData.vice_captain_id) === id, myEffectiveCaptain === id)).filter(Boolean);
     
     const myBench = myBenchIds.map(id => {
       const p = playersMap.get(Number(id));
@@ -325,7 +339,7 @@ export default function RoundsPage() {
     }).filter(Boolean);
 
     const startersRawPoints = myStarters.reduce((acc: number, p: any) => acc + (p.points || 0), 0);
-    const captain = myStarters.find((p: any) => p.captain);
+    const captain = myStarters.find((p: any) => p.doublePoints);
     const captainBonus = captain ? (captain.points || 0) : 0;
     const benchContribution = myBench.reduce((acc: number, p: any) => acc + (p.countedPoints || 0), 0);
 
@@ -342,7 +356,7 @@ export default function RoundsPage() {
         return (sq.secret_event_player_1_success ? pointsPerSuccess : 0) +
           (sq.secret_event_player_2_success ? pointsPerSuccess : 0);
       }
-      return sq.secret_event_success ? 2 : 0;
+      return savedEventBonus(leagueConfig.slug, Number(selectedGwId), sq.secret_event_success);
     };
 
     const ranking = allSquads.map((sq: any) => {
@@ -373,7 +387,8 @@ export default function RoundsPage() {
     const participantSquads: Record<string, any> = {};
     ranking.forEach((r: any) => {
       const sq = r._raw;
-      const pStarters = normalizePlayerIds(sq.starters).map(id => mapPlayer(id, sq.captain_id === Number(id), sq.vice_captain_id === Number(id))).filter(Boolean);
+      const activeCaptain = effectiveCaptainId(Number(sq.captain_id) || null, Number(sq.vice_captain_id) || null, minutesByPlayer);
+      const pStarters = normalizePlayerIds(sq.starters).map(id => mapPlayer(id, Number(sq.captain_id) === id, Number(sq.vice_captain_id) === id, activeCaptain === id)).filter(Boolean);
       const pBench = normalizePlayerIds(sq.bench).map(id => {
         const p = playersMap.get(Number(id));
         if (!p) return null;
@@ -460,7 +475,7 @@ export default function RoundsPage() {
         status: status,
         dateLabel: currentGwObj?.deadline_time ? new Date(currentGwObj.deadline_time).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }) : '',
         matchesFinished: matches.filter((m: any) => m.status === 'FT' || m.status === 'finished').length,
-        matchesTotal: matches.length || 10
+        matchesTotal: matches.length
       },
       manager: {
         nickname: myNickname,
@@ -512,53 +527,42 @@ export default function RoundsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-transparent font-sans text-gray-200 flex flex-col items-center overflow-x-hidden relative">
-      <div 
-        className="fixed inset-0 bg-cover pointer-events-none z-0"
-        style={{ 
-          backgroundImage: params?.league === 'ucl' ? "url('/ucl-bg-squad.png')" : "url('/wallpaper-team-epl.png')",
-          backgroundPosition: 'center 15%' 
-        }}
-      />
-      <div className="fixed inset-0 bg-black/75 pointer-events-none z-0" />
-
-      <div className="w-full relative z-10">
-        <div className="flex justify-center pt-6 px-4">
-          <div className="bg-[#12141a]/80 backdrop-blur-xl px-6 py-3.5 rounded-2xl flex items-center gap-6 shadow-2xl border border-white/[0.06] w-full max-w-xl justify-between">
-            <button onClick={handlePrevGw} className="p-2 hover:bg-white/[0.05] rounded-xl transition text-zinc-400 hover:text-white cursor-pointer">
-              <ChevronLeft className="w-5 h-5" />
-            </button>
-            
-            <div className="text-center">
-              <h2 className="text-xl font-black uppercase tracking-wider text-white">
-                {currentGwObj?.name || `${selectedGwId || ''} тур`}
-              </h2>
-              <p className="text-xs text-zinc-400 mt-0.5 font-bold">
-                {isFinished ? 'Завершен' : (isLiveOrFinished ? 'Идет' : 'Доступны замены')}
-              </p>
-            </div>
-
-            <button onClick={handleNextGw} className="p-2 hover:bg-white/[0.05] rounded-xl transition text-zinc-400 hover:text-white cursor-pointer">
-              <ChevronRight className="w-5 h-5" />
-            </button>
-          </div>
+    <div className="squad-shell rounds-screen" data-league={leagueConfig.slug}>
+      <div className="squad-title round-title">
+        <div>
+          <b className="squad-kicker">{leagueConfig.slug === 'epl' ? 'АПЛ' : 'ЛЧ'} · Сезон 26/27</b>
+          <h1>Итоги тура</h1>
+          <p>Табло, вклад игроков и результаты менеджеров.</p>
         </div>
-
-        {loading ? (
-          <div className="py-24">
-            <Loader title="Загрузка итогов" subtitle="Сводим данные тура..." size="lg" />
-          </div>
-        ) : fixtureData ? (
-          <div className="mt-4">
-            <ResultsV2 fixture={fixtureData} />
-          </div>
-        ) : (
-          <div className="text-center py-24 mx-4 mt-6 bg-[#12141a]/80 backdrop-blur-xl rounded-2xl border border-white/[0.06] max-w-xl sm:mx-auto">
-            <p className="text-zinc-400 font-bold text-sm">В этом туре у вас не было зафиксированного состава.</p>
-          </div>
-        )}
-
+        <div className="round-controls">
+          <button onClick={handlePrevGw} disabled={index <= 0} aria-label="Предыдущий тур"><ChevronLeft size={18} /></button>
+          <label>Турнирный календарь
+            <select value={selectedGwId ?? ''} onChange={event => setSelectedGwId(Number(event.target.value))}>
+              {gameweeks.map(gw => <option key={gw.id} value={gw.id}>{gw.name || 'Тур ' + gw.round}{gw.is_current ? ' · текущий' : ''}</option>)}
+            </select>
+          </label>
+          <button onClick={handleNextGw} disabled={index === gameweeks.length - 1} aria-label="Следующий тур"><ChevronRight size={18} /></button>
+          {current && <button onClick={() => setSelectedGwId(current.id)}>Текущий тур →</button>}
+        </div>
       </div>
+      {currentGwObj && <div className="round-state">
+        <span>{currentGwObj.name || 'Тур ' + currentGwObj.round}</span>
+        <b>{isFinished ? 'Завершён' : isLiveOrFinished ? 'Идёт' : 'Доступны замены'}</b>
+        {fixtureData && <div>
+          <progress value={fixtureData.round.matchesFinished} max={fixtureData.round.matchesTotal || 1} />
+          {fixtureData.round.matchesFinished}/{fixtureData.round.matchesTotal} матчей
+        </div>}
+      </div>}
+      {loading ? (
+        <Loader title="Загрузка итогов" subtitle="Сводим данные тура..." size="lg" />
+      ) : fixtureData && isLiveOrFinished ? (
+        <ResultsV2 key={selectedGwId} fixture={fixtureData} />
+      ) : (
+        <div className="squad-panel text-center py-16">
+          {isLiveOrFinished ? 'В этом туре у вас не было зафиксированного состава.' : 'Итоги появятся после дедлайна тура.'}
+        </div>
+      )}
+      <footer className="squad-footer">FANTASY &amp; FRIENDS · 26/27</footer>
     </div>
   );
 }

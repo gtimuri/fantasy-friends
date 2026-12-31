@@ -1,0 +1,128 @@
+.predictions-screen {
+  --pred-active: #c7fa83;
+  --pred-panel: #111f29;
+  --pred-fill: #233b2e;
+  --pred-image: url('/predicts-bg.png');
+}
+.predictions-screen[data-league="ucl"] {
+  --pred-active: #bbd7ff;
+  --pred-panel: #131f35;
+  --pred-fill: #273b5b;
+  --pred-image: url('/ucl-bg-predicts.png');
+}
+.pred-hero {
+  isolation: isolate;
+  position: relative;
+  min-height: 184px;
+  padding: 19px 24px;
+  margin-bottom: 12px;
+  border: 1px solid #d4be8470;
+  border-radius: 5px;
+  background: linear-gradient(112deg,#14251f,#232d28 65%,#121d24);
+  box-shadow: 0 12px 24px #0005;
+}
+.pred-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 58%;
+  background: var(--pred-image) center 25% / cover no-repeat;
+  mask-image: linear-gradient(90deg,transparent 0,#000 36%);
+  z-index: -1;
+}
+.pred-hero::after { content: ""; position: absolute; inset: 18px auto 18px 0; width: 3px; background: #e5c785; }
+.pred-hero > div { max-width: 70%; }
+.pred-hero .squad-kicker { font-size: 10px; letter-spacing: .11em; }
+.pred-hero h1 { font-size: clamp(35px,5vw,58px); letter-spacing: -.05em; line-height: 1.04; margin: 5px 0 8px; }
+.pred-hero p { color: #d4e4dd; font-size: 14px; line-height: 1.45; }
+.pred-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; margin-top: 12px; }
+.pred-meta b { font-size: 11px; padding: 5px 9px; color: var(--pred-active); background: #10241b; border: 1px solid #507754; border-radius: 6px; }
+.pred-meta b[data-locked=true] { color: #f3d599; background: #302a22; border-color: #816942; }
+.pred-rounds { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)) auto; gap: 8px; margin-bottom: 10px; }
+.pred-rounds > * { min-width: 0; padding: 11px 15px; background: #15232f; border: 1px solid #394d58; border-radius: 4px; text-align: left; }
+.pred-rounds b { display: block; font-size: 16px; line-height: 1.15; }
+.pred-rounds span { display: block; color: #aebec9; font-size: 11px; line-height: 1.24; margin-top: 4px; }
+.pred-rounds [aria-pressed=true] { background: var(--pred-fill); color: var(--pred-active); border-color: var(--pred-active); box-shadow: inset 3px 0 var(--pred-active); }
+.pred-rounds a { border-color: #9c8653; }
+.pred-rounds > div { padding: 9px; }
+.pred-rounds select { width: 100%; min-height: 38px; padding: 7px 10px; background: #121f29; border: 1px solid #4d6270; border-radius: 5px; font-size: 13px; }
+.pred-notice { padding: 9px 13px; margin-bottom: 14px; font-size: 12px; line-height: 1.45; border-left: 3px solid #d5b66b; background: #242a2c; border-radius: 0 4px 4px 0; color: #d6dbe0; }
+.pred-notice b { color: #f1d492; }
+.pred-grid { display: grid; grid-template-columns: minmax(0,1.65fr) minmax(285px,.85fr); gap: 16px; align-items: start; }
+.pred-list, .pred-grid aside { display: grid; gap: 9px; min-width: 0; scroll-margin-top: 82px; }
+.pred-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pred-list .pred-heading { padding: 3px 1px 5px; }
+.pred-heading h2 { font-size: 22px; line-height: 1.15; }
+.pred-heading p { color: #afbfcb; font-size: 12px; line-height: 1.4; margin-top: 4px; }
+.pred-heading > span { white-space: nowrap; background: #25323d; color: #cedbe3; border: 1px solid #415363; border-radius: 4px; padding: 6px 8px; font-size: 10px; font-weight: 700; }
+.pred-question {
+  padding: 11px 14px;
+  border: 1px solid #394d5d;
+  border-left: 3px solid #394d5d;
+  border-radius: 4px;
+  background: linear-gradient(125deg,#172632,var(--pred-panel));
+}
+.pred-question[data-picked=true] { border-color: var(--pred-active); }
+.pred-question[data-wrong=true] { border-color: #a85c5b; background: linear-gradient(100deg,#38292e,#17232d); }
+.pred-question-head { display: flex; align-items: center; justify-content: space-between; min-height: 20px; margin-bottom: 7px; }
+.pred-question-head b { color: var(--pred-active); font-size: 13px; font-weight: 800; letter-spacing: .05em; }
+.pred-question-head span { line-height: 1.2; font-size: 10px; font-weight: 800; border-radius: 4px; padding: 4px 6px; color: #bbf6bd; background: #20452e; }
+.pred-question[data-wrong=true] .pred-question-head span { color: #ffc7c3; background: #613435; }
+.pred-question-body { display: grid; grid-template-columns: minmax(0,1fr) 135px; align-items: center; gap: 9px; }
+.pred-question-body h3 { font-size: 15px; font-weight: 750; line-height: 1.35; overflow-wrap: anywhere; }
+.pred-answers { display: flex; gap: 5px; }
+.pred-answers button { flex: 1; padding: 5px; min-height: 42px; border: 1px solid #546876; border-radius: 4px; background: #172733; color: #ecf4fa; font-weight: 800; font-size: 13px; }
+.pred-answers button:hover:not(:disabled) { border-color: var(--pred-active); }
+.pred-answers button:disabled { background: #111b23; color: #82919e; }
+.pred-answers button[aria-pressed=true] { background: var(--pred-active); border-color: var(--pred-active); color: #13202a; }
+.pred-answer-status { display: flex; flex-wrap: wrap; gap: 6px 10px; font-size: 11px; color: #b9c9d4; margin-top: 9px; padding-top: 8px; border-top: 1px solid #9bb0c52b; }
+.pred-grid aside { gap: 12px; position: sticky; top: 76px; }
+.pred-grid aside .squad-panel { padding: 15px; background: var(--pred-panel); }
+.pred-grid aside h2 { font-size: 18px; }
+.pred-choice { scroll-margin-block: 82px; }
+.pred-choice .pred-heading span { background: #263a35; color: var(--pred-active); font-size: 11px; }
+.pred-tally { display: flex; align-items: baseline; gap: 9px; margin: 10px 0; color: #c3d0db; font-size: 13px; font-weight: 700; }
+.pred-tally strong { font-size: 49px; line-height: 1; font-weight: 900; color: var(--pred-active); }
+.pred-progress { display: flex; gap: 5px; margin: 8px 0 12px; }
+.pred-progress i { flex: 1; height: 6px; background: #384957; border-radius: 6px; }
+.pred-progress i[data-filled=true] { background: var(--pred-active); }
+.pred-slot { display: flex; align-items: center; gap: 8px; padding: 8px; border: 1px solid #40515e; background: #182732; border-radius: 4px; margin-bottom: 6px; min-height: 46px; font-size: 11px; font-weight: 700; }
+.pred-slot small { font-size: 10px; color: #b2c4cd; margin-top: 2px; display: block; }
+.pred-slot b { margin-left: auto; font-size: 15px; color: var(--pred-active); }
+.pred-slot.empty { border-style: dashed; color: #a0b0bd; background: #101a24; }
+.pred-choice .squad-button { margin-top: 10px; min-height: 44px; font-size: 13px; }
+.pred-choice .squad-button.primary:disabled { color: #f3d599; background: #35332a; border-color: #816942; opacity: 1; }
+.pred-rules ol { counter-reset: rule; margin-top: 12px; }
+.pred-rules li { position: relative; counter-increment: rule; padding-left: 31px; margin-top: 9px; color: #c5d1dc; font-size: 11px; }
+.pred-rules li::before { content: counter(rule); position: absolute; left: 0; width: 23px; height: 23px; display: grid; place-items: center; border: 1px solid #51685b; border-radius: 50%; color: var(--pred-active); font-weight: 700; }
+.pred-rules b { display: block; color: white; font-size: 12px; }
+@media (max-width: 900px) {
+  .pred-grid { grid-template-columns: 1fr; }
+  .pred-grid aside { position: static; }
+  .pred-rounds { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .pred-rounds > div { grid-column: 1 / -1; }
+}
+@media (max-width: 560px) {
+  .pred-hero { padding: 11px 12px; min-height: 148px; }
+  .pred-hero > div { max-width: 80%; }
+  .pred-hero::before { left: 56%; opacity: .68; }
+  .pred-hero::after { inset-block: 10px; }
+  .pred-hero .squad-kicker { font-size: 8px; }
+  .pred-hero h1 { font-size: 32px; }
+  .pred-hero p { font-size: 12px; }
+  .pred-rounds { gap: 5px; }
+  .pred-rounds > * { padding: 8px 7px; }
+  .pred-rounds > :is(button,a) { min-height: 60px; }
+  .pred-rounds b { font-size: 13px; }
+  .pred-rounds span { font-size: 9px; }
+  .pred-rounds > div { padding: 5px; }
+  .pred-rounds select { min-height: 32px; padding: 5px 7px; font-size: 12px; }
+  .pred-notice, .pred-heading p { font-size: 11px; }
+  .pred-heading h2 { font-size: 19px; }
+  .pred-question { padding: 10px 9px; }
+  .pred-question-body { grid-template-columns: 1fr; gap: 12px; }
+  .pred-question-body h3 { font-size: 13px; min-height: 27px; }
+  .pred-answers { gap: 8px; }
+  .pred-answer-status { font-size: 10px; }
+  .pred-grid aside .squad-panel { padding: 12px; }
+}
+.predictions-screen[data-league="ucl"] .pred-hero { background: linear-gradient(112deg,#12243e,#253659 65%,#131e32); border-color: #4c6596; }

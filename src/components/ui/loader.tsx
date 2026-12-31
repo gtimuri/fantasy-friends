@@ -48,6 +48,7 @@ export default function Loader({
         "flex flex-col items-center justify-center gap-8 p-8",
         className
       )}
+      role="status"
       {...props}
     >
       <motion.div

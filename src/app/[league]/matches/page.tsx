@@ -1,18 +1,24 @@
 'use client';
 
+import { currentGameweek } from '@/lib/current-gameweek';
 import { supabase } from '@/lib/supabase';
 import { useEffect, useState, useMemo } from 'react';
 import Loader from '@/components/ui/loader';
 import { getRussianTeamName, getTeamLogoUrl } from '@/lib/team-names';
 import { useParams } from 'next/navigation';
 import { getLeagueConfig } from '@/lib/league-config';
-import TournamentLeadersWidget from '@/components/TournamentLeadersWidget';
+import PlayerAvatar from '@/components/PlayerAvatar';
+import Link from 'next/link';
+import '../squad/squad.css';
+import './matches.css';
 
 
 interface Fixture {
   id: number;
   round: number;
   homeTeam: string;
+  homeTeamId: number;
+  awayTeamId: number;
   awayTeam: string;
   homeTeamLogo?: string;
   awayTeamLogo?: string;
@@ -22,6 +28,43 @@ interface Fixture {
   status: string;
   isTopMatch?: boolean;
 }
+
+interface Player {
+  id: number;
+  name: string;
+  position: string;
+  team_id: number;
+  teams?: { name: string; logo_url?: string };
+  total_points?: number;
+  goals?: number;
+  assists?: number;
+  clean_sheets?: number;
+  yellow_cards?: number;
+  red_cards?: number;
+}
+
+interface Squad {
+  starters: number[];
+  bench: number[];
+  captain_id: number;
+  vice_captain_id: number;
+}
+
+interface Standing {
+  team_id: number;
+  team_name: string;
+  position: number;
+  played: number;
+  goals_for: number;
+  goals_against: number;
+  points: number;
+}
+
+const filters = ['Все', 'Мои игроки', 'Расписание', 'LIVE', 'Завершены'];
+const categories = [
+  ['total_points', 'Фэнтези'], ['goals', 'Голы'], ['assists', 'Ассисты'],
+  ['clean_sheets', 'Сухие'], ['yellow_cards', 'ЖК'], ['red_cards', 'КК'],
+] as const;
 
 // Словарь "весов" команд для автоматического определения центрального матча
 const TEAM_RATINGS: Record<string, number> = {
@@ -48,6 +91,136 @@ const TEAM_RATINGS: Record<string, number> = {
   'Порту': 5,
 };
 
+const formatDate = (date: string) => {
+    return new Date(date).toLocaleDateString('ru-RU', {
+      day: '2-digit',
+      month: 'short',
+    });
+  };
+
+const formatTime = (date: string) => {
+    return new Date(date).toLocaleTimeString('ru-RU', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  };
+
+function scoreOf(match: Fixture) {
+  return match.homeScore == null || match.awayScore == null ? '—' : `${match.homeScore} : ${match.awayScore}`;
+}
+
+function MatchDetail({ fixture, own, squad, league }: {
+  fixture: Fixture;
+  own?: Player[];
+  squad?: Squad;
+  league?: string;
+}) {
+  const [tab, setTab] = useState('Обзор');
+  const [stats, setStats] = useState<{ minutes_played: number; goals: number; assists: number; players: { name: string; team_id: number } }[] | null>(null);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    supabase.from('player_match_stats')
+      .select('minutes_played, goals, assists, players!inner(name, team_id)')
+      .eq('fixture_id', fixture.id)
+      .then(({ data, error }) => {
+        if (!active) return;
+        setError(Boolean(error));
+        setStats((data ?? []).map(row => ({
+          ...row,
+          players: Array.isArray(row.players) ? row.players[0] : row.players,
+        })));
+      });
+    return () => { active = false; };
+  }, [fixture.id]);
+
+  const protocol = (
+    <>
+      {error ? <p role="alert">Не удалось загрузить статистику.</p> : !stats ? <p role="status">Загрузка…</p> : !stats.length ? (
+        <p className="mt-4 text-sm text-[var(--muted)]">Статистика пока недоступна</p>
+      ) : [fixture.homeTeamId, fixture.awayTeamId].map((teamId, index) => {
+        const rows = stats.filter(row => row.players?.team_id === teamId);
+        if (!rows.length) return null;
+        return (
+          <section key={teamId} className="mt-5">
+            <h3 className="font-bold">{index ? fixture.awayTeam : fixture.homeTeam}</h3>
+            <table className="mt-2 w-full text-left text-xs sm:text-sm">
+              <thead className="text-[var(--muted)]"><tr><th>Игрок</th><th>Мин.</th><th>Голы</th><th>Пасы</th></tr></thead>
+              <tbody>{rows.map((row, i) => <tr key={i} className="border-t border-white/10">
+                <td className="py-2">{row.players.name}</td><td>{row.minutes_played ?? '—'}</td>
+                <td>{row.goals ?? '—'}</td><td>{row.assists ?? '—'}</td>
+              </tr>)}</tbody>
+            </table>
+          </section>
+        );
+      })}
+    </>
+  );
+
+  const scheduled = fixture.status === 'NS';
+  return (
+    <>
+      <div className="match-heading">
+        <b className="squad-kicker">Матч · Тур {fixture.round}</b>
+        <span>{scheduled ? 'Расписание' : fixture.status === 'LIVE' ? 'LIVE' : 'Завершён'}</span>
+      </div>
+      <div className="match-hero">
+        <div><TeamLogo src={fixture.homeTeamLogo} name={fixture.homeTeam} />{fixture.homeTeam}</div>
+        <div><strong>{scheduled ? formatTime(fixture.kickoff) : scoreOf(fixture)}</strong><small>{formatDate(fixture.kickoff)}</small></div>
+        <div><TeamLogo src={fixture.awayTeamLogo} name={fixture.awayTeam} />{fixture.awayTeam}</div>
+      </div>
+      <div className="match-tabs">
+        {['Обзор', 'Статистика', 'Игроки', 'Составы'].map(label => (
+          <button key={label} aria-pressed={tab === label} onClick={() => setTab(label)}>{label}</button>
+        ))}
+      </div>
+      {tab === 'Обзор' && (
+        <section className="match-overview">
+          <h3>{scheduled ? 'До матча' : 'О матче'}</h3>
+          <div className="match-facts">
+            <div>Время начала<strong>{formatTime(fixture.kickoff)}</strong></div>
+            <div>Дата<strong>{formatDate(fixture.kickoff)}</strong></div>
+            <div>Стадион<strong>—</strong></div>
+          </div>
+          <p>{stats?.length ? 'Протокол встречи доступен во вкладке «Игроки».' : 'Статистика матча пока недоступна.'}</p>
+        </section>
+      )}
+      {tab === 'Статистика' && (
+        stats?.length ? (
+          <section className="match-overview">
+            <h3>Статистика игроков</h3>
+            {(['goals', 'assists'] as const).map(field => (
+              <div key={field} className="match-totals">
+                {[fixture.homeTeamId, fixture.awayTeamId].map(teamId => {
+                  const rows = stats.filter(row => row.players?.team_id === teamId);
+                  return <strong key={teamId}>{rows.length && rows.every(row => row[field] != null)
+                    ? rows.reduce((sum, row) => sum + row[field], 0) : '—'}</strong>;
+                })}
+                <span>{field === 'goals' ? 'Голы' : 'Ассисты'}</span>
+              </div>
+            ))}
+          </section>
+        ) : protocol
+      )}
+      {tab === 'Игроки' && protocol}
+      {tab === 'Составы' && <p className="match-empty">Стартовые составы клубов недоступны.</p>}
+      <div className="match-heading">
+        <h3>Твой состав</h3>
+        <span>{own?.length ?? 0} в этом матче</span>
+      </div>
+      {own?.map(player => (
+        <div className="match-player" key={player.id}>
+          <PlayerAvatar id={player.id} name={player.name} className="w-10 h-10" />
+          <div>{player.name}<small>{player.teams?.name} · {player.id === squad?.captain_id ? 'Капитан' : player.id === squad?.vice_captain_id ? 'Вице-капитан' : squad?.starters?.includes(player.id) ? 'Основа' : 'Запас'}</small></div>
+          {player.id === squad?.captain_id && <strong>×2</strong>}
+        </div>
+      ))}
+      <Link className="squad-button" href={`/${league || 'epl'}/squad#player-market`}>Открыть рынок игроков →</Link>
+    </>
+  );
+}
+
 const TeamLogo = ({
   src,
   name,
@@ -57,13 +230,8 @@ const TeamLogo = ({
   name: string;
   className?: string;
 }) => {
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    setFailed(false);
-  }, [src]);
-
-  if (!src || failed) {
+  const [failedSrc, setFailedSrc] = useState<string>();
+  if (!src || src === failedSrc) {
     return (
       <span className="flex h-full w-full items-center justify-center text-[9px] font-bold text-zinc-400">
         {name.slice(0, 3).toUpperCase()}
@@ -76,43 +244,53 @@ const TeamLogo = ({
       src={src}
       alt={name}
       className={`${className} object-contain`}
-      onError={() => setFailed(true)}
+      onError={() => setFailedSrc(src)}
     />
   );
 };
 
 export default function MatchesPage() {
   const params = useParams();
-  const leagueConfig = getLeagueConfig(params.league as string);
+  const leagueConfig = useMemo(() => getLeagueConfig(params.league as string), [params.league]);
   const isUcl = params.league === 'ucl';
 
-  const accent = isUcl ? '#3985ff' : '#00e676';
 
   const [allFixtures, setAllFixtures] = useState<Fixture[]>([]);
   const [rounds, setRounds] = useState<number[]>([]);
   const [selectedRound, setSelectedRound] = useState<number | null>(null);
-  const [standings, setStandings] = useState<any[]>([]);
+  const [standings, setStandings] = useState<Standing[]>([]);
+  const [failed, setFailed] = useState(false);
+  const [detail, setDetail] = useState<Fixture | null>(null);
   const [loading, setLoading] = useState(true);
-  const [players, setPlayers] = useState<any[]>([]);
+  const [players, setPlayers] = useState<Player[]>([]);
+  const [activeRound, setActiveRound] = useState<number | null>(null);
+  const [squads, setSquads] = useState<Map<number, Squad>>(new Map());
+  const [filter, setFilter] = useState('Все');
+  const [category, setCategory] = useState<typeof categories[number][0]>('total_points');
 
   useEffect(() => {
     let cancelled = false;
 
     async function loadData() {
       setLoading(true);
+      setFailed(false);
+      setDetail(null);
 
       try {
         // 1. Загрузка матчей
-        const { data: fixData, error: fixturesError } = await supabase
+        const [{ data: fixData, error: fixturesError }, { data: week }] = await Promise.all([
+          supabase
           .from('fixtures')
           .select(
             'id, round, start_time, home_score, away_score, status, is_top_match, home_team_id, away_team_id'
           )
           .eq('season_id', leagueConfig.seasonId)
-          .order('start_time', { ascending: true });
+          .order('start_time', { ascending: true }),
+          currentGameweek(leagueConfig),
+        ]);
 
         if (fixturesError) {
-          console.error('Ошибка загрузки матчей:', fixturesError);
+          throw fixturesError;
         }
 
         // 2. Загрузка команд
@@ -144,7 +322,7 @@ export default function MatchesPage() {
         if (cancelled) return;
 
         if (fixData && fixData.length > 0) {
-          const mapped: Fixture[] = fixData.map((f: any) => {
+          const mapped: Fixture[] = fixData.map(f => {
             const rawStatus = String(f.status || '').toLowerCase();
 
             const status = [
@@ -167,6 +345,8 @@ export default function MatchesPage() {
 
             return {
               id: f.id,
+              homeTeamId: f.home_team_id,
+              awayTeamId: f.away_team_id,
               round: f.round || 1,
               homeTeam: getRussianTeamName(
                 f.home_team_id,
@@ -194,11 +374,10 @@ export default function MatchesPage() {
 
           setRounds(uniqueRounds);
 
-          setSelectedRound((previous) =>
-            previous !== null && uniqueRounds.includes(previous)
-              ? previous
-              : uniqueRounds[0] ?? null
-          );
+          const current = week?.round ?? week?.id;
+          setActiveRound(current ?? null);
+          const upcoming = mapped.find(match => match.status !== 'FT');
+          setSelectedRound(uniqueRounds.includes(current) ? current : upcoming?.round ?? uniqueRounds.at(-1) ?? null);
         } else {
           setAllFixtures([]);
           setRounds([]);
@@ -224,7 +403,7 @@ export default function MatchesPage() {
           const { data: leagueStats, error: playersError } = await supabase
             .from('player_league_data')
             .select(`
-              goals, assists, clean_sheets, yellow_cards, red_cards,
+              total_points, goals, assists, clean_sheets, yellow_cards, red_cards,
               players!inner(id, name, position, team_id, teams!inner(name, logo_url))
             `)
             .eq('league', leagueConfig.slug)
@@ -237,25 +416,51 @@ export default function MatchesPage() {
           if (cancelled) return;
 
           // Переформатируем данные для виджета
-          const formattedPlayers = (leagueStats || []).map((stat: any) => ({
-            id: stat.players.id,
-            name: stat.players.name,
-            position: stat.players.position,
-            team_id: stat.players.team_id,
-            teams: stat.players.teams,
-            goals: stat.goals,
-            assists: stat.assists,
-            clean_sheets: stat.clean_sheets,
-            yellow_cards: stat.yellow_cards,
-            red_cards: stat.red_cards
-          }));
-
+          const formattedPlayers = (leagueStats || []).flatMap(stat => {
+            const player = Array.isArray(stat.players) ? stat.players[0] : stat.players;
+            if (!player) return [];
+            const team = Array.isArray(player.teams) ? player.teams[0] : player.teams;
+            return [{
+              id: player.id,
+              name: player.name,
+              position: player.position,
+              team_id: player.team_id,
+              teams: team ? { ...team, name: getRussianTeamName(player.team_id, team.name) } : undefined,
+              total_points: stat.total_points,
+              goals: stat.goals,
+              assists: stat.assists,
+              clean_sheets: stat.clean_sheets,
+              yellow_cards: stat.yellow_cards,
+              red_cards: stat.red_cards
+            }];
+          });
           setPlayers(formattedPlayers);
+          {
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session || cancelled) return;
+            const [team, history, weeks] = await Promise.all([
+              supabase.from('user_teams').select('starters, bench, captain_id, vice_captain_id')
+                .eq('user_id', session.user.id).eq('league', leagueConfig.slug).maybeSingle(),
+              supabase.from('user_squads').select('gameweek_id, starters, bench, captain_id, vice_captain_id')
+                .eq('user_id', session.user.id).eq('league', leagueConfig.slug),
+              supabase.from('gameweeks').select('id, round').eq('league', leagueConfig.slug)
+                .or(`season_id.eq.${leagueConfig.seasonId},season_id.is.null`),
+            ]);
+            if (cancelled) return;
+            const byRound = new Map<number, Squad>();
+            for (const snapshot of history.data ?? []) {
+              const gw = weeks.data?.find(row => row.id === snapshot.gameweek_id);
+              if (gw) byRound.set(gw.round ?? gw.id, snapshot);
+            }
+            if (week && team.data && !byRound.has(week.round ?? week.id)) byRound.set(week.round ?? week.id, team.data);
+            setSquads(byRound);
+          }
         } else {
           setPlayers([]);
         }
 
       } catch (error) {
+        if (!cancelled) setFailed(true);
         console.error('Ошибка загрузки страницы:', error);
       } finally {
         if (!cancelled) {
@@ -269,7 +474,7 @@ export default function MatchesPage() {
     return () => {
       cancelled = true;
     };
-  }, [leagueConfig.seasonId, leagueConfig.slug]);
+  }, [leagueConfig]);
 
   const currentFixtures = useMemo(() => {
     if (selectedRound === null) return [];
@@ -294,19 +499,28 @@ export default function MatchesPage() {
     return sortedByRating[0] || allFixtures[0];
   }, [currentFixtures, allFixtures]);
 
-  const formatDate = (date: string) => {
-    return new Date(date).toLocaleDateString('ru-RU', {
-      day: '2-digit',
-      month: 'short',
-    });
-  };
+  const squad = selectedRound === null ? undefined : squads.get(selectedRound);
+  const ownPlayers = players.filter(p => squad?.starters?.includes(p.id) || squad?.bench?.includes(p.id));
+  const ownFor = (fixture: Fixture) => ownPlayers.filter(p => p.team_id === fixture.homeTeamId || p.team_id === fixture.awayTeamId);
+  const visible = currentFixtures.filter(fixture => {
+    if (filter === 'Мои игроки') return ownFor(fixture).length > 0;
+    if (filter === 'Расписание') return fixture.status === 'NS';
+    if (filter === 'LIVE') return fixture.status === 'LIVE';
+    if (filter === 'Завершены') return fixture.status === 'FT';
+    return true;
+  });
+  const selected = visible.find(f => f.id === detail?.id) ?? visible.find(f => f.id === featuredMatch?.id) ?? visible[0];
+  const index = selectedRound === null ? -1 : rounds.indexOf(selectedRound);
+  const currentIndex = activeRound === null ? -1 : rounds.indexOf(activeRound);
+  const leaders = players.filter(p => (p[category] ?? 0) > 0 && (category !== 'clean_sheets' || p.position === 'G'))
+    .sort((a, b) => (b[category] ?? 0) - (a[category] ?? 0)).slice(0, 5);
+  function chooseRound(round: number) {
+    setSelectedRound(round);
+    setDetail(null);
+    setFilter('Все');
+  }
 
-  const formatTime = (date: string) => {
-    return new Date(date).toLocaleTimeString('ru-RU', {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  };
+  if (failed) return <p role="alert" className="p-8 text-center">Не удалось загрузить матчи.</p>;
 
   if (loading) {
     return (
@@ -334,432 +548,118 @@ export default function MatchesPage() {
   }
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-transparent px-4 pb-16 pt-6 font-sans text-zinc-200 sm:px-6 lg:px-8">
-      {/* Фон страницы */}
-      <div
-        className="fixed inset-0 bg-cover pointer-events-none z-0"
-        style={{
-          backgroundImage: isUcl
-            ? "url('/ucl-bg-squad.png')"
-            : "url('/wallpaper-team-epl.png')",
-          backgroundPosition: 'center 15%',
-        }}
-      />
-      <div className="fixed inset-0 bg-black/75 pointer-events-none z-0" />
-
-      {/* Основная сетка */}
-      <div className="relative z-10 mx-auto grid w-full max-w-[1400px] grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.9fr)_minmax(320px,0.9fr)] lg:gap-6 xl:gap-8">
-
-        {/* ЛЕВАЯ КОЛОНКА */}
-        <section className="min-w-0 space-y-5">
-
-          {/* Центральный матч */}
-          {featuredMatch && (() => {
-            const isLive = featuredMatch.status === 'LIVE';
-            const isFinished = featuredMatch.status === 'FT';
-
-            const dateStr = formatDate(featuredMatch.kickoff);
-            const timeStr = formatTime(featuredMatch.kickoff);
-
-            return (
-              <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101216] p-5 sm:p-7">
-
-                {/* Мягкий цветовой акцент */}
-                <div
-                  className="pointer-events-none absolute -right-20 -top-24 h-56 w-56 rounded-full blur-[110px]"
-                  style={{
-                    backgroundColor: accent,
-                    opacity: 0.09,
-                  }}
-                />
-
-                {/* Заголовок */}
-                <div className="relative mb-8 flex items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span
-                      className="h-2 w-2 shrink-0 rounded-full"
-                      style={{ backgroundColor: accent }}
-                    />
-
-                    <span className="truncate text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-400 sm:text-xs">
-                      {leagueConfig.label} · Тур {featuredMatch.round}
-                    </span>
-                  </div>
-
-                  <span className="shrink-0 rounded-md border border-white/[0.07] bg-white/[0.03] px-2.5 py-1.5 text-[9px] font-semibold uppercase tracking-wider text-zinc-400">
-                    Главный матч
-                  </span>
-                </div>
-
-                {/* Команды и счёт */}
-                <div className="relative grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-6">
-
-                  {/* Хозяева */}
-                  <div className="flex min-w-0 flex-col items-center gap-3">
-                    <div className="flex h-14 w-14 items-center justify-center sm:h-[72px] sm:w-[72px]">
-                      <TeamLogo
-                        src={featuredMatch.homeTeamLogo}
-                        name={featuredMatch.homeTeam}
-                      />
-                    </div>
-
-                    <span className="max-w-full text-center text-xs font-semibold leading-snug text-white sm:text-sm">
-                      {featuredMatch.homeTeam}
-                    </span>
-                  </div>
-
-                  {/* Счёт */}
-                  <div className="flex min-w-[90px] flex-col items-center gap-2 sm:min-w-[120px]">
-                    <div className="flex min-h-[52px] items-center justify-center rounded-xl border border-white/[0.07] bg-[#090a0c] px-3 sm:min-h-[60px] sm:px-5">
-                      <span className="whitespace-nowrap font-mono text-2xl font-bold tabular-nums tracking-tight text-white sm:text-3xl">
-                        {isLive || isFinished
-                          ? `${featuredMatch.homeScore ?? 0} : ${featuredMatch.awayScore ?? 0}`
-                          : timeStr}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-1.5">
-                      {isLive && (
-                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-500" />
-                      )}
-
-                      <span
-                        className={`text-[9px] font-semibold uppercase tracking-wider ${
-                          isLive
-                            ? 'text-red-400'
-                            : isFinished
-                              ? 'text-zinc-500'
-                              : 'text-zinc-400'
-                        }`}
-                      >
-                        {isLive
-                          ? 'LIVE'
-                          : isFinished
-                            ? 'Завершён'
-                            : dateStr}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Гости */}
-                  <div className="flex min-w-0 flex-col items-center gap-3">
-                    <div className="flex h-14 w-14 items-center justify-center sm:h-[72px] sm:w-[72px]">
-                      <TeamLogo
-                        src={featuredMatch.awayTeamLogo}
-                        name={featuredMatch.awayTeam}
-                      />
-                    </div>
-
-                    <span className="max-w-full text-center text-xs font-semibold leading-snug text-white sm:text-sm">
-                      {featuredMatch.awayTeam}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            );
-          })()}
-
-          {/* Матчи выбранного тура */}
-          <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101216]">
-
-            {/* Заголовок и переключение туров */}
-            <div className="border-b border-white/[0.07] p-4 sm:p-5">
-              <div className="mb-4 flex items-center justify-between gap-3">
-                <div>
-                  <h1 className="text-base font-bold tracking-tight text-white sm:text-lg">
-                    Матчи
-                  </h1>
-
-                  <p className="mt-1 text-xs text-zinc-500">
-                    Результаты и расписание
-                  </p>
-                </div>
-
-                {selectedRound !== null && (
-                  <span className="shrink-0 rounded-lg bg-white/[0.04] px-3 py-2 text-xs font-medium text-zinc-400">
-                    Тур {selectedRound}
-                  </span>
-                )}
-              </div>
-
-              {/* Табы туров */}
-              <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                {rounds.length > 0 ? (
-                  rounds.map((round) => {
-                    const active = selectedRound === round;
-
-                    return (
-                      <button
-                        key={round}
-                        onClick={() => setSelectedRound(round)}
-                        className={`shrink-0 rounded-lg px-3.5 py-2.5 text-xs font-semibold transition-all duration-200 ${
-                          active
-                            ? 'text-[#070809]'
-                            : 'border border-white/[0.06] bg-[#0b0c0f] text-zinc-400 hover:border-white/[0.12] hover:text-white'
-                        }`}
-                        style={
-                          active
-                            ? {
-                                backgroundColor: accent,
-                              }
-                            : undefined
-                        }
-                      >
-                        Тур {round}
-                      </button>
-                    );
-                  })
-                ) : (
-                  <span className="py-2 text-xs text-zinc-500">
-                    Нет доступных туров
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* Список матчей */}
-            <div className="px-3 sm:px-4">
-              {currentFixtures.length > 0 ? (
-                currentFixtures.map((fixture) => {
-                  const isLive = fixture.status === 'LIVE';
-                  const isFinished = fixture.status === 'FT';
-
-                  const timeStr = formatTime(fixture.kickoff);
-                  const dateStr = formatDate(fixture.kickoff);
-
-                  return (
-                    <div
-                      key={fixture.id}
-                      className="group grid grid-cols-[minmax(0,1fr)_76px_minmax(0,1fr)] items-center gap-2 border-b border-white/[0.055] px-1 py-4 transition-colors duration-200 last:border-b-0 hover:bg-white/[0.02] sm:grid-cols-[minmax(0,1fr)_100px_minmax(0,1fr)] sm:gap-4 sm:px-2"
-                    >
-                      {/* Хозяева */}
-                      <div className="flex min-w-0 items-center justify-end gap-2 sm:gap-3">
-                        <span className="min-w-0 truncate text-right text-xs font-medium text-zinc-200 transition-colors group-hover:text-white sm:text-sm">
-                          {fixture.homeTeam}
-                        </span>
-
-                        <div className="h-7 w-7 shrink-0 sm:h-8 sm:w-8">
-                          <TeamLogo
-                            src={fixture.homeTeamLogo}
-                            name={fixture.homeTeam}
-                          />
-                        </div>
-                      </div>
-
-                      {/* Счёт и статус */}
-                      <div className="flex min-w-0 flex-col items-center gap-1.5">
-                        <span className="whitespace-nowrap font-mono text-sm font-bold tabular-nums tracking-tight text-white sm:text-base">
-                          {isLive || isFinished
-                            ? `${fixture.homeScore ?? 0} : ${fixture.awayScore ?? 0}`
-                            : timeStr}
-                        </span>
-
-                        <div className="flex items-center gap-1">
-                          {isLive && (
-                            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-500" />
-                          )}
-
-                          <span
-                            className={`whitespace-nowrap text-[8px] font-semibold uppercase tracking-wide sm:text-[9px] ${
-                              isLive
-                                ? 'text-red-400'
-                                : isFinished
-                                  ? 'text-zinc-600'
-                                  : 'text-zinc-500'
-                            }`}
-                          >
-                            {isLive
-                              ? 'LIVE'
-                              : isFinished
-                                ? 'Завершён'
-                                : dateStr}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Гости */}
-                      <div className="flex min-w-0 items-center justify-start gap-2 sm:gap-3">
-                        <div className="h-7 w-7 shrink-0 sm:h-8 sm:w-8">
-                          <TeamLogo
-                            src={fixture.awayTeamLogo}
-                            name={fixture.awayTeam}
-                          />
-                        </div>
-
-                        <span className="min-w-0 truncate text-left text-xs font-medium text-zinc-200 transition-colors group-hover:text-white sm:text-sm">
-                          {fixture.awayTeam}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })
-              ) : (
-                <div className="py-16 text-center">
-                  <div className="mb-2 text-sm font-medium text-zinc-300">
-                    Матчей пока нет
-                  </div>
-
-                  <p className="text-xs text-zinc-500">
-                    В выбранном туре матчи не найдены
-                  </p>
-                </div>
-              )}
-            </div>
-
-            {/* Нижняя подпись */}
-            {currentFixtures.length > 0 && (
-              <div className="border-t border-white/[0.05] px-5 py-3">
-                <p className="text-[10px] text-zinc-600">
-                  Всего матчей: {currentFixtures.length}
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* ВИДЖЕТ ТУРНИРА */}
-          <TournamentLeadersWidget 
-            league={params.league as 'epl' | 'ucl'} 
-            players={players} 
-          />
-
-        </section>
-
-        {/* ПРАВАЯ КОЛОНКА — ТУРНИРНАЯ ТАБЛИЦА */}
-        <aside className="min-w-0 lg:block mt-6 lg:mt-0">
-          <div className="sticky top-6 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101216]">
-
-            {/* Заголовок таблицы */}
-            <div className="flex items-center justify-between gap-3 border-b border-white/[0.07] px-5 py-5">
-              <div>
-                <h2 className="text-sm font-bold tracking-tight text-white">
-                  {isUcl ? 'Таблица группы' : 'Таблица АПЛ'}
-                </h2>
-
-                <p className="mt-1 text-[10px] text-zinc-500">
-                  Турнирное положение
-                </p>
-              </div>
-
-              <span
-                className="h-2 w-2 shrink-0 rounded-full"
-                style={{ backgroundColor: accent }}
-              />
-            </div>
-
-            {standings.length > 0 ? (
-              <div className="px-3 pb-2 pt-2 overflow-x-auto">
-                <table className="w-full table-fixed min-w-[280px] border-collapse text-left">
-                  <colgroup>
-                    <col className="w-7" />
-                    <col />
-                    <col className="w-8" />
-                    <col className="w-10" />
-                    <col className="w-9" />
-                  </colgroup>
-
-                  <thead>
-                    <tr className="text-[9px] font-semibold uppercase tracking-wider text-zinc-500">
-                      <th className="px-1 py-3 font-medium">#</th>
-                      <th className="px-1 py-3 font-medium">Команда</th>
-                      <th className="px-1 py-3 text-center font-medium">
-                        И
-                      </th>
-                      <th className="px-1 py-3 text-center font-medium">
-                        РМ
-                      </th>
-                      <th
-                        className="px-1 py-3 text-center font-semibold"
-                        style={{ color: accent }}
-                      >
-                        О
-                      </th>
-                    </tr>
-                  </thead>
-
-                  <tbody>
-                    {standings.map((row) => {
-                      const goalDifference =
-                        Number(row.goals_for || 0) -
-                        Number(row.goals_against || 0);
-
-                      return (
-                        <tr
-                          key={row.team_id}
-                          className="group border-t border-white/[0.055] transition-colors hover:bg-white/[0.025]"
-                        >
-                          {/* Позиция */}
-                          <td className="px-1 py-3 text-[11px] font-medium tabular-nums text-zinc-500">
-                            {row.position}
-                          </td>
-
-                          {/* Команда */}
-                          <td className="overflow-hidden px-1 py-3">
-                            <div className="flex min-w-0 items-center gap-2">
-                              <div className="flex h-5 w-5 shrink-0 items-center justify-center">
-                                <TeamLogo
-                                  src={getTeamLogoUrl(row.team_id)}
-                                  name={row.team_name}
-                                />
-                              </div>
-
-                              <span className="truncate text-[10px] font-medium text-zinc-300 transition-colors group-hover:text-white xl:text-[11px]">
-                              {getRussianTeamName(row.team_id, row.team_name)}
-                              </span>
-                            </div>
-                          </td>
-
-                          {/* Сыграно */}
-                          <td className="px-1 py-3 text-center text-[10px] tabular-nums text-zinc-500">
-                            {row.played}
-                          </td>
-
-                          {/* Разница мячей */}
-                          <td className="px-1 py-3 text-center text-[10px] tabular-nums text-zinc-500">
-                            {goalDifference > 0 ? '+' : ''}
-                            {goalDifference}
-                          </td>
-
-                          {/* Очки */}
-                          <td className="px-1 py-3 text-center">
-                            <span
-                              className="inline-flex min-w-7 items-center justify-center rounded-md px-1.5 py-1 text-[10px] font-bold tabular-nums"
-                              style={{
-                                color: accent,
-                                backgroundColor: `${accent}12`,
-                              }}
-                            >
-                              {row.points}
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="px-5 py-14 text-center">
-                <p className="text-sm font-medium text-zinc-400">
-                  Таблица недоступна
-                </p>
-
-                <p className="mt-1 text-xs text-zinc-600">
-                  Данные появятся позже
-                </p>
-              </div>
-            )}
-
-            {/* Подвал таблицы */}
-            {standings.length > 0 && (
-              <div className="border-t border-white/[0.06] px-5 py-3">
-                <p className="text-[10px] text-zinc-600">
-                  Команд в таблице: {standings.length}
-                </p>
-              </div>
-            )}
-          </div>
-        </aside>
+    <div className="squad-shell match-center" data-league={leagueConfig.slug}>
+      <div className="squad-title">
+        <b className="squad-kicker">{isUcl ? 'Лига чемпионов' : 'Английская Премьер-лига'} · 2026/27</b>
+        <h1>Матчи</h1>
+        <p>Счёт, составы и статистика каждой встречи.</p>
       </div>
-    </main>
+      {selectedRound === null ? <p className="match-empty">Нет доступных туров</p> : (
+        <>
+          <div className="match-rounds" data-current={currentIndex >= 0}>
+            {currentIndex >= 0 && [currentIndex - 1, currentIndex].map((position, i) => {
+              const round = rounds[position];
+              if (round === undefined) return null;
+              const fixtures = allFixtures.filter(f => f.round === round);
+              const status = fixtures.every(f => f.status === 'FT') ? 'Завершён' : fixtures.some(f => f.status === 'LIVE') ? 'LIVE' : 'Расписание';
+              return (
+                <button key={round} aria-pressed={round === selectedRound} onClick={() => chooseRound(round)}>
+                  <span>{i ? 'Текущий тур' : 'Предыдущий тур'} <b>{round}</b></span>
+                  <small>{status}</small>
+                </button>
+              );
+            })}
+            <div className="match-round-nav">
+              <button disabled={index <= 0} onClick={() => chooseRound(rounds[index - 1])} aria-label="Предыдущий тур">‹</button>
+              <select value={selectedRound} onChange={event => chooseRound(Number(event.target.value))} aria-label="Выбрать тур">
+                {rounds.map(r => <option key={r} value={r}>Тур {r}{r === activeRound ? ' · текущий' : ''}</option>)}
+              </select>
+              <button disabled={index >= rounds.length - 1} onClick={() => chooseRound(rounds[index + 1])} aria-label="Следующий тур">›</button>
+            </div>
+          </div>
+          <div className="match-notice">
+            <b>{selectedRound === activeRound ? 'Текущий тур' : 'Тур ' + selectedRound}</b> · {currentFixtures.length} матчей
+            {currentFixtures.length > 0 && ' · ' + formatDate(currentFixtures[0].kickoff)}
+            {index > 0 && <button onClick={() => chooseRound(rounds[index - 1])}>Статистика предыдущего тура →</button>}
+          </div>
+          <div className="match-grid">
+            <section className="squad-panel match-calendar">
+              <div className="match-heading">
+                <div><h2>Тур {selectedRound}</h2><small>Выбери матч</small></div>
+                <span>{visible.length} / {currentFixtures.length}</span>
+              </div>
+              <div className="match-filters">
+                {filters.map(label => <button key={label} aria-pressed={filter === label} onClick={() => {
+                  setFilter(label);
+                  setDetail(null);
+                }}>{label}</button>)}
+              </div>
+              {visible.map((fixture, i) => {
+                const date = formatDate(fixture.kickoff);
+                const count = ownFor(fixture).length;
+                const top = fixture.id === featuredMatch?.id;
+                return (
+                  <div key={fixture.id}>
+                    {(i === 0 || date !== formatDate(visible[i - 1].kickoff)) && <h3 className="match-date">{date}</h3>}
+                    <button className="match-fixture" aria-pressed={selected?.id === fixture.id} onClick={() => {
+                      setDetail(fixture);
+                      if (window.matchMedia('(max-width: 900px)').matches) document.getElementById('match-detail')?.focus();
+                    }}>
+                      <span><TeamLogo src={fixture.homeTeamLogo} name={fixture.homeTeam} />{fixture.homeTeam}</span>
+                      <span><b>{fixture.status === 'NS' ? formatTime(fixture.kickoff) : scoreOf(fixture)}</b><small>{fixture.status === 'LIVE' ? 'LIVE' : date}</small></span>
+                      <span><TeamLogo src={fixture.awayTeamLogo} name={fixture.awayTeam} />{fixture.awayTeam}</span>
+                      <span>{top && <i>★</i>}{count > 0 && <em>{count}</em>}›</span>
+                    </button>
+                  </div>
+                );
+              })}
+              {!visible.length && <p className="match-empty">Нет матчей по выбранному фильтру</p>}
+              <p className="match-legend">★ Главный матч <em>{ownPlayers.length}</em> Мои игроки</p>
+            </section>
+            <section id="match-detail" className="squad-panel match-detail" tabIndex={-1} aria-label="Детали матча">
+              {selected ? <MatchDetail key={selected.id} fixture={selected} own={ownFor(selected)} squad={squad} league={leagueConfig.slug} /> :
+                <p className="match-empty">Выбери другой фильтр, чтобы увидеть матчи.</p>}
+            </section>
+            <section className="squad-panel match-standings">
+              <div className="match-heading">
+                <div><b className="squad-kicker">Турнир</b><h2>{isUcl ? 'Таблица ЛЧ' : 'Таблица АПЛ'}</h2></div>
+                <span>2026/27</span>
+              </div>
+              <table>
+                <thead><tr><th>#</th><th>Команда</th><th>И</th><th>РМ</th><th>О</th></tr></thead>
+                <tbody>
+                  {standings.map(row => (
+                    <tr key={row.team_id}>
+                      <td>{row.position}</td><td>{getRussianTeamName(row.team_id, row.team_name)}</td><td>{row.played}</td>
+                      <td>{row.goals_for != null && row.goals_against != null ? row.goals_for - row.goals_against : '—'}</td><td>{row.points}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {!standings.length && <p className="match-empty">Таблица пока недоступна.</p>}
+            </section>
+            <section className="squad-panel match-leaders">
+              <div className="match-heading">
+                <div><b className="squad-kicker">Сезон 26/27</b><h2>Лидеры турнира</h2></div>
+                <span>ТОП 5</span>
+              </div>
+              <div className="match-filters">
+                {categories.map(([key, label]) => <button key={key} aria-pressed={category === key} onClick={() => setCategory(key)}>{label}</button>)}
+              </div>
+              {leaders.map((p, i) => (
+                <div key={p.id} className="match-player">
+                  <b>{i + 1}</b><PlayerAvatar id={p.id} name={p.name} className="w-10 h-10" />
+                  <div>{p.name}<small>{p.teams?.name}</small></div>
+                  <strong>{p[category]}</strong>
+                </div>
+              ))}
+              {!leaders.length && <p className="match-empty">Статистика пока недоступна.</p>}
+            </section>
+          </div>
+        </>
+      )}
+      <footer className="squad-footer">FANTASY &amp; FRIENDS · 26/27</footer>
+    </div>
   );
+
 }

@@ -50,35 +50,29 @@ export default function PlayerCard({ player, onClose }: PlayerCardProps) {
     <motion.div 
       initial={{ opacity: 0, y: 20, scale: 0.95 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      className="relative w-full max-w-md mx-auto bg-white rounded-[2rem] overflow-hidden shadow-2xl flex flex-col"
+      className="relative w-full max-w-md mx-auto bg-[#101e31] rounded-xl overflow-y-auto flex flex-col"
     >
       {/* Кнопка закрытия (если используется как модалка) */}
       {onClose && (
         <button 
           onClick={onClose}
-          className="absolute top-4 right-4 z-50 p-2 bg-black/5 rounded-full hover:bg-black/10 transition-colors"
+          aria-label="Закрыть карточку"
+          className="absolute top-4 right-4 z-50 p-2 bg-white/10 rounded-full hover:bg-white/20 transition-colors"
         >
-          <X className="w-5 h-5 text-black" />
+          <X className="w-5 h-5 text-white" />
         </button>
       )}
 
       {/* ВЕРХНЯЯ ЧАСТЬ: ФОН, ИМЯ И ФОТО */}
-      <div className="relative bg-gradient-to-b from-gray-50 to-white overflow-hidden" style={{ minHeight: '320px' }}>
+      <div className="relative shrink-0 bg-gradient-to-b from-[#25466c] to-[#101e31] overflow-hidden">
 
         {/* Имя и команда — чётко сверху, поверх всего */}
-        <div className="relative z-30 pt-8 px-8 pb-2">
-          <h4 className="text-gray-500 font-bold uppercase tracking-widest text-[10px] mb-1"
-              style={{ textShadow: '0 1px 4px rgba(255,255,255,0.9)' }}>
+        <div className="relative z-30 pt-6 pl-6 pr-14 pb-2">
+          <h4 className="text-blue-100 font-bold uppercase tracking-widest text-xs mb-1">
             {player.team}
           </h4>
-          <h2 className="text-[2.5rem] font-black uppercase leading-[0.85] tracking-tighter">
-            <span className="text-black block"
-                  style={{ textShadow: '0 2px 8px rgba(255,255,255,0.8), 0 0 20px rgba(255,255,255,0.6)' }}>
-              {player.firstName}
-            </span>
-            <span className="block" style={{ color: '#555', textShadow: '0 2px 12px rgba(255,255,255,1), 0 0 24px rgba(255,255,255,0.9)' }}>
-              {player.lastName}
-            </span>
+          <h2 className="text-[clamp(20px,6vw,32px)] uppercase leading-tight break-words">
+            {player.firstName} <span className="text-[#bbd7ff]">{player.lastName}</span>
           </h2>
         </div>
 
@@ -88,7 +82,7 @@ export default function PlayerCard({ player, onClose }: PlayerCardProps) {
             className="font-black leading-none tracking-tighter"
             style={{
               fontSize: 'clamp(220px, 70vw, 360px)',
-              color: 'rgba(0,0,0,0.10)',
+              color: 'rgba(255,255,255,0.07)',
               lineHeight: 0.82,
             }}
           >
@@ -97,14 +91,14 @@ export default function PlayerCard({ player, onClose }: PlayerCardProps) {
         </div>
 
         {/* Фотография — поверх номера */}
-        <div className="absolute bottom-0 left-0 right-0 flex justify-center z-10">
+        <div className="relative flex justify-center z-10">
           {/* Градиент снизу — лёгкое растворение */}
-          <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-white via-white/50 to-transparent z-20" />
+          <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-[#101e31] to-transparent z-20" />
           <img
             src={player.imageUrl}
             alt={`${player.firstName} ${player.lastName}`}
-            className="w-[80%] object-contain relative z-10 drop-shadow-xl"
-            style={{ maxHeight: '240px' }}
+            className="w-[80%] object-contain relative z-10"
+            style={{ height: 'clamp(140px, 26dvh, 230px)' }}
             onError={(e) => {
               e.currentTarget.src = '/players/default.png';
             }}
@@ -115,7 +109,7 @@ export default function PlayerCard({ player, onClose }: PlayerCardProps) {
 
 
       {/* НИЖНЯЯ ЧАСТЬ: СТАТИСТИКА И МАТЧИ */}
-      <div className="relative z-30 bg-white px-8 pb-8 pt-4">
+      <div className="relative z-30 bg-[#101e31] px-5 pb-5 pt-2">
         {player.injury && (
           <div className="mb-5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-red-700">
             <div className="text-[10px] font-black uppercase tracking-widest">Травма</div>
@@ -129,26 +123,30 @@ export default function PlayerCard({ player, onClose }: PlayerCardProps) {
         )}
         
         {/* Главные цифры (Очки, Игры, Победы) */}
-        <div className="flex justify-between items-end border-b border-gray-100 pb-6 mb-6">
+        <div className="mb-4 flex flex-wrap justify-between gap-2 text-sm text-blue-100">
+          {player.price != null && <span>Цена {player.price.toFixed(1)}</span>}
+          {player.nextMatch && <span>Следующий матч · {player.nextMatch}</span>}
+        </div>
+        <div className="flex justify-between items-end border-b border-white/10 pb-6 mb-6">
           <div className="flex items-baseline gap-1.5">
-            <span className="text-4xl font-black text-black leading-none">{player.points}</span>
-            <span className="text-[9px] font-black text-gray-400 uppercase tracking-widest">Очков</span>
+            <span className="text-4xl font-black text-white leading-none">{player.points}</span>
+            <span className="text-[9px] font-black text-[#b8c8dd] uppercase tracking-widest">Очков</span>
           </div>
           
           <div className="flex items-baseline gap-1.5">
-            <span className="text-4xl font-black text-black leading-none">{player.games}</span>
-            <span className="text-[9px] font-black text-gray-400 uppercase tracking-widest">Игр</span>
+            <span className="text-4xl font-black text-white leading-none">{player.games}</span>
+            <span className="text-[9px] font-black text-[#b8c8dd] uppercase tracking-widest">Игр</span>
           </div>
           
           <div className="flex items-baseline gap-1.5">
-            <span className="text-4xl font-black text-black leading-none">{player.wins}</span>
-            <span className="text-[9px] font-black text-gray-400 uppercase tracking-widest">Побед</span>
+            <span className="text-4xl font-black text-white leading-none">{player.wins}</span>
+            <span className="text-[9px] font-black text-[#b8c8dd] uppercase tracking-widest">Побед</span>
           </div>
         </div>
 
         {/* Последние 3 матча */}
         <div>
-          <h3 className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-4">
+          <h3 className="text-[10px] font-black text-[#b8c8dd] uppercase tracking-widest mb-4">
             Последние матчи
           </h3>
           <div className="flex flex-col gap-3">
@@ -156,7 +154,7 @@ export default function PlayerCard({ player, onClose }: PlayerCardProps) {
               const isExpanded = expandedMatchId === match.id;
 
               return (
-                <div key={match.id} className="rounded-2xl bg-gray-50 border border-gray-100 overflow-hidden transition-colors hover:bg-gray-100">
+                <div key={match.id} className="rounded-2xl bg-white/5 border border-white/10 overflow-hidden transition-colors hover:bg-white/10">
                   <button
                     type="button"
                     onClick={() => setExpandedMatchId(isExpanded ? null : match.id)}
@@ -169,49 +167,49 @@ export default function PlayerCard({ player, onClose }: PlayerCardProps) {
                         {match.result}
                       </div>
                       <div className="min-w-0">
-                        <p className="text-xs font-bold text-black uppercase truncate">{match.opponent}</p>
-                        <p className="text-[10px] font-bold text-gray-400 tracking-wider">{match.score}</p>
+                        <p className="text-xs font-bold text-white uppercase truncate">{match.opponent}</p>
+                        <p className="text-[10px] font-bold text-[#b8c8dd] tracking-wider">{match.score}</p>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-3">
                       <div className="flex items-center gap-4 text-right">
                         <div className="flex flex-col items-end">
-                          <span className="text-sm font-black text-black">{match.goals}</span>
-                          <span className="text-[9px] font-bold text-gray-400 uppercase tracking-widest">Голы</span>
+                          <span className="text-sm font-black text-white">{match.goals}</span>
+                          <span className="text-[9px] font-bold text-[#b8c8dd] uppercase tracking-widest">Голы</span>
                         </div>
                         <div className="flex flex-col items-end">
-                          <span className="text-sm font-black text-black">{match.assists}</span>
-                          <span className="text-[9px] font-bold text-gray-400 uppercase tracking-widest">Пасы</span>
+                          <span className="text-sm font-black text-white">{match.assists}</span>
+                          <span className="text-[9px] font-bold text-[#b8c8dd] uppercase tracking-widest">Пасы</span>
                         </div>
                       </div>
 
                       <div className="flex items-center gap-2">
-                        <span className={`text-xs font-black ${match.points >= 0 ? 'text-black' : 'text-red-500'}`}>
+                        <span className={`text-xs font-black ${match.points >= 0 ? 'text-white' : 'text-red-500'}`}>
                           {match.points >= 0 ? '+' : ''}{match.points}
                         </span>
-                        <span className="text-lg leading-none text-gray-400">{isExpanded ? '−' : '+'}</span>
+                        <span className="text-lg leading-none text-[#b8c8dd]">{isExpanded ? '−' : '+'}</span>
                       </div>
                     </div>
                   </button>
 
                   {isExpanded && (
-                    <div className="border-t border-gray-200 bg-white px-3 py-2">
-                      <div className="mb-2 text-[9px] font-black uppercase tracking-widest text-gray-400">
+                    <div className="border-t border-white/10 bg-[#101e31] px-3 py-2">
+                      <div className="mb-2 text-[9px] font-black uppercase tracking-widest text-[#b8c8dd]">
                         Что принесло очки
                       </div>
                       <div className="space-y-1.5">
                         {match.pointsBreakdown.length > 0 ? (
                           match.pointsBreakdown.map((item, index) => (
                             <div key={`${match.id}-${item.label}-${index}`} className="flex items-center justify-between gap-2 text-[11px]">
-                              <span className="text-gray-600">{item.label}</span>
+                              <span className="text-[#dae4f1]">{item.label}</span>
                               <span className={`font-black ${item.value >= 0 ? 'text-emerald-600' : 'text-red-500'}`}>
                                 {item.value > 0 ? '+' : ''}{item.value}
                               </span>
                             </div>
                           ))
                         ) : (
-                          <div className="text-[11px] text-gray-500">Детализация по этому матчу пока недоступна.</div>
+                          <div className="text-[11px] text-[#b8c8dd]">Детализация по этому матчу пока недоступна.</div>
                         )}
                       </div>
                     </div>

@@ -1,10 +1,12 @@
 'use client';
 
+import '../[league]/squad/squad.css';
+import './profile.css';
+
 import { supabase } from '@/lib/supabase';
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import WelcomeScreen from '@/components/WelcomeScreen'; 
 import Loader from '@/components/ui/loader';
 import AchievementsSection from '@/components/profile/AchievementsSection';
 import ManagerCareerSection from '@/components/profile/ManagerCareerSection';
@@ -54,9 +56,6 @@ export default function ProfilePage() {
   const [allTeams, setAllTeams] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const [showSplash, setShowSplash] = useState(false);
-  const isFreshLoginRef = useRef(false);
-
   const [isEditing, setIsEditing] = useState(false);
   const [newNickname, setNewNickname] = useState('');
   const [newFullName, setNewFullName] = useState('');
@@ -71,14 +70,7 @@ export default function ProfilePage() {
   const [tempAvatarUrl, setTempAvatarUrl] = useState('');
 
   useEffect(() => {
-    if (sessionStorage.getItem('showSplash') === 'true') {
-      isFreshLoginRef.current = true;
-      setShowSplash(true);
-      sessionStorage.removeItem('showSplash');
-    }
-
     async function loadData() {
-      const startTime = Date.now();
       const { data: { session } } = await supabase.auth.getSession();
 
       if (!session) {
@@ -118,14 +110,6 @@ export default function ProfilePage() {
 
       setTeams(teamData || []);
       if (teamsData) setAllTeams(teamsData);
-
-      if (isFreshLoginRef.current) {
-        const elapsedTime = Date.now() - startTime;
-        const minLoadingTime = 1800; 
-        if (elapsedTime < minLoadingTime) {
-          await new Promise(resolve => setTimeout(resolve, minLoadingTime - elapsedTime));
-        }
-      }
 
       setLoading(false);
     }
@@ -205,9 +189,7 @@ export default function ProfilePage() {
   };
 
   if (loading) {
-    return showSplash ? (
-      <WelcomeScreen />
-    ) : (
+    return (
       <div className="min-h-screen bg-transparent flex items-center justify-center">
         <Loader title="Личный кабинет" subtitle="Синхронизация профиля..." size="lg" />
       </div>
@@ -215,24 +197,24 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="min-h-screen bg-transparent font-sans text-gray-200 flex flex-col items-center pt-6 pb-20 px-4">
-      <div className="w-full max-w-4xl space-y-6 animate-fade-in">
+    <div className="min-h-screen bg-transparent profile-page font-sans text-gray-200 flex flex-col items-center pt-2 pb-28 px-3">
+      <div className="w-full max-w-[980px] space-y-4 animate-fade-in">
 
         {/* Шапка */}
-        <div className="bg-[#12141a]/85 backdrop-blur-2xl p-5 rounded-2xl border border-white/[0.06] shadow-2xl flex justify-between items-center">
-          <h1 className="text-xl font-black text-white uppercase tracking-wide">Личный кабинет</h1>
-          <button onClick={handleLogout} className="text-xs font-black uppercase tracking-wider text-red-400 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 px-4 py-2.5 rounded-xl transition shadow-lg">
+        <div className="profile-heading flex justify-between items-center gap-2 p-3 sm:p-5">
+          <div><b className="squad-kicker">Fantasy &amp; Friends · Сезон 26/27</b><h1 className="text-[26px] leading-tight sm:text-4xl text-white">Личный кабинет</h1></div>
+          <button onClick={handleLogout} className="text-[11px] font-bold text-red-200 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 px-3 py-3 rounded-md transition shrink-0">
             Сменить аккаунт
           </button>
         </div>
 
         {/* Основной блок профиля */}
-        <div className="bg-[#12141a]/85 backdrop-blur-2xl border border-white/[0.06] rounded-2xl p-6 shadow-2xl">
+        <div className="panel overflow-hidden">
 
           {!isEditing ? (
             // РЕЖИМ ПРОСМОТРА
-            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
-              <div className="w-24 h-24 sm:w-28 sm:h-28 flex items-center justify-center shrink-0">
+            <div className="profile-identity">
+              <div className="w-[76px] h-[76px] sm:w-28 sm:h-28 flex items-center justify-center shrink-0">
                 {profile?.avatar_url ? (
                   <div className="w-full h-full rounded-full border border-white/10 overflow-hidden shadow-xl hover:scale-105 transition-transform">
                     <img 
@@ -245,34 +227,34 @@ export default function ProfilePage() {
                   <UserIcon />
                 )}
               </div>
-              <div className="flex-1 text-center sm:text-left w-full">
-                <div className="flex flex-col sm:flex-row items-center sm:items-center justify-between gap-3 mb-2">
-                  <h2 className="text-2xl font-black text-white tracking-wide">{profile?.nickname || 'Менеджер'}</h2>
-                  <button onClick={() => setIsEditing(true)} className="text-xs font-black uppercase tracking-wider text-[#00e676] bg-[#00e676]/10 border border-[#00e676]/30 px-3 py-1.5 rounded-xl hover:bg-[#00e676]/20 transition shadow-sm">
+              <div className="contents">
+                <div className="profile-name">
+                  <h2 className="text-[26px] sm:text-[42px] leading-tight break-words text-white">{profile?.nickname || 'Менеджер'}</h2>
+                  <button onClick={() => setIsEditing(true)} className="profile-edit">
                     Редактировать
                   </button>
                 </div>
-                <p className="text-zinc-400 text-sm font-medium mb-5">{profile?.email}</p>
+                <p className="profile-email text-[var(--muted)] text-xs break-all">{profile?.email}</p>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="bg-[#060709] px-4 py-3 rounded-xl border border-white/[0.06] shadow-inner">
-                    <div className="text-[10px] text-zinc-500 uppercase font-black tracking-wider">Имя и Фамилия</div>
-                    <div className="text-white text-xs font-extrabold mt-0.5 truncate">{profile?.full_name || 'Не указано'}</div>
+                <div className="profile-facts">
+                  <div className="min-w-0 px-2 sm:px-4">
+                    <div className="text-[11px] text-[var(--muted)] font-medium">Имя и Фамилия</div>
+                    <div className="text-white text-xs sm:text-sm font-bold mt-1 break-words">{profile?.full_name || 'Не указано'}</div>
                   </div>
-                  <div className="bg-[#060709] px-4 py-3 rounded-xl border border-white/[0.06] shadow-inner">
-                    <div className="text-[10px] text-zinc-500 uppercase font-black tracking-wider">Возраст</div>
+                  <div className="min-w-0 px-2 sm:px-4">
+                    <div className="text-[11px] text-[var(--muted)] font-medium">Возраст</div>
                     <div className="text-white text-xs font-extrabold mt-0.5">{profile?.age ? `${profile.age} лет` : 'Не указан'}</div>
                   </div>
-                  <div className="bg-[#060709] px-4 py-3 rounded-xl border border-white/[0.06] shadow-inner">
-                    <div className="text-[10px] text-zinc-500 uppercase font-black tracking-wider">Любимая команда</div>
-                    <div className="text-white text-xs font-extrabold mt-0.5 truncate">{profile?.favorite_team?.name || 'Не выбрана'}</div>
+                  <div className="min-w-0 px-2 sm:px-4">
+                    <div className="text-[11px] text-[var(--muted)] font-medium">Любимая команда</div>
+                    <div className="text-white text-xs sm:text-sm font-bold mt-1 break-words">{profile?.favorite_team?.name || 'Не выбрана'}</div>
                   </div>
                 </div>
               </div>
             </div>
           ) : (
             // РЕЖИМ РЕДАКТИРОВАНИЯ
-            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-8 w-full">
+            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-8 w-full p-5">
               
               {/* Левая колонка - Аватар */}
               <div className="flex flex-col items-center shrink-0 w-full sm:w-auto">
@@ -367,8 +349,8 @@ export default function ProfilePage() {
 
         {/* Турниры / Команда и Обновления */}
         <div className="space-y-4">
-          <h2 className="text-xs font-black text-zinc-500 uppercase tracking-widest">Мои турниры</h2>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <h2 className="text-2xl text-white">Мои турниры</h2>
+          <div className="profile-tournaments">
             {[
               {
                 league: 'epl',
@@ -394,7 +376,7 @@ export default function ProfilePage() {
               return (
                 <div
                   key={tournament.league}
-                  className="bg-[#12141a]/85 backdrop-blur-2xl border border-white/[0.06] rounded-2xl p-6 shadow-2xl flex flex-col justify-between gap-6 hover:border-white/15 transition-all min-h-[210px]"
+                  className="profile-tournament" data-tournament={tournament.league}
                 >
                   <div>
                     <span className={`inline-flex text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-md border ${tournament.accentClass}`}>
@@ -419,7 +401,7 @@ export default function ProfilePage() {
                   </div>
                   <Link
                     href={tournament.href}
-                    className={`w-full text-center px-5 py-3.5 rounded-xl text-black font-black text-xs uppercase tracking-wider transition shrink-0 ${tournament.buttonClass}`}
+                    className="profile-tournament-link"
                   >
                     {tournamentTeam ? 'Управлять составом' : 'Создать команду'}
                   </Link>
@@ -461,8 +443,8 @@ export default function ProfilePage() {
               {AVAILABLE_AVATARS.map((avatar) => {
                 const isSelected = tempAvatarUrl === avatar;
                 return (
-                  <div 
-                    key={avatar} 
+                  <button type="button" aria-pressed={isSelected}
+                    key={avatar}
                     onClick={() => setTempAvatarUrl(avatar)}
                     className="relative cursor-pointer group"
                   >
@@ -471,14 +453,14 @@ export default function ProfilePage() {
                         ? 'border-2 border-[#00e676] shadow-[0_0_30px_rgba(0,230,118,0.6)] scale-105' 
                         : 'border border-white/10 opacity-60 group-hover:opacity-100 group-hover:scale-105'
                     }`}>
-                      <img src={avatar} alt="avatar option" className="w-full h-full object-cover" />
+                      <img src={avatar} alt={`Аватар ${avatar.split("/").pop()?.split(".")[0]}`} className="w-full h-full object-cover" />
                     </div>
                     {isSelected && (
                       <div className="absolute top-0 right-0 bg-[#00e676] text-black w-6 h-6 rounded-full flex items-center justify-center border-2 border-[#12141a] shadow-lg animate-fade-in">
                         <CheckIcon />
                       </div>
                     )}
-                  </div>
+                  </button>
                 );
               })}
             </div>

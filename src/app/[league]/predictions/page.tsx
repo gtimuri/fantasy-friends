@@ -2,10 +2,14 @@
 
 import { supabase } from '@/lib/supabase';
 import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
+import { currentGameweek } from '@/lib/current-gameweek';
+import { getLeagueConfig } from '@/lib/league-config';
+import '../squad/squad.css';
+import './predictions.css';
 import { useParams } from 'next/navigation';
 import { PredictionCard } from '@/components/ui/PredictionCard';
-import { Lock, Clock, CheckCircle2, Loader2, Check, Info, X, Shield, AlertTriangle } from 'lucide-react';
+import { X, Shield } from 'lucide-react';
 
 
 interface Question {
@@ -15,100 +19,130 @@ interface Question {
   correct_answer?: boolean | null;
 }
 
+function deadlinePassed(deadline: Date) {
+  return Date.now() > deadline.getTime();
+}
+
 export default function PredictionsPage() {
   const params = useParams();
-  const league = params.league as string; 
+  const league = params.league as string;
   const isUcl = league === 'ucl';
-  
+
   const [currentGw, setCurrentGw] = useState(1);
+  const [activeGw, setActiveGw] = useState(1);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [predictions, setPredictions] = useState<Record<string, boolean>>({});
-  
+
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [isAlreadySaved, setIsAlreadySaved] = useState(false); 
-  
-  const [isInfoOpen, setIsInfoOpen] = useState(false);
+  const [isAlreadySaved, setIsAlreadySaved] = useState(false);
+
+  const [now, setNow] = useState(() => Date.now());
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
-  
+
   // В ЛЧ 8 туров (league phase), в АПЛ 38
   const gameweeks = Array.from({ length: isUcl ? 8 : 38 }, (_, i) => i + 1);
   const selectedCount = Object.keys(predictions).length;
 
   const currentDeadline = questions.length > 0 ? new Date(questions[0].deadline) : null;
-  const now = new Date();
-  
-  const isLocked = currentDeadline ? now > currentDeadline : false;
+
+
+  const isLocked = currentDeadline ? now > currentDeadline.getTime() : false;
   const openTime = currentDeadline ? new Date(currentDeadline.getTime() - 7 * 24 * 60 * 60 * 1000) : null;
-  const isNotYetOpen = openTime ? now < openTime : false;
-  
-  const isCardsDisabled = isLocked || isNotYetOpen || isAlreadySaved; 
+  const isNotYetOpen = openTime ? now < openTime.getTime() : false;
+
+  const isCardsDisabled = isLocked || isNotYetOpen || isAlreadySaved || isSaving || isLoading;
 
   useEffect(() => {
+    let cancelled = false;
+    currentGameweek(getLeagueConfig(league)).then(({ data }) => {
+      if (!data || cancelled) return;
+      const round = data.round ?? (isUcl ? data.id - 100 : data.id);
+      if (round > 0 && round <= (isUcl ? 8 : 38)) {
+        setActiveGw(round);
+        setCurrentGw(round);
+      }
+    });
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => { cancelled = true; clearInterval(timer); };
+  }, [league, isUcl]);
+
+  useEffect(() => {
+    let cancelled = false;
     async function loadData() {
       setIsLoading(true);
-      setIsAlreadySaved(false); 
-      setIsInfoOpen(false); 
-      
+      setLoadError(false);
+      setIsAlreadySaved(false);
+      setIsConfirmModalOpen(false);
+
       // Вычисляем правильный ID тура для базы данных
       const dbGameweek = isUcl ? currentGw + 100 : currentGw;
-      
-      const { data: qData } = await supabase
+
+      const { data: qData, error: questionsError } = await supabase
         .from('prediction_questions')
         .select('id, question_text, deadline, correct_answer')
         .eq('league', league)
         .eq('gameweek', dbGameweek) // Используем dbGameweek вместо currentGw
         .order('id', { ascending: true });
 
-      if (qData) {
-        setQuestions(qData);
-      } else {
-        setQuestions([]);
+      if (cancelled) return;
+      if (questionsError) {
+        setLoadError(true);
+        setIsLoading(false);
+        return;
       }
+      setQuestions(qData ?? []);
 
       const { data: { user }, error: authError } = await supabase.auth.getUser();
-      if (authError) console.error("Ошибка авторизации при загрузке:", authError);
+      if (cancelled) return;
+      if (authError || !user) {
+        setLoadError(true);
+        setIsLoading(false);
+        return;
+      }
 
-      if (user) {
-        const { data: pData, error: pError } = await supabase
-          .from('user_predictions')
-          .select('question_id, predicted_answer')
-          .eq('user_id', user.id)
-          .eq('league', league)
-          .eq('gameweek', dbGameweek); // Используем dbGameweek вместо currentGw
-
-        if (pError) console.error("Ошибка загрузки предиктов:", pError);
-
-        if (pData && pData.length > 0) {
-          const loadedPredictions: Record<string, boolean> = {};
-          pData.forEach(p => {
-            loadedPredictions[p.question_id] = p.predicted_answer;
-          });
-          setPredictions(loadedPredictions);
-          setIsAlreadySaved(true); 
-        } else {
-          setPredictions({});
-        }
+      const { data: pData, error: pError } = await supabase
+        .from('user_predictions')
+        .select('question_id, predicted_answer')
+        .eq('user_id', user.id)
+        .eq('league', league)
+        .eq('gameweek', dbGameweek); // Используем dbGameweek вместо currentGw
+      if (cancelled) return;
+      if (pError) {
+        setLoadError(true);
+        setIsLoading(false);
+        return;
+      }
+      if (pData && pData.length > 0) {
+        const loadedPredictions: Record<string, boolean> = {};
+        pData.forEach(p => {
+          loadedPredictions[p.question_id] = p.predicted_answer;
+        });
+        setPredictions(loadedPredictions);
+        setIsAlreadySaved(true);
       } else {
         setPredictions({});
       }
-      
+
+
       setIsLoading(false);
     }
 
     loadData();
+    return () => { cancelled = true; };
   }, [currentGw, league, isUcl]);
 
   const handleSelect = (id: string, answer: boolean | null) => {
-    if (isCardsDisabled) return; 
+    if (isCardsDisabled) return;
 
     setPredictions(prev => {
       const newPredictions = { ...prev };
       if (answer === null) {
         delete newPredictions[id];
       } else {
-        if (selectedCount >= 3 && !(id in prev)) {
-          return prev; 
+        if (Object.keys(prev).length >= 3 && !(id in prev)) {
+          return prev;
         }
         newPredictions[id] = answer;
       }
@@ -117,11 +151,12 @@ export default function PredictionsPage() {
   };
 
   const handleSavePredictions = async () => {
+    if (isSaving || isCardsDisabled || selectedCount !== 3 || !currentDeadline || deadlinePassed(currentDeadline)) return;
     setIsSaving(true);
 
     try {
       const { data: { user } } = await supabase.auth.getUser();
-      
+
       if (!user) {
         alert('Ошибка авторизации. Пожалуйста, войдите в аккаунт.');
         setIsSaving(false);
@@ -139,21 +174,22 @@ export default function PredictionsPage() {
         predicted_answer: answer
       }));
 
-      await supabase
+      const { error: deleteError } = await supabase
         .from('user_predictions')
         .delete()
         .eq('user_id', user.id)
         .eq('league', league)
         .eq('gameweek', dbGameweek); // Используем dbGameweek
 
+      if (deleteError) throw deleteError;
       const { error } = await supabase
         .from('user_predictions')
         .insert(upsertData);
 
       if (error) throw error;
-      
-      setIsAlreadySaved(true); 
-      
+
+      setIsAlreadySaved(true);
+
     } catch (error) {
       console.error('Ошибка сохранения:', error);
       alert('Произошла ошибка при сохранении. Попробуйте еще раз.');
@@ -162,247 +198,120 @@ export default function PredictionsPage() {
     }
   };
 
+  if (loadError) return <p role="alert" className="p-8 text-center">Не удалось загрузить предикты.</p>;
+
+  const chosen = questions.filter(q => q.id in predictions);
+  const status = isLoading ? 'Загрузка…' : !questions.length ? 'Нет вопросов' : isNotYetOpen ? 'Тур ещё закрыт' :
+    isLocked ? 'Приём закрыт' : isAlreadySaved ? 'Предикты приняты' : 'Приём открыт';
+  const date = (value: Date) => value.toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
   return (
-    <div className="flex flex-col w-full max-w-4xl mx-auto gap-6 pb-32 pt-4 px-4 relative overflow-visible min-h-screen">
-      
-      {/* ФОНОВАЯ КАРТИНКА ПРЕДИКТОВ */}
-      <div 
-        className="fixed inset-0 bg-cover pointer-events-none z-0"
-        style={{ 
-          backgroundImage: isUcl ? "url('/ucl-bg-predicts.png')" : "url('/wallpaper-predicts.png')",
-          backgroundPosition: 'center 15%' 
-        }}
-      />
-      {/* Затемнение фона */}
-      <div className="fixed inset-0 bg-black/55 pointer-events-none z-0" />
-
-      <div className="flex flex-col bg-zinc-900/80 border border-zinc-700/80 p-6 rounded-3xl backdrop-blur-xl relative z-20 shadow-2xl overflow-visible">
-        
-        {/* Изолируем свечение */}
-        <div className="absolute inset-0 rounded-3xl overflow-hidden pointer-events-none">
-          <div className={`absolute top-0 right-0 w-64 h-64 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3 ${isUcl ? 'bg-[#2182ff]/15' : 'bg-[#00e676]/10'}`} />
-        </div>
-        
-        {/* ПЛАШКА ПОДСКАЗКИ СЛЕВА */}
-        <AnimatePresence>
-          {isInfoOpen && (
-            <motion.div 
-              initial={{ opacity: 0, x: -15, scale: 0.95 }}
-              animate={{ opacity: 1, x: 0, scale: 1 }}
-              exit={{ opacity: 0, x: -15, scale: 0.95 }}
-              className={`absolute top-0 left-0 md:-left-[330px] z-[70] w-[280px] md:w-[310px] bg-[#0c1214]/95 border rounded-2xl p-5 shadow-2xl backdrop-blur-2xl ${isUcl ? 'border-[#2182ff]/40' : 'border-[#00e676]/40'}`}
-            >
-              <div className="flex justify-between items-center mb-4">
-                <h3 className={`text-[11px] font-black uppercase tracking-widest flex items-center gap-1.5 ${isUcl ? 'text-[#58a9ff]' : 'text-[#00e676]'}`}>
-                  <Info className="w-4 h-4"/> Как это работает
-                </h3>
-                <button onClick={() => setIsInfoOpen(false)} className="p-1">
-                  <X className="w-4 h-4 text-zinc-400 hover:text-white transition-colors" />
-                </button>
-              </div>
-              <ul className="space-y-3 text-xs md:text-sm text-zinc-200 font-medium">
-                <li className="flex gap-2 items-start"><CheckCircle2 className={`w-4 h-4 shrink-0 mt-0.5 ${isUcl ? 'text-[#2182ff]' : 'text-[#00e676]'}`}/> В каждом туре доступно 5 предиктов</li>
-                <li className="flex gap-2 items-start"><CheckCircle2 className={`w-4 h-4 shrink-0 mt-0.5 ${isUcl ? 'text-[#2182ff]' : 'text-[#00e676]'}`}/> Нужно выбрать любые 3 из 5</li>
-                <li className="flex gap-2 items-start"><CheckCircle2 className={`w-4 h-4 shrink-0 mt-0.5 ${isUcl ? 'text-[#2182ff]' : 'text-[#00e676]'}`}/> За каждый правильный предикт +1 очко</li>
-                <li className="flex gap-2 items-start"><CheckCircle2 className={`w-4 h-4 shrink-0 mt-0.5 ${isUcl ? 'text-[#2182ff]' : 'text-[#00e676]'}`}/> Максимум за тур +3 очка</li>
-                <li className="flex gap-2 items-start bg-yellow-500/10 text-yellow-400 p-2.5 rounded-xl border border-yellow-500/30">
-                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5"/> После подтверждения изменить выбор нельзя
-                </li>
-                <li className="flex gap-2 items-start"><CheckCircle2 className={`w-4 h-4 shrink-0 mt-0.5 ${isUcl ? 'text-[#2182ff]' : 'text-[#00e676]'}`}/> Выбор нужно подтвердить до дедлайна тура</li>
-              </ul>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl md:text-3xl font-black uppercase text-white tracking-wide">
-              Предикты <span className={isUcl ? 'text-[#2182ff]' : 'text-[#00e676]'}>{isUcl ? 'ЛЧ' : 'АПЛ'}</span>
-            </h1>
-            <button 
-              onClick={() => setIsInfoOpen(!isInfoOpen)} 
-              className="text-zinc-400 hover:text-white transition-colors mt-1"
-              title="Информация"
-            >
-              <Info className="w-5 h-5 md:w-6 md:h-6" />
-            </button>
-          </div>
-
-          <div className={`flex items-center gap-3 px-5 py-3 rounded-2xl border font-bold ${
-            isNotYetOpen ? 'bg-zinc-800/80 border-zinc-600 text-zinc-300' :
-            isLocked ? 'bg-red-500/20 border-red-500/30 text-red-400' :
-            isAlreadySaved ? (isUcl ? 'bg-[#2182ff]/20 border-[#2182ff]/40 text-[#58a9ff]' : 'bg-[#00e676]/20 border-[#00e676]/40 text-[#00e676]') :
-            selectedCount === 3 ? (isUcl ? 'bg-[#2182ff]/20 border-[#2182ff]/40 text-[#58a9ff]' : 'bg-[#00e676]/20 border-[#00e676]/40 text-[#00e676]') : 'bg-zinc-950/90 border-zinc-700 text-zinc-200'
-          }`}>
-            {isNotYetOpen ? (
-              <><Clock className="w-5 h-5" /> Тур еще закрыт</>
-            ) : isLocked ? (
-              <><Lock className="w-5 h-5" /> Прием закрыт</>
-            ) : isAlreadySaved ? (
-              <><CheckCircle2 className="w-5 h-5" /> Предикты приняты</>
-            ) : selectedCount === 3 ? (
-              <><CheckCircle2 className="w-5 h-5" /> Выбрано 3/3</>
-            ) : (
-              <><span className="text-xl leading-none">{selectedCount}</span> <span className="text-sm opacity-60">/ 3</span></>
-            )}
+    <div className="squad-shell predictions-screen" data-league={league}>
+      <div className="pred-hero">
+        <div>
+          <b className="squad-kicker">{isUcl ? 'Лига чемпионов' : 'Английская Премьер-лига'} · 26/27</b>
+          <h1>Предикты</h1>
+          <p>Пять вопросов. Три ответа. До трёх дополнительных очков.</p>
+          <div className="pred-meta">
+            <b data-locked={isCardsDisabled}>{status}</b>
+            <span>Тур {currentGw}</span>
+            {currentDeadline && <span>Дедлайн {date(currentDeadline)}</span>}
           </div>
         </div>
-
-        <div className="relative z-10 mt-6 pt-6 border-t border-zinc-700/60">
-          <div className="flex overflow-x-auto pb-4 -mb-4 gap-2 scrollbar-hide snap-x">
-            {gameweeks.map((gw) => (
-              <button
-                key={gw}
-                onClick={() => setCurrentGw(gw)}
-                className={`shrink-0 snap-start px-5 py-2.5 rounded-xl text-sm font-black transition-all ${
-                  currentGw === gw 
-                    ? (isUcl ? 'bg-[#2182ff] text-white shadow-[0_0_20px_rgba(33,130,255,0.4)]' : 'bg-[#00e676] text-black shadow-[0_0_20px_rgba(0,230,118,0.5)]')
-                    : 'bg-zinc-950/80 border border-zinc-700 text-zinc-400 hover:text-white hover:border-zinc-500'
-                }`}
-              >
-                Тур {gw}
-              </button>
+      </div>
+      <div className="pred-rounds">
+        {activeGw > 1 && <button aria-pressed={currentGw === activeGw - 1} onClick={() => setCurrentGw(activeGw - 1)}>
+          <b>Тур {activeGw - 1}</b><span>Результаты</span>
+        </button>}
+        <button aria-pressed={currentGw === activeGw} onClick={() => setCurrentGw(activeGw)}>
+          <b>Тур {activeGw}</b><span>Текущий</span>
+        </button>
+        <a href="#pred-choice"><b>Мой выбор</b><span>Выбрано {selectedCount}/3</span></a>
+        <div>
+          <select aria-label="Выбрать тур" value={currentGw} onChange={event => setCurrentGw(Number(event.target.value))}>
+            {gameweeks.map(gw => <option key={gw} value={gw}>Тур {gw}{gw === activeGw ? ' · текущий' : ''}</option>)}
+          </select>
+        </div>
+      </div>
+      <div className="pred-notice" role="status">
+        <b>{status}.</b> {isAlreadySaved ? 'Ответы зафиксированы. После подтверждения изменить выбор нельзя.' : isNotYetOpen && openTime ? 'Приём ответов откроется ' + date(openTime) :
+          isLocked ? 'Посмотри свои ответы и результаты тура.' : questions.length ? 'Выбери три вопроса и подтверди ответы до дедлайна.' : 'Выбери другой тур.'}
+      </div>
+      <div className="pred-grid">
+        <section id="pred-questions" className="pred-list">
+          <div className="pred-heading">
+            <div>
+              <h2>Вопросы тура</h2>
+              <p>{isCardsDisabled ? 'Ответы зафиксированы или приём закрыт.' : 'Выбери любые три вопроса.'}</p>
+            </div>
+            <span>{questions.length} вопросов</span>
+          </div>
+          {isLoading ? <p>Загрузка…</p> : !questions.length ? <p className="squad-panel">Вопросы для {currentGw} тура ещё не добавлены.</p> :
+            questions.map((question, index) => (
+              <PredictionCard
+                key={question.id}
+                id={question.id}
+                number={index + 1}
+                text={question.question_text}
+                selectedAnswer={predictions[question.id] ?? null}
+                isLocked={isCardsDisabled || (!(question.id in predictions) && selectedCount >= 3)}
+                onSelect={handleSelect}
+                result={question.correct_answer}
+                saved={isAlreadySaved}
+              />
             ))}
-          </div>
-        </div>
+        </section>
+        <aside>
+          <section id="pred-choice" className="squad-panel pred-choice">
+            <div className="pred-heading"><h2>Мой выбор</h2><span>Макс. +3</span></div>
+            <div className="pred-tally"><strong>{selectedCount}</strong> из 3 вопросов</div>
+            <div className="pred-progress" aria-hidden="true">
+              {[1, 2, 3].map(step => <i key={step} data-filled={step <= selectedCount} />)}
+            </div>
+            {chosen.map(q => (
+              <div className="pred-slot" key={q.id}>
+                <span>{String(questions.indexOf(q) + 1).padStart(2, '0')}</span>
+                <div>{q.question_text}<small>{predictions[q.id] ? 'Да' : 'Нет'}</small></div>
+                <b>{q.correct_answer == null || predictions[q.id] === q.correct_answer ? '✓' : '×'}</b>
+              </div>
+            ))}
+            {Array.from({ length: 3 - chosen.length }, (_, index) => (
+              <div key={index} className="pred-slot empty">Выбери вопрос</div>
+            ))}
+            <button className="squad-button primary" disabled={selectedCount !== 3 || isSaving || isCardsDisabled || isLoading}
+              onClick={() => setIsConfirmModalOpen(true)}>
+              {isSaving ? 'Сохранение…' : isAlreadySaved ? 'Предикты сохранены' : isCardsDisabled ? status :
+                selectedCount === 3 ? 'Подтвердить предикты' : `Выбери ещё ${3 - selectedCount}`}
+            </button>
+            <a className="squad-button" href="#pred-questions">Проверить выбор ↑</a>
+          </section>
+          <section className="squad-panel pred-rules">
+            <h2>Правила</h2>
+            <ol>
+              <li><b>5 вопросов</b>Каждый с ответом «Да» или «Нет».</li>
+              <li><b>Выбери любые 3</b>За каждый верный ответ +1 очко.</li>
+              <li><b>Подтверди до дедлайна</b>После этого изменить выбор нельзя.</li>
+            </ol>
+          </section>
+        </aside>
       </div>
-
-      <div className="flex items-center justify-between px-2 text-sm min-h-[24px] relative z-10 font-semibold">
-        {currentDeadline && (
-          <div className="flex items-center gap-2 text-zinc-200">
-            <Clock className={`w-4 h-4 ${isUcl ? 'text-[#2182ff]' : 'text-[#00e676]'}`} />
-            <span>Дедлайн: {currentDeadline.toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
-          </div>
-        )}
-        {!isCardsDisabled && selectedCount < 3 && !isLoading && questions.length > 0 && (
-          <span className={`animate-pulse font-bold text-xs uppercase tracking-widest px-3 py-1 rounded-full border ${isUcl ? 'bg-[#2182ff]/10 text-[#58a9ff] border-[#2182ff]/30' : 'bg-[#00e676]/10 text-[#00e676] border-[#00e676]/30'}`}>
-            Осталось выбрать: {3 - selectedCount}
-          </span>
-        )}
-      </div>
-
-      <motion.div 
-        key={currentGw}
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="flex flex-col gap-3 min-h-[300px] relative z-10"
-      >
-         {isLoading ? (
-           <div className="flex items-center justify-center h-full flex-1">
-             <Loader2 className={`w-8 h-8 animate-spin ${isUcl ? 'text-[#2182ff]' : 'text-[#00e676]'}`} />
-           </div>
-         ) : isNotYetOpen ? (
-           <div className="flex flex-col items-center justify-center h-full flex-1 text-zinc-300 gap-3 bg-zinc-900/70 rounded-3xl border border-zinc-700/80 p-8 text-center mt-4 backdrop-blur-md shadow-xl">
-             <Lock className="w-12 h-12 text-zinc-500 mb-2" />
-             <h3 className="text-xl font-bold text-white uppercase tracking-wider">Рановато для предиктов</h3>
-             <p className="text-sm max-w-sm leading-relaxed">
-               Прием ответов на {currentGw} тур откроется <br/>
-               <span className={`font-bold ${isUcl ? 'text-[#58a9ff]' : 'text-[#00e676]'}`}>
-                 {openTime?.toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}
-               </span>
-             </p>
-           </div>
-         ) : questions.length === 0 ? (
-           <div className="flex flex-col items-center justify-center h-full flex-1 text-zinc-300 gap-2 bg-zinc-900/70 rounded-3xl p-8 backdrop-blur-md border border-zinc-700/80">
-             <span className="text-3xl">🔮</span>
-             <p>Вопросы для {currentGw} тура еще не добавлены</p>
-           </div>
-         ) : (
-           questions.map((q, index) => {
-             const isSelected = q.id in predictions;
-             const isCardLocked = isCardsDisabled || (!isSelected && selectedCount >= 3);
-             
-             // Проверяем, есть ли уже правильный ответ в БД
-             const hasResult = q.correct_answer !== null && q.correct_answer !== undefined;
-             const isCorrect = isSelected && predictions[q.id] === q.correct_answer;
-             const isWrong = isSelected && predictions[q.id] !== q.correct_answer;
-
-             return (
-               <div key={q.id} className="relative w-full">
-                 
-                 {/* Плашка если пользователь делал предикт и известен результат (Оставляем ее зеленой/красной как индикатор успеха) */}
-                 {hasResult && isSelected && (
-                   <div className={`absolute -top-3 right-4 z-20 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider shadow-lg border flex items-center gap-1.5 ${
-                     isCorrect 
-                       ? 'bg-[#00e676] text-black border-[#00e676]' 
-                       : 'bg-red-500 text-white border-red-400'
-                   }`}>
-                     {isCorrect ? (
-                       <><Check className="w-3 h-3" strokeWidth={3} /> +1 Очко</>
-                     ) : (
-                       <><X className="w-3 h-3" strokeWidth={3} /> Мимо</>
-                     )}
-                   </div>
-                 )}
-
-                 {/* Плашка если пользователь НЕ делал предикт, но правильный ответ уже известен (для истории) */}
-                 {hasResult && !isSelected && (
-                   <div className="absolute -top-3 right-4 z-20 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-zinc-800 text-zinc-400 border border-zinc-700 flex items-center gap-1">
-                     Ответ: <span className="text-white">{q.correct_answer ? 'ДА' : 'НЕТ'}</span>
-                   </div>
-                 )}
-
-                 <PredictionCard
-                   id={q.id}
-                   number={index + 1}
-                   text={q.question_text}
-                   selectedAnswer={predictions[q.id] ?? null}
-                   isLocked={isCardLocked}
-                   onSelect={handleSelect}
-                 />
-               </div>
-             );
-           })
-         )}
-      </motion.div>
-
-      {(!isLocked && !isNotYetOpen && (selectedCount > 0 || isAlreadySaved)) && (
-        <motion.div 
-          initial={{ opacity: 0, y: 50 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="fixed bottom-24 left-0 w-full flex justify-center px-4 z-40 pointer-events-none"
-        >
-          <button 
-            disabled={selectedCount < 3 || isSaving || isAlreadySaved}
-            onClick={() => {
-              if (!isAlreadySaved) setIsConfirmModalOpen(true);
-            }}
-            className={`pointer-events-auto flex items-center justify-center gap-3 w-full max-w-sm py-4 rounded-full font-black uppercase tracking-widest transition-all shadow-2xl ${
-              isAlreadySaved
-                ? 'bg-zinc-900/95 text-zinc-400 border border-zinc-700 cursor-not-allowed backdrop-blur-md shadow-none'
-                : selectedCount === 3 
-                  ? (isUcl ? 'bg-[#2182ff] text-white hover:scale-105 hover:shadow-[0_0_40px_rgba(33,130,255,0.5)]' : 'bg-[#00e676] text-black hover:scale-105 hover:shadow-[0_0_40px_rgba(0,230,118,0.5)]')
-                  : 'bg-zinc-800/90 text-zinc-500 cursor-not-allowed border border-zinc-700'
-            }`}
-          >
-            {isSaving ? (
-              <><Loader2 className="w-5 h-5 animate-spin" /> Сохранение...</>
-            ) : isAlreadySaved ? (
-              <><Check className={`w-5 h-5 ${isUcl ? 'text-[#2182ff]' : 'text-[#00e676]'}`} /> Предикты сохранены</>
-            ) : selectedCount === 3 ? (
-              'Подтвердить предикты'
-            ) : (
-              `Выберите еще ${3 - selectedCount}`
-            )}
-          </button>
-        </motion.div>
-      )}
-
+      <footer className="squad-footer">FANTASY &amp; FRIENDS · 26/27</footer>
       {/* Модальное окно подтверждения */}
-      {isConfirmModalOpen && (
+      {isConfirmModalOpen && !isCardsDisabled && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-md px-4">
           <motion.div
             initial={{ scale: 0.95, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
-            className="bg-[#0b1215] border border-zinc-700 rounded-3xl w-full max-w-sm p-6 text-center shadow-2xl relative"
+            role="dialog" aria-modal="true" aria-label="Подтвердить выбор" tabIndex={-1}
+            ref={node => node?.focus()} onKeyDown={event => { if (event.key === "Escape") setIsConfirmModalOpen(false); }}
+            className="panel w-full max-w-sm p-6 text-center shadow-2xl relative"
           >
             <div className="flex justify-center mb-5 relative">
               <div className={`w-16 h-16 rounded-full flex items-center justify-center border ${isUcl ? 'bg-[#2182ff]/10 border-[#2182ff]/20' : 'bg-[#00e676]/10 border-[#00e676]/20'}`}>
                 <Shield className={`w-8 h-8 ${isUcl ? 'text-[#2182ff]' : 'text-[#00e676]'}`} />
               </div>
               <button
-                onClick={() => setIsConfirmModalOpen(false)}
+                onClick={() => setIsConfirmModalOpen(false)} aria-label="Закрыть"
                 className="absolute top-0 right-0 text-zinc-400 hover:text-white transition-colors p-1"
               >
                 <X className="w-5 h-5" />
@@ -422,13 +331,14 @@ export default function PredictionsPage() {
                 Вернуться к выбору
               </button>
               <button
+                disabled={isSaving || isCardsDisabled}
                 onClick={() => {
                   setIsConfirmModalOpen(false);
                   handleSavePredictions();
                 }}
                 className={`flex-1 py-3.5 rounded-xl font-bold text-sm transition-colors ${
-                  isUcl 
-                    ? 'text-white bg-[#2182ff] hover:bg-[#1a6be6] shadow-[0_0_20px_rgba(33,130,255,0.3)]' 
+                  isUcl
+                    ? 'text-white bg-[#2182ff] hover:bg-[#1a6be6] shadow-[0_0_20px_rgba(33,130,255,0.3)]'
                     : 'text-black bg-[#00e676] hover:bg-[#00c853] shadow-[0_0_20px_rgba(0,230,118,0.3)]'
                 }`}
               >
@@ -438,7 +348,7 @@ export default function PredictionsPage() {
           </motion.div>
         </div>
       )}
-      
+
     </div>
   );
 }

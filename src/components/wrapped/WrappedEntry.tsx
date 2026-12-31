@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronRight, X } from 'lucide-react';
+import { ChevronRight, Gift, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { Medal, TitleIcon } from './icons';
 import { WRAPPED_ENABLED, WRAPPED_HREF } from '@/lib/wrapped/config';
@@ -183,7 +183,7 @@ function WrappedWelcome({ eligible }: { eligible: boolean }) {
   );
 }
 
-export default function WrappedEntry() {
+export default function WrappedEntry({ tournamentHub = false }: { tournamentHub?: boolean }) {
   const pathname = usePathname() ?? '';
   const hasSession = useHasSession();
 
@@ -191,11 +191,23 @@ export default function WrappedEntry() {
 
   const isUcl = pathname === '/ucl' || pathname.startsWith('/ucl/');
   const isWrappedPage = pathname.startsWith(WRAPPED_HREF);
-  const onTournamentHub = pathname === '/main';
+  if (pathname === '/main') {
+    if (!tournamentHub) return null;
+    return hasSession ? (
+      <Link href={WRAPPED_HREF} className="tournament-wrapped">
+        <Gift aria-hidden="true" />
+        <span>
+          <strong>UCL Wrapped: итоги первой половины сезона готовы</strong>
+          <small>Твои достижения и карточки сезона</small>
+        </span>
+        <span>Смотреть →</span>
+      </Link>
+    ) : null;
+  }
 
   return (
     <>
-      <WrappedBanner visible={hasSession && !isWrappedPage && (isUcl || onTournamentHub)} />
+      <WrappedBanner visible={hasSession && !isWrappedPage && (isUcl)} />
       <WrappedWelcome eligible={hasSession && isUcl && !isWrappedPage} />
     </>
   );

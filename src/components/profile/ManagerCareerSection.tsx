@@ -73,7 +73,7 @@ function FavoriteBar({
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between gap-3">
             <div className="min-w-0">
-              <div className="text-[9px] font-black uppercase tracking-[.16em] text-slate-500">{label}</div>
+              <div className="text-xs font-medium text-[var(--muted)]">{label}</div>
               <div className="truncate text-sm font-extrabold text-white">{name}</div>
             </div>
             <div className="shrink-0 text-right">
@@ -303,7 +303,7 @@ export default function ManagerCareerSection() {
   const playerPhoto = (player: PlayerRow | null | undefined) => player ? `/players/${player.id}.png` : null;
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-white/[0.07] bg-[#101720]/90 shadow-2xl">
+    <section className="panel overflow-hidden profile-career">
       <div className="border-b border-white/[0.06] px-5 py-5 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl font-black tracking-tight text-white sm:text-2xl">Карьера менеджера</h2>
@@ -316,24 +316,24 @@ export default function ManagerCareerSection() {
       <div className="px-5 py-5 sm:px-6 sm:py-6">
         <div className="grid grid-cols-2 gap-y-6 sm:grid-cols-4 sm:divide-x sm:divide-white/[0.08]">
           <div className="sm:px-5 sm:first:pl-0">
-            <div className="text-[9px] font-black uppercase tracking-[.16em] text-slate-500">Участия</div>
-            <div className="mt-1 text-3xl font-black tabular-nums tracking-tight text-white">{career.tournamentCount}</div>
-            <div className="mt-0.5 text-[10px] text-slate-500">турниров</div>
+            <div className="text-xs font-medium text-[var(--muted)]">Участия</div>
+            <div className="mt-1 display text-4xl tabular-nums tracking-tight text-white">{career.tournamentCount}</div>
+            <div className="mt-0.5 text-xs text-[var(--muted)]">турниров</div>
           </div>
           <div className="sm:px-5">
-            <div className="text-[9px] font-black uppercase tracking-[.16em] text-slate-500">Победы</div>
-            <div className="mt-1 text-3xl font-black tabular-nums tracking-tight text-white">{career.hasArchivedResults ? career.titles : '—'}</div>
-            <div className="mt-0.5 text-[10px] text-slate-500">титулов</div>
+            <div className="text-xs font-medium text-[var(--muted)]">Победы</div>
+            <div className="mt-1 display text-4xl tabular-nums tracking-tight text-white">{career.hasArchivedResults ? career.titles : '—'}</div>
+            <div className="mt-0.5 text-xs text-[var(--muted)]">титулов</div>
           </div>
           <div className="sm:px-5">
-            <div className="text-[9px] font-black uppercase tracking-[.16em] text-slate-500">Топ-3</div>
-            <div className="mt-1 text-3xl font-black tabular-nums tracking-tight text-white">{career.hasArchivedResults ? career.podiums : '—'}</div>
-            <div className="mt-0.5 text-[10px] text-slate-500">призовых мест</div>
+            <div className="text-xs font-medium text-[var(--muted)]">Топ-3</div>
+            <div className="mt-1 display text-4xl tabular-nums tracking-tight text-white">{career.hasArchivedResults ? career.podiums : '—'}</div>
+            <div className="mt-0.5 text-xs text-[var(--muted)]">призовых мест</div>
           </div>
           <div className="sm:px-5 sm:last:pr-0">
-            <div className="text-[9px] font-black uppercase tracking-[.16em] text-slate-500">Рекорд турнира</div>
-            <div className="mt-1 text-3xl font-black tabular-nums tracking-tight text-white">{career.bestTournament ? format(career.bestTournament.points) : '—'}</div>
-            <div className="mt-0.5 truncate text-[10px] text-slate-500">{career.bestTournament ? `${career.bestTournament.name} ${career.bestTournament.season}` : 'Нет данных'}</div>
+            <div className="text-xs font-medium text-[var(--muted)]">Рекорд турнира</div>
+            <div className="mt-1 display text-4xl tabular-nums tracking-tight text-white">{career.bestTournament ? format(career.bestTournament.points) : '—'}</div>
+            <div className="mt-0.5 truncate text-xs text-[var(--muted)]">{career.bestTournament ? `${career.bestTournament.name} ${career.bestTournament.season}` : 'Нет данных'}</div>
           </div>
         </div>
       </div>
@@ -341,11 +341,11 @@ export default function ManagerCareerSection() {
       <div className="border-t border-white/[0.06] px-4 py-6 sm:px-6">
         <div className="mb-5 flex items-center justify-between gap-3">
           <div className="text-[10px] font-black uppercase tracking-[.2em] text-slate-400">Твой футбольный почерк</div>
-          <span className="text-[10px] text-slate-500">по сохранённым составам</span>
+          <span className="text-xs text-[var(--muted)]">по сохранённым составам</span>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-[1.08fr_.92fr] lg:items-center">
-          <div className="relative flex min-h-[220px] items-end overflow-hidden rounded-2xl border border-white/[0.07] bg-gradient-to-br from-[#182536] via-[#111a25] to-[#0b1118] px-5 pt-5 sm:min-h-[250px] sm:px-7">
+        <div className="profile-career-favorites">
+          <div className="profile-career-hero">
             <div className="pointer-events-none absolute -right-8 -top-12 h-56 w-56 rounded-full bg-emerald-400/[0.09] blur-3xl" />
             <div className="relative z-10 w-[58%] self-center pb-5">
               <div className="text-[9px] font-black uppercase tracking-[.2em] text-emerald-300/80">Игрок №1 в твоей истории</div>
@@ -406,7 +406,7 @@ export default function ManagerCareerSection() {
         </div>
       </div>
 
-      <div className="grid gap-3 border-t border-white/[0.06] p-4 sm:grid-cols-2 sm:p-6">
+      <div className="profile-career-records">
         <div className="rounded-xl border border-white/[0.06] bg-black/20 p-4">
           <div className="text-[9px] font-black uppercase tracking-wider text-slate-500">Лучший игровой тур</div>
           <div className="mt-1 text-2xl font-black text-white">{career.bestRound ? format(career.bestRound.points) : '—'} <span className="text-xs font-bold text-slate-500">очков</span></div>
