@@ -1,0 +1,76 @@
+.profile-page { background: transparent; padding-top: 14px; }
+.profile-page > div { width: min(980px,100%); }
+.profile-heading { position: relative; padding: 12px 20px; background: linear-gradient(118deg,transparent 72%,#c7fa8315 72% 73%,transparent 73% 80%,#c7fa8310 80% 86%,transparent 86%),linear-gradient(105deg,#13231e,#172b23 50%,#101b24); }
+.profile-heading .squad-kicker { font-size: 10px; letter-spacing: .1em; }
+.profile-heading h1 { margin-top: 5px; }
+.profile-identity { background: linear-gradient(100deg,#0e211be8,#1b3529c9 47%,#12202ce9),url('/tournament-background.jpg') center 44% / cover; }
+.profile-identity .profile-edit { grid-column: 3; grid-row: 3; align-self: center; z-index: 1; margin: 8px 0 -10px; padding: 9px 12px; }
+.profile-identity .profile-facts { grid-column: 1 / -1; grid-row: 3; padding-right: 150px; }
+.profile-page .panel { border-radius: 5px; }
+.profile-career > div:first-child, .profile-rivalry > div:first-child { padding: 14px; }
+.profile-career > div:nth-child(2) { padding: 12px 14px; }
+.profile-career > div:nth-child(2) > div { gap: 8px; }
+.profile-career > div:nth-child(3) { padding: 14px; }
+.profile-career > div:nth-child(3) > div:first-child { margin-bottom: 10px; }
+.profile-career-favorites { display: grid; grid-template-columns: 1.08fr .92fr; align-items: center; gap: 12px; }
+.profile-career-hero { position: relative; display: flex; align-items: end; min-height: 210px; overflow: hidden; border: 1px solid #aebfc933; border-radius: 4px; background: linear-gradient(110deg,#132820,#1a3427); padding: 16px; }
+.profile-career-hero h3 { margin-top: 8px; }
+.profile-career-hero img { object-fit: contain; }
+.profile-career-records { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; padding: 10px 14px 14px; }
+.profile-career-records > div { padding: 10px; border-radius: 3px; }
+.profile-rivalry-main { display: grid; gap: 12px; padding: 14px; }
+.profile-rivalry-main > div:first-child { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.profile-rivalry-main label { grid-column: 1/-1; }
+.profile-rivalry-main input, .profile-rivalry-main select { width: 100%; min-width: 0; padding: 10px; border-radius: 4px; border: 1px solid #526779; background: #0d1b25; color: white; font-size: 12px; }
+.profile-rivalry-main > div:last-child { border: 1px solid #aebfc933; padding: 14px; background: linear-gradient(106deg,#153329b7,#0b161fe9 49%,#243344b7),url('/tournament-background.jpg') center 44% / cover; }
+.profile-rivalry-history { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.profile-rivalry > div:last-child { padding: 14px; }
+.profile-tournaments { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.profile-tournament { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; gap: 12px; padding: 17px; border: 1px solid #a7c7a263; border-radius: 5px; background: linear-gradient(120deg,#233d2d,#101e26 72%); }
+.profile-tournament[data-tournament="ucl"] { background: linear-gradient(120deg,#2c4169,#131f35 72%); border-color: #94b1e06b; }
+.profile-tournament::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(118deg,transparent 75%,#d6f1e817 75% 79%,transparent 79%); }
+.profile-tournament h3 { overflow-wrap: anywhere; }
+.profile-tournament div.mt-4 > span:first-child { font: 700 40px/1 Jost,Inter,sans-serif; color: var(--accent); }
+.profile-tournament[data-tournament="ucl"] div.mt-4 > span:first-child { color: #bbd7ff; }
+.profile-tournament-link { display: block; padding: 11px; text-align: center; background: var(--accent); color: #101c14; font-weight: 700; font-size: 12px; border-radius: 3px; }
+.profile-tournament[data-tournament="ucl"] .profile-tournament-link { background: #bbd7ff; }
+@media (max-width: 640px) {
+  .profile-heading { padding: 13px; align-items: start; }
+  .profile-heading .squad-kicker { font-size: 8px; letter-spacing: .05em; white-space: nowrap; }
+  .profile-heading h1 { max-width: 180px; font-size: 29px; }
+  .profile-identity .profile-facts { grid-row: 3; padding: 12px 4px; }
+  .profile-identity .profile-edit { grid-column: 1 / -1; grid-row: 4; margin: 0; }
+  .profile-career-favorites { grid-template-columns: 1fr; }
+  .profile-career-hero { min-height: 190px; }
+  .profile-career-records { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .profile-rivalry-main > div:first-child { grid-template-columns: 1fr; }
+  .profile-rivalry-history { grid-template-columns: 1fr; }
+  .profile-tournaments { gap: 8px; }
+  .profile-tournament { padding: 12px; }
+  .profile-tournament div.mt-4 > span:first-child { font-size: 32px; }
+}
+.profile-rivalry-main { gap: 8px; }
+.profile-rivalry-main > label { font-size: 11px; color: #bdccd6; }
+.profile-rivalry-search { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.profile-rivalry-main .profile-duel-board { display: grid; grid-template-columns: 1fr .7fr 1fr; align-items: center; gap: 8px; padding: 16px 10px; border: 1px solid #aebfc933; background: linear-gradient(106deg,#153329b7,#0b161fe9 49%,#243344b7),url('/tournament-background.jpg') center 44% / cover; }
+.profile-duel-board > div { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; text-align: center; font-size: 12px; }
+.profile-duel-board b { overflow-wrap: anywhere; }
+.profile-duel-board strong { font: 700 28px/1 Jost,Inter,sans-serif; }
+.profile-duel-board small, .profile-duel-details small { color: #bdccd6; font-size: 10px; }
+.profile-duel-difference b { color: #f1d291; font-size: 19px; }
+.profile-duel-difference strong { color: var(--accent); }
+.profile-duel-records { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); background: #0b181f; }
+.profile-duel-records > div { display: grid; place-items: center; gap: 3px; padding: 12px 5px; border-right: 1px solid #aebfc933; }
+.profile-duel-records strong { font: 700 32px/1 Jost,Inter,sans-serif; color: var(--accent); }
+.profile-duel-records small { font-size: 10px; }
+.profile-duel-chart > div:first-child { display: flex; justify-content: space-between; font-size: 12px; }
+.profile-duel-chart small { color: #bdccd6; font-size: 10px; }
+.profile-duel-bars { display: flex; align-items: end; height: 150px; gap: 8px; border: 1px solid #aebfc933; background: repeating-linear-gradient(#14232b,#14232b 33px,#aebfc922 34px); padding: 10px; margin-top: 8px; }
+.profile-duel-bars > div { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; gap: 5px; }
+.profile-duel-bars span { display: flex; align-items: end; height: 100%; gap: 2px; }
+.profile-duel-bars i { width: 18px; min-height: 2px; border-radius: 2px 2px 0 0; }
+.profile-duel-bars i + i { background: #9eb5c5; }
+.profile-duel-details { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+.profile-duel-details > div { border-top: 1px solid #aebfc933; padding-top: 8px; }
+.profile-duel-details b, .profile-duel-details small { display: block; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .profile-rivalry-search { grid-template-columns: 1fr; } .profile-duel-details { grid-template-columns: repeat(2,minmax(0,1fr)); } }

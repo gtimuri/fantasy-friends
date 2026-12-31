@@ -1,7 +1,7 @@
 'use client';
 
 import { supabase } from '@/lib/supabase';
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 
 
 type LeagueKey = 'epl' | 'ucl' | 'overall';
@@ -181,7 +181,7 @@ export default function RivalrySection() {
   const accent = league === 'ucl' ? '#3b82f6' : '#22c55e';
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-white/[0.07] bg-[#101720]/90 shadow-2xl">
+    <section className="panel overflow-hidden profile-rivalry">
       <div className="border-b border-white/[0.06] px-5 py-5 sm:px-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -199,128 +199,50 @@ export default function RivalrySection() {
         </div>
       </div>
 
-      <div className="grid gap-4 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(220px,.85fr)] sm:p-6">
-        <div className="space-y-3">
-          <label className="block text-[10px] font-black uppercase tracking-wider text-slate-500">Выбери соперника</label>
-          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Поиск по нику..." className="w-full rounded-xl border border-white/10 bg-black/25 px-4 py-3 text-sm text-white outline-none placeholder:text-slate-600 focus:border-white/25" />
-          <div className="max-h-48 space-y-1 overflow-y-auto pr-1">
-            {visibleManagers.map((manager) => (
-              <button key={manager.id} onClick={() => setSelectedId(manager.id)} className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition ${selectedId === manager.id ? 'border-white/20 bg-white/[0.08]' : 'border-transparent hover:bg-white/[0.04]'}`}>
-                <Avatar src={manager.avatar} name={manager.name} />
-                <span className="min-w-0 flex-1 truncate text-sm font-bold text-white">{manager.name}</span>
-                <span className="text-[10px] font-black text-slate-500">{fmt(league === 'ucl' ? manager.ucl : league === 'epl' ? manager.epl : manager.epl + manager.ucl)} очк.</span>
-                {selectedId === manager.id && <span className="text-xs text-emerald-300">✓</span>}
-              </button>
-            ))}
-            {visibleManagers.length === 0 && <p className="rounded-xl bg-white/[0.03] px-3 py-4 text-xs text-slate-500">Соперники не найдены.</p>}
-          </div>
+      <div className="profile-rivalry-main">
+        <label htmlFor="rival-search">Выбери соперника</label>
+        <div className="profile-rivalry-search">
+          <input id="rival-search" aria-label="Поиск соперника" value={search} onChange={event => setSearch(event.target.value)} placeholder="Поиск по нику..." />
+          <select aria-label="Выбери соперника" value={visibleManagers.some(manager => manager.id === selectedId) ? selectedId : ''} onChange={event => setSelectedId(event.target.value)}>
+            <option value="">Выбери соперника</option>
+            {visibleManagers.map(manager => <option key={manager.id} value={manager.id}>{manager.name}</option>)}
+          </select>
         </div>
-
-        {loading ? (
-          <div className="flex min-h-48 items-center justify-center text-sm text-slate-400">Загружаем статистику...</div>
-        ) : error ? (
-          <div className="flex min-h-48 items-center justify-center text-sm text-red-300">{error}</div>
-        ) : !opponent || !myManager || !stats ? (
-          <div className="flex min-h-48 flex-col items-center justify-center rounded-xl border border-dashed border-white/10 p-5 text-center">
-            <div className="text-sm font-bold text-white">Пока не с кем сравнить результаты</div>
-            <p className="mt-1 text-xs text-slate-500">Когда другие менеджеры создадут команды, здесь появятся личные дуэли.</p>
-          </div>
+        {loading ? <p>Загружаем статистику...</p> : error ? <p role="alert">{error}</p> : !opponent || !myManager || !stats ? (
+          <p>Пока не с кем сравнить результаты</p>
         ) : (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between gap-3">
-              {[myManager, opponent].map((manager, index) => {
-                const points = index === 0 ? stats.mySeason : stats.opponentSeason;
-                const leading = index === 0 ? stats.seasonDiff > 0 : stats.seasonDiff < 0;
-                return (
-                  <div key={manager.id} className={`flex min-w-0 flex-1 items-center gap-2 ${index === 1 ? 'justify-end text-right' : ''}`}>
-                    {index === 0 && <Avatar src={manager.avatar} name={manager.name} size="lg" />}
-                    <div className="min-w-0">
-                      <div className="truncate text-xs font-black text-white">{manager.name}{index === 0 ? ' · Вы' : ''}</div>
-                      <div className="mt-0.5 text-xl font-black tabular-nums text-white">{fmt(points)}</div>
-                      {leading && <div className="text-[9px] font-black uppercase tracking-wider" style={{ color: accent }}>Впереди</div>}
-                    </div>
-                    {index === 1 && <Avatar src={manager.avatar} name={manager.name} size="lg" />}
-                  </div>
-                );
-              })}
+          <>
+            <div className="profile-duel-board">
+              {[myManager, opponent].map((manager, index) => (
+                <Fragment key={manager.id}>
+                  {index === 1 && <div className="profile-duel-difference"><b>VS</b><strong>{stats.seasonDiff > 0 ? '+' : ''}{fmt(stats.seasonDiff)}</strong><small>разница очков</small></div>}
+                  <div><Avatar src={manager.avatar} name={manager.name} size="lg" /><b>{manager.name}</b><small>{index ? 'Соперник' : 'Ты'}</small><strong>{fmt(index ? stats.opponentSeason : stats.mySeason)}</strong></div>
+                </Fragment>
+              ))}
             </div>
-
-            <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-4">
-              <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-slate-500"><span>Разница</span><span style={{ color: accent }}>{stats.seasonDiff === 0 ? 'Равный счёт' : stats.seasonDiff > 0 ? 'Ты впереди' : 'Соперник впереди'}</span></div>
-              <div className="mt-2 text-2xl font-black text-white">{stats.seasonDiff > 0 ? '+' : ''}{fmt(stats.seasonDiff)} <span className="text-xs font-bold text-slate-500">очков</span></div>
-              <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/10">
-                <div className="h-full rounded-full" style={{ width: `${stats.mySeason + stats.opponentSeason > 0 ? (stats.mySeason / (stats.mySeason + stats.opponentSeason)) * 100 : 50}%`, background: accent }} />
-              </div>
+            <div className="profile-duel-records">
+              {[[stats.mineWins, 'Победы'], [stats.draws, 'Ничьи'], [stats.theirWins, 'Поражения']].map(([value, label]) => (
+                <div key={label}><strong>{value}</strong><small>{label}</small></div>
+              ))}
             </div>
-          </div>
+            <div className="profile-duel-chart">
+              <div><b>Общие туры</b><small>Ты · {opponent.name}</small></div>
+              {stats.sharedRounds.length ? <div className="profile-duel-bars">{stats.sharedRounds.slice(-8).map(round => {
+                const max = Math.max(round.mine, round.theirs, 1);
+                return <div key={round.gameweek + round.league}>
+                  <span><i title={`Ты: ${fmt(round.mine)}`} style={{ height: `${Math.max(5,round.mine/max*100)}%`, background: accent }} /><i title={`${opponent.name}: ${fmt(round.theirs)}`} style={{ height: `${Math.max(5,round.theirs/max*100)}%` }} /></span>
+                  <small>{round.league === 'ucl' ? 'ЛЧ' : 'АПЛ'} {round.league === 'ucl' ? round.gameweek - 100 : round.gameweek}</small>
+                </div>;
+              })}</div> : <p>Пока нет общих завершённых туров</p>}
+            </div>
+            <div className="profile-duel-details">
+              <div><small>Лучший общий результат</small><b>{stats.sharedRounds.length ? fmt(Math.max(stats.myBest, stats.theirBest)) + ' очков' : '—'}</b></div>
+              <div><small>Общие туры</small><b>{stats.sharedRounds.length}</b></div>
+              <div><small>Текущая серия</small><b>{stats.currentStreak ? `${stats.currentStreak.owner === 'mine' ? 'Ты' : opponent.name} · ${stats.currentStreak.count}` : '—'}</b></div>
+            </div>
+          </>
         )}
       </div>
-
-      {!loading && !error && opponent && myManager && stats && (
-        <div className="border-t border-white/[0.07] px-5 py-5 sm:px-6 sm:py-6">
-          <div className="grid gap-6 lg:grid-cols-[1fr_1.25fr]">
-            <div className="space-y-5">
-              <div>
-                <div className="mb-3 flex items-center justify-between">
-                  <span className="text-[10px] font-black uppercase tracking-[.17em] text-slate-500">История встреч</span>
-                  <span className="text-[10px] font-semibold text-slate-500">{stats.sharedRounds.length} общих туров</span>
-                </div>
-                <div className="flex h-3 overflow-hidden rounded-full bg-white/[0.06]">
-                  {stats.mineWins > 0 && <div style={{ width: `${stats.mineWins / Math.max(1, stats.sharedRounds.length) * 100}%`, background: accent }} />}
-                  {stats.draws > 0 && <div style={{ width: `${stats.draws / Math.max(1, stats.sharedRounds.length) * 100}%`, background: '#64748b' }} />}
-                  {stats.theirWins > 0 && <div className="bg-slate-300/70" style={{ width: `${stats.theirWins / Math.max(1, stats.sharedRounds.length) * 100}%` }} />}
-                </div>
-                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[10px] font-semibold text-slate-400">
-                  <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full" style={{ background: accent }} />Твои победы <b className="text-white">{stats.mineWins}</b></span>
-                  <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-slate-500" />Ничьи <b className="text-white">{stats.draws}</b></span>
-                  <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-slate-300" />Победы соперника <b className="text-white">{stats.theirWins}</b></span>
-                </div>
-              </div>
-              <div className="flex items-end justify-between gap-3 border-t border-white/[0.07] pt-4">
-                <div>
-                  <div className="text-[9px] font-black uppercase tracking-[.16em] text-slate-500">Текущая серия</div>
-                  <div className="mt-1 text-sm font-extrabold text-white">
-                    {stats.currentStreak ? (stats.currentStreak.owner === 'mine' ? 'Ты' : opponent.name) + ` выиграл(а) ${stats.currentStreak.count} ${stats.currentStreak.count === 1 ? 'тур подряд' : 'тура подряд'}` : 'Серия пока не сформировалась'}
-                  </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-1.5">
-                  {Array.from({ length: Math.min(stats.currentStreak?.count || 0, 6) }).map((_, i) => (
-                    <span key={i} className="h-5 w-1.5 rounded-full" style={{ background: stats.currentStreak?.owner === 'mine' ? accent : '#94a3b8' }} />
-                  ))}
-                  <span className="ml-1 text-lg font-black tabular-nums text-white">{stats.currentStreak?.count || 0}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="border-t border-white/[0.07] pt-5 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
-              <div className="mb-3 flex items-center justify-between">
-                <span className="text-[10px] font-black uppercase tracking-[.17em] text-slate-500">Форма в последних турах</span>
-                <span className="text-[10px] text-slate-500">последние {Math.min(stats.sharedRounds.length, 8)}</span>
-              </div>
-              {stats.sharedRounds.length > 0 ? (
-                <div className="flex h-24 items-end gap-1.5">
-                  {stats.sharedRounds.slice(-8).map((round) => {
-                    const max = Math.max(round.mine, round.theirs, 1);
-                    return (
-                      <div key={round.gameweek + round.league} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1">
-                        <div className="flex h-[76px] w-full items-end justify-center gap-0.5">
-                          <div className="w-1/2 max-w-4 rounded-t-sm" title={`Ты: ${fmt(round.mine)}`} style={{ height: `${Math.max(5, round.mine / max * 100)}%`, background: accent }} />
-                          <div className="w-1/2 max-w-4 rounded-t-sm bg-slate-400/70" title={`${opponent.name}: ${fmt(round.theirs)}`} style={{ height: `${Math.max(5, round.theirs / max * 100)}%` }} />
-                        </div>
-                        <span className="text-[8px] font-semibold text-slate-500">{round.league === 'ucl' ? round.gameweek - 100 : round.gameweek}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : <div className="py-8 text-xs text-slate-500">Пока нет общих завершённых туров</div>}
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[9px] font-semibold text-slate-500">
-                <span>Последний тур: {stats.last ? `№${stats.last.league === 'ucl' ? stats.last.gameweek - 100 : stats.last.gameweek} · ${stats.last.league === 'ucl' ? 'ЛЧ' : 'АПЛ'}` : '—'}</span>
-                <span>Лучший тур: {fmt(Math.max(stats.myBest, stats.theirBest))} очков</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </section>
   );
 }

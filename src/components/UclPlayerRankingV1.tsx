@@ -241,7 +241,10 @@ export function UclPlayerRankingModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#000817]/88 p-0 backdrop-blur-md sm:p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#000817]/88 p-0 backdrop-blur-md sm:p-4"
+      role="dialog" aria-modal="true" aria-label="Лучшие игроки ЛЧ" tabIndex={-1}
+      ref={node => { if (node && !node.contains(document.activeElement)) node.focus(); }}
+      onKeyDown={event => { if (event.key === 'Escape') onClose(); }}>
       <div className="flex h-[100dvh] w-full max-w-[1180px] flex-col overflow-hidden border-[#1b5d99]/45 bg-[#011126] shadow-[0_28px_90px_rgba(0,0,0,0.58)] sm:h-[92vh] sm:rounded-[28px] sm:border">
         <div className="relative shrink-0 overflow-hidden border-b border-[#19578d]/28 bg-[#03162e] px-4 pb-4 pt-4 sm:px-6 sm:pb-5 sm:pt-5">
           <UclHeaderAtmosphere />

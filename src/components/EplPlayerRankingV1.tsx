@@ -128,88 +128,24 @@ export function EplPlayerRankingCompact({
   onPlayerClick: (playerId: number) => void;
 }) {
   return (
-    <div className="relative z-10">
-      <div className="relative mb-4 overflow-hidden border-b border-[#245b38]/28 pb-4">
-        <EplHeaderAtmosphere />
-        <div className="relative z-10 flex items-center gap-3">
-          <CompetitionMark compact />
-          <div className="min-w-0">
-            <div className="mb-1 flex items-center gap-2">
-              <span className="h-px w-5 bg-[#4acb78]" />
-              <span className="text-[9px] font-black uppercase tracking-[0.22em] text-[#73d995]">Fantasy Friends · Англия</span>
-            </div>
-            <h3 className="text-[17px] font-black uppercase tracking-[0.025em] text-white sm:text-xl">
-              Рейтинг АПЛ
-            </h3>
-            <p className="mt-0.5 text-[11px] font-medium text-[#91a995]">
-              Главные игроки сезона по очкам
-            </p>
-          </div>
-        </div>
+    <section className="squad-panel squad-players">
+      <div className="squad-panel-title">
+        <div><b className="squad-kicker">Рейтинг игроков</b><h2>Лучшие игроки</h2></div>
+        <button className="ranking-open" onClick={onOpenFull} aria-label="Смотреть полный рейтинг">Очки</button>
       </div>
-
-      <div className="space-y-2">
-        {players.slice(0, 5).map((player, idx) => {
-          const rank = idx + 1;
-          const tone = rankTone(rank);
-
-          return (
-            <button
-              key={player.id}
-              type="button"
-              onClick={() => onPlayerClick(player.id)}
-              className={`group flex w-full items-center gap-3 rounded-xl border px-2.5 py-2.5 text-left transition hover:border-[#54d987]/55 hover:bg-[#14271a]/75 ${tone.row}`}
-            >
-              <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border text-sm font-black ${tone.badge}`}>
-                {rank}
-              </div>
-
-              <PlayerAvatar
-                id={player.id}
-                name={player.name}
-                className="h-11 w-11 shrink-0 rounded-full border border-[#27794b]/30 bg-[#101a13] object-cover"
-              />
-
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-[13px] font-extrabold tracking-[0.01em] text-white">
-                  {player.name}
-                </div>
-                <div className="mt-1 flex min-w-0 items-center gap-2">
-                  <span className="shrink-0 rounded-md border border-[#236b43]/35 bg-[#14271a] px-1.5 py-0.5 text-[9px] font-black text-[#a7f3d0]">
-                    {POSITION_LABELS[player.position] || player.position}
-                  </span>
-
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    <ClubCrest player={player} />
-                    <span className="truncate text-[10px] font-medium text-[#8db69a]">
-                      {player.teams?.name || 'Клуб не указан'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="shrink-0 text-right">
-                <div className="text-xl font-black tabular-nums leading-none text-white">
-                  {pointsOf(player)}
-                </div>
-                <div className="mt-1 text-[9px] font-bold uppercase tracking-wide text-[#8db69a]">
-                  очков
-                </div>
-              </div>
-            </button>
-          );
-        })}
-      </div>
-
-      <button
-        type="button"
-        onClick={onOpenFull}
-        className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-[#00e676]/70 bg-[linear-gradient(180deg,rgba(18,65,34,0.7),rgba(8,30,16,0.88))] px-4 py-3.5 text-[11px] font-black uppercase tracking-[0.08em] text-white shadow-[0_0_22px_rgba(34,197,94,0.10)] transition hover:border-[#74e6a0] hover:bg-[#17452b]"
-      >
-        Смотреть полный рейтинг
-        <ChevronRight className="h-4 w-4 text-[#74e6a0]" strokeWidth={2.2} />
-      </button>
-    </div>
+      {players.slice(0, 5).map((player, index) => (
+        <button key={player.id} type="button" className="ranking-row" onClick={() => onPlayerClick(player.id)}>
+          <span>{String(index + 1).padStart(2, '0')}</span>
+          <PlayerAvatar id={player.id} name={player.name} className="h-11 w-11 shrink-0 rounded-full object-cover" />
+          <span className="min-w-0 flex-1 text-left">
+            <strong>{player.name}</strong>
+            <small>{player.teams?.name}</small>
+          </span>
+          <b>{pointsOf(player)}</b>
+          <ChevronRight size={16} />
+        </button>
+      ))}
+    </section>
   );
 }
 
@@ -248,7 +184,10 @@ export function EplPlayerRankingModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#030704]/88 p-0 backdrop-blur-md sm:p-4">
+    <div role="dialog" aria-modal="true" aria-label="Лучшие игроки АПЛ" tabIndex={-1}
+      ref={node => { if (node && !node.contains(document.activeElement)) node.focus(); }}
+      onKeyDown={event => { if (event.key === 'Escape') onClose(); }}
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-[#030704]/88 p-0 backdrop-blur-md sm:p-4">
       <div className="flex h-[100dvh] w-full max-w-[1180px] flex-col overflow-hidden border-[#285b3b]/45 bg-[#0b110d] shadow-[0_28px_90px_rgba(0,0,0,0.58)] sm:h-[92vh] sm:rounded-[28px] sm:border">
         <div className="relative shrink-0 overflow-hidden border-b border-[#245b38]/28 bg-[#101a13] px-4 pb-4 pt-4 sm:px-6 sm:pb-5 sm:pt-5">
           <EplHeaderAtmosphere />

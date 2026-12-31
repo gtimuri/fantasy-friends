@@ -1,6 +1,7 @@
 'use client';
 
 import { supabase } from '@/lib/supabase';
+import { YEAR_RECAP_ENABLED, YEAR_RECAP_HREF } from '@/lib/year-recap/config';
 import { WRAPPED_ENABLED, WRAPPED_HREF } from '@/lib/wrapped/config';
 import { useWrappedUnseen } from '@/lib/wrapped/seen';
 import Link from 'next/link';
@@ -88,9 +89,7 @@ function Brand() {
         <div className="whitespace-nowrap text-[13px] font-black tracking-tight text-white">
           Fantasy <span className="font-light text-[#00e676]">&</span> Friends
         </div>
-        <div className="mt-[-1px] text-[7px] font-black uppercase tracking-[0.18em] text-zinc-500">
-          Fantasy Football
-        </div>
+        <div className="hidden" />
       </div>
     </Link>
   );
@@ -104,7 +103,7 @@ function MobileBrand() {
       aria-label="Fantasy & Friends — на главную"
     >
       <img src="/logo.png" alt="" className="h-8 w-8 object-contain" />
-      <span className="hidden text-[13px] font-black tracking-tight min-[380px]:inline">F&F</span>
+      <span className="text-[12px] font-bold tracking-tight">Fantasy & Friends</span>
     </Link>
   );
 }
@@ -120,8 +119,8 @@ function ProfileAvatar({
 }) {
   return (
     <span
-      className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-[#111827] text-[11px] font-black"
-      style={{ borderColor: `${accent}66`, color: accent }}
+      className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-[#111827] text-[11px] font-black"
+      style={{ borderColor: accent, color: accent }}
     >
       {avatarUrl ? (
         <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
@@ -132,108 +131,19 @@ function ProfileAvatar({
   );
 }
 
-function Selector({
-  league,
-  dropdownOpen,
-  setDropdownOpen,
-  currentSection,
-  compact = false,
-  selectorRef,
-}: {
-  league: LeagueKey;
-  dropdownOpen: boolean;
-  setDropdownOpen: (open: boolean) => void;
-  currentSection: SectionKey;
-  compact?: boolean;
-  selectorRef: React.RefObject<HTMLDivElement | null>;
-}) {
-  const competition = COMPETITIONS[league];
-
-  const switchHref = (target: LeagueKey) => {
-    if (currentSection === 'leagues') {
-      return `/leagues?league=${target}`;
-    }
-
-    const section: Exclude<SectionKey, 'leagues'> =
-      currentSection === 'squad' ||
-      currentSection === 'predictions' ||
-      currentSection === 'rounds' ||
-      currentSection === 'matches'
-        ? currentSection
-        : 'squad';
-
-    return `/${target}/${section}`;
-  };
-
+function Selector({ league, currentSection }: { league: LeagueKey; currentSection: SectionKey }) {
   return (
-    <div ref={selectorRef} className="relative min-w-0">
-      <button
-        type="button"
-        onClick={() => setDropdownOpen(!dropdownOpen)}
-        className={`flex min-w-0 items-center gap-2 rounded-xl border border-transparent text-left text-zinc-100 transition hover:border-white/[0.06] hover:bg-white/[0.04] ${
-          compact ? 'max-w-[190px] px-2 py-2' : 'px-3 py-2'
-        }`}
-        aria-haspopup="menu"
-        aria-expanded={dropdownOpen}
-      >
-        <LockedIcon
-          src={competition.icon}
-          className={compact ? 'h-[22px] w-[22px]' : 'h-[23px] w-[23px]'}
-        />
-        <span className={`min-w-0 truncate font-bold ${compact ? 'text-[11px] min-[380px]:text-xs' : 'text-[11px] xl:text-xs'}`}>
-          {compact ? competition.mobileLabel : competition.label}
-        </span>
-        <LockedIcon
-          src={`${ICON_ROOT}/nav-chevron-down.svg`}
-          className={`h-4 w-4 shrink-0 text-zinc-400 transition-transform duration-200 ${dropdownOpen ? 'rotate-180' : ''}`}
-        />
-      </button>
-
-      {dropdownOpen && (
-        <div
-          role="menu"
-          className={`absolute top-[calc(100%+10px)] z-[80] overflow-hidden rounded-2xl border border-white/[0.09] bg-[#061225]/[0.98] p-1.5 shadow-[0_20px_55px_rgba(0,0,0,0.6)] backdrop-blur-2xl ${
-            compact
-              ? 'left-1/2 w-[min(92vw,340px)] -translate-x-1/2'
-              : 'left-0 w-[310px]'
-          }`}
+    <div className="league-switch" aria-label="Выбор турнира" role="group">
+      {(['epl', 'ucl'] as const).map(target => (
+        <a
+          key={target}
+          href={currentSection === 'leagues' ? `/leagues?league=${target}` : `/${target}/${currentSection}`}
+          aria-current={target === league ? 'true' : undefined}
+          aria-label={COMPETITIONS[target].label}
         >
-          {(['ucl', 'epl'] as LeagueKey[]).map((target) => {
-            const item = COMPETITIONS[target];
-            const active = target === league;
-
-            return (
-              <a
-                key={target}
-                href={switchHref(target)}
-                role="menuitem"
-                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold text-zinc-200 transition hover:bg-white/[0.055]"
-              >
-                <span style={{ color: item.accent }}>
-                  <LockedIcon src={item.icon} className="h-6 w-6" />
-                </span>
-                <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                {active && (
-                  <span className="text-sm font-black" style={{ color: item.accent }}>
-                    ✓
-                  </span>
-                )}
-              </a>
-            );
-          })}
-
-          <div className="my-1 border-t border-white/[0.07]" />
-
-          <a
-            href="/main"
-            role="menuitem"
-            className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold text-zinc-300 transition hover:bg-white/[0.055] hover:text-white"
-          >
-            <LockedIcon src={`${ICON_ROOT}/nav-home.svg`} className="h-6 w-6" />
-            <span>Главная</span>
-          </a>
-        </div>
-      )}
+          {target === 'epl' ? 'АПЛ' : 'ЛЧ'}
+        </a>
+      ))}
     </div>
   );
 }
@@ -243,9 +153,6 @@ function NavbarContent() {
   const searchParams = useSearchParams();
   const [nickname, setNickname] = useState<string | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
-  const [dropdownOpen, setDropdownOpen] = useState(false);
-  const selectorRef = useRef<HTMLDivElement | null>(null);
-
   useEffect(() => {
     let active = true;
 
@@ -302,28 +209,19 @@ function NavbarContent() {
     };
   }, []);
 
-  useEffect(() => {
-    setDropdownOpen(false);
-  }, [pathname]);
-
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setDropdownOpen(false);
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, []);
-
   // Нижняя панель на телефоне прокручивается, если пунктов больше, чем влезает.
   // Хуки стоят до раннего return, как требуют правила React.
   const wrappedUnseen = useWrappedUnseen();
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ left: false, right: false });
   const searchKey = searchParams.toString();
+  const previousPage = useRef(pathname);
+  useEffect(() => {
+    if (previousPage.current !== pathname) {
+      previousPage.current = pathname;
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+  }, [pathname]);
 
   useEffect(() => {
     const el = scrollerRef.current;
@@ -346,7 +244,7 @@ function NavbarContent() {
     const el = scrollerRef.current;
     const active = el?.querySelector<HTMLElement>('[data-active="true"]');
     if (!el || !active) return;
-    el.scrollTo({ left: active.offsetLeft - (el.clientWidth - active.offsetWidth) / 2, behavior: 'smooth' });
+    el.scrollTo({ left: active.offsetLeft - (el.clientWidth - active.offsetWidth) / 2, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   }, [pathname, searchKey]);
 
   if (pathname === '/' || pathname === '/auth') return null;
@@ -361,20 +259,20 @@ function NavbarContent() {
       ? queryLeague
       : null;
 
-  const league: LeagueKey | null = routeLeague || contextualLeague;
+  const league: LeagueKey | null = routeLeague || contextualLeague || (pathname === '/profile' || pathname === '/leagues' ? 'epl' : null);
 
   const currentSection: SectionKey =
-    pathname === '/leagues' && contextualLeague
+    pathname === '/leagues'
       ? 'leagues'
       : routeLeague &&
           (segments[1] === 'squad' ||
             segments[1] === 'predictions' ||
             segments[1] === 'rounds' ||
-            segments[1] === 'matches')
+            segments[1] === 'matches' || segments[1] === 'wrapped')
         ? (segments[1] as SectionKey)
         : 'squad';
 
-  const accent = league ? COMPETITIONS[league].accent : '#00e676';
+  const accent = 'var(--accent)';
 
   const globalActive =
     pathname === '/main'
@@ -387,42 +285,81 @@ function NavbarContent() {
 
   // Итоги ЛЧ (Wrapped) — постоянный пункт меню только для Лиги чемпионов
   const links =
-    WRAPPED_ENABLED && league === 'ucl' ? [...COMPETITION_LINKS, WRAPPED_LINK] : COMPETITION_LINKS;
+    league === 'epl' && YEAR_RECAP_ENABLED ? [...COMPETITION_LINKS, { ...WRAPPED_LINK, name: '2026' }] : WRAPPED_ENABLED && league === 'ucl' ? [...COMPETITION_LINKS, WRAPPED_LINK] : COMPETITION_LINKS;
 
   const competitionHref = (section: SectionKey | 'leagues') =>
     section === 'leagues'
       ? `/leagues?league=${league}`
       : section === 'wrapped'
-        ? WRAPPED_HREF
+        ? (league === 'epl' ? YEAR_RECAP_HREF : WRAPPED_HREF)
         : `/${league}/${section}`;
 
+  if (pathname === '/main') {
+    return (
+      <header className="tournament-nav">
+        <Link href="/" className="flex items-center gap-3 font-bold">
+          <img src="/logo.png" width="53" alt="" />
+          <span>Fantasy <span className="text-[#00e676]">&amp;</span> Friends</span>
+        </Link>
+        <nav aria-label="Разделы">
+          <Link href="/main" aria-current="page">Турниры</Link>
+          <Link href="/leagues">Лиги друзей</Link>
+        </nav>
+        <Link href="/profile" className="tournament-profile">
+          {avatarUrl ? <img src={avatarUrl} alt="" /> : <span>{nickname?.slice(0, 1) || 'FF'}</span>}
+          Профиль
+        </Link>
+      </header>
+    );
+  }
+
+  if (pathname === '/profile' || pathname === '/leagues' || (routeLeague === 'epl' && ['squad', 'matches', 'predictions', 'rounds'].includes(segments[1])) || (routeLeague === 'ucl' && ['squad', 'matches', 'predictions', 'rounds'].includes(segments[1]))) {
+    return (
+      <header className="squad-nav" data-league={league}>
+        <Link href="/main" className="squad-brand">
+          <img src="/logo.png" width="46" alt="" />
+          <span>Fantasy <span className="text-[var(--accent)]">&amp;</span> Friends</span>
+        </Link>
+        <Selector league={league!} currentSection={currentSection} />
+        <Link href="/profile" aria-label="Личный кабинет">
+          <ProfileAvatar avatarUrl={avatarUrl} nickname={nickname} accent={accent} />
+        </Link>
+        <nav aria-label="Игровые разделы">
+          {links.map(item => (
+            <Link key={item.section} href={competitionHref(item.section)}
+              aria-current={pathname !== '/profile' && item.section === currentSection ? 'page' : undefined}>
+              <LockedIcon src={item.icon} className="h-[17px] w-[17px]" />
+              {item.name}
+            </Link>
+          ))}
+        </nav>
+        <a href={pathname !== '/profile' && currentSection === 'squad' ? '#player-market' : `/${league}/squad#player-market`} className="squad-market-link">⇄ Рынок игроков</a>
+      </header>
+    );
+  }
+
   return (
-    <>
-      <header className="fixed left-0 top-4 z-50 hidden w-full px-4 lg:block">
-        <nav className="mx-auto flex h-16 w-full max-w-[1440px] items-center rounded-[20px] border border-white/[0.08] bg-[#050b14]/[0.91] px-3 shadow-[0_12px_40px_rgba(0,0,0,0.42)] backdrop-blur-2xl">
+    <div data-league={league ?? undefined}>
+      <header className="fixed left-0 top-0 z-50 hidden w-full lg:block">
+        <nav className="mx-auto flex h-16 w-full max-w-[1440px] items-center border-b border-white/10 bg-[#0c171e]/95 px-3 shadow-[0_12px_40px_rgba(0,0,0,0.42)] backdrop-blur-2xl">
           <Brand />
 
           <div className="mx-3 h-8 w-px shrink-0 bg-white/[0.09]" />
 
           {league ? (
             <>
-              <Selector
-                league={league}
-                dropdownOpen={dropdownOpen}
-                setDropdownOpen={setDropdownOpen}
-                currentSection={currentSection}
-                selectorRef={selectorRef}
-              />
+              <Selector league={league} currentSection={currentSection} />
 
               <div className="ml-3 flex min-w-0 flex-1 items-stretch justify-center">
                 {links.map((item) => {
-                  const active = currentSection === item.section;
+                  const active = pathname !== '/profile' && currentSection === item.section;
 
                   return (
                     <Link
                       key={item.section}
                       href={competitionHref(item.section)}
-                      className="group relative flex min-w-0 flex-1 items-center justify-center gap-2 px-2 text-[11px] font-bold text-zinc-400 transition-colors hover:text-white xl:px-3 xl:text-xs"
+                      aria-current={active ? "page" : undefined}
+                      className="group relative flex min-w-0 flex-1 items-center justify-center gap-2 px-2 text-xs font-bold text-[#b6c8d2] transition-colors hover:text-white xl:px-3 xl:text-xs"
                       style={{ color: active ? accent : undefined }}
                     >
                       <LockedIcon src={item.icon} className="h-5 w-5" />
@@ -432,7 +369,7 @@ function NavbarContent() {
                         style={{
                           width: active ? '72%' : '0%',
                           backgroundColor: accent,
-                          boxShadow: active ? `0 0 12px ${accent}88` : undefined,
+                          boxShadow: active ? `0 0 12px ${accent}` : undefined,
                         }}
                       />
                     </Link>
@@ -455,7 +392,7 @@ function NavbarContent() {
                     <Link
                       key={item.key}
                       href={item.href}
-                      className="group relative flex min-w-[140px] items-center justify-center gap-2 px-5 text-xs font-bold text-zinc-400 transition-colors hover:text-white"
+                      className="group relative flex min-w-[140px] items-center justify-center gap-2 px-5 text-xs font-bold text-[#b6c8d2] transition-colors hover:text-white"
                       style={{ color: active ? accent : undefined }}
                     >
                       <LockedIcon src={item.icon} className="h-5 w-5" />
@@ -465,7 +402,7 @@ function NavbarContent() {
                         style={{
                           width: active ? '72%' : '0%',
                           backgroundColor: accent,
-                          boxShadow: active ? `0 0 12px ${accent}88` : undefined,
+                          boxShadow: active ? `0 0 12px ${accent}` : undefined,
                         }}
                       />
                     </Link>
@@ -491,22 +428,15 @@ function NavbarContent() {
         </nav>
       </header>
 
-      <header className="fixed left-0 top-3 z-50 w-full px-3 lg:hidden">
-        <nav className="mx-auto flex h-[58px] w-full max-w-[720px] items-center rounded-[18px] border border-white/[0.08] bg-[#050b14]/[0.94] px-2.5 shadow-[0_10px_34px_rgba(0,0,0,0.42)] backdrop-blur-2xl">
+      <header className="fixed left-0 top-0 z-50 w-full lg:hidden">
+        <nav className="mx-auto flex h-[62px] w-full max-w-[720px] items-center border-b border-white/10 bg-[#0c171e]/95 px-2.5 shadow-[0_10px_34px_rgba(0,0,0,0.42)] backdrop-blur-2xl">
           <MobileBrand />
 
           <div className="mx-2 h-7 w-px shrink-0 bg-white/[0.08]" />
 
           <div className="flex min-w-0 flex-1 justify-center">
             {league ? (
-              <Selector
-                league={league}
-                dropdownOpen={dropdownOpen}
-                setDropdownOpen={setDropdownOpen}
-                currentSection={currentSection}
-                compact
-                selectorRef={selectorRef}
-              />
+              <Selector league={league} currentSection={currentSection} />
             ) : (
               <div className="flex min-w-0 items-center justify-center gap-1">
                 <Link
@@ -539,7 +469,7 @@ function NavbarContent() {
 
       {league && (
         <nav
-          className="fixed bottom-[max(8px,env(safe-area-inset-bottom))] left-1/2 z-50 h-[72px] w-[calc(100%-16px)] max-w-[560px] -translate-x-1/2 overflow-hidden rounded-[24px] border border-white/[0.09] bg-[#050b14]/[0.96] shadow-[0_14px_42px_rgba(0,0,0,0.55)] backdrop-blur-2xl lg:hidden"
+          className="fixed bottom-[max(8px,env(safe-area-inset-bottom))] left-1/2 z-50 h-[72px] w-[calc(100%-16px)] max-w-[560px] -translate-x-1/2 overflow-hidden rounded-lg border border-white/[0.09] bg-[#0d1b25]/95 shadow-[0_14px_42px_rgba(0,0,0,0.55)] backdrop-blur-2xl lg:hidden"
           aria-label="Навигация турнира"
         >
           <div
@@ -547,15 +477,15 @@ function NavbarContent() {
             className="flex h-full w-full snap-x snap-proximity items-stretch overflow-x-auto overscroll-x-contain px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {links.map((item) => {
-              const active = currentSection === item.section;
-              const isNew = item.section === 'wrapped' && wrappedUnseen;
+              const active = pathname !== '/profile' && currentSection === item.section;
+              const isNew = item.section === 'wrapped' && league === 'ucl' && wrappedUnseen;
 
               return (
                 <Link
                   key={item.section}
                   href={competitionHref(item.section)}
-                  data-active={active ? 'true' : undefined}
-                  className="relative flex min-w-[74px] flex-1 shrink-0 snap-center flex-col items-center justify-center gap-1 text-zinc-400 transition-colors active:scale-95"
+                  data-active={active ? "true" : undefined} aria-current={active ? "page" : undefined}
+                  className="relative flex min-w-[66px] flex-1 shrink-0 snap-center flex-col items-center justify-center gap-1 text-[#b6c8d2] transition-colors active:scale-95"
                   style={{ color: active ? accent : undefined }}
                 >
                   <span className="relative">
@@ -572,7 +502,7 @@ function NavbarContent() {
                     style={{
                       width: active ? '62%' : '0%',
                       backgroundColor: accent,
-                      boxShadow: active ? `0 0 12px ${accent}88` : undefined,
+                      boxShadow: active ? `0 0 12px ${accent}` : undefined,
                     }}
                   />
                 </Link>
@@ -582,14 +512,14 @@ function NavbarContent() {
           {edges.left && <div className="pointer-events-none absolute inset-y-0 left-0 w-9 bg-gradient-to-r from-[#050b14] to-transparent" />}
           {edges.right && (
             <div className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[#050b14] via-[#050b14]/80 to-transparent">
-              {wrappedUnseen && (
+              {league === 'ucl' && wrappedUnseen && (
                 <span className="absolute right-2.5 top-3 h-2.5 w-2.5 animate-pulse rounded-full bg-[#00e5a0] shadow-[0_0_10px_#00e5a0]" />
               )}
             </div>
           )}
         </nav>
       )}
-    </>
+    </div>
   );
 }
 

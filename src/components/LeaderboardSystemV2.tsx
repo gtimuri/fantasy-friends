@@ -1,5 +1,7 @@
 'use client';
 
+import './results/leagues.css';
+import '../app/[league]/squad/squad.css';
 import { supabase } from '@/lib/supabase';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -46,6 +48,8 @@ interface RankingRow {
   roundPoints: number;
   totalPoints: number;
   rank: number;
+  gap: number;
+  movement: number | null;
   hasBallonDorBonus: boolean;
 }
 
@@ -284,7 +288,33 @@ function buildRankings(
       return a.userName.localeCompare(b.userName, 'ru');
     });
 
-  return rows.map((row, index) => ({ ...row, rank: index + 1 }));
+  // Изменение места можно восстановить только при полном срезе одного турнира.
+  const previous = mode === 'overall' ? [] : rows.map(row => ({
+    ...row,
+    totalPoints: row.totalPoints - row.roundPoints,
+  }));
+  const hasHistory = mode !== 'overall' && rows.every(row =>
+    latestRoundPoints[mode].has(row.userId) && dataset.squads.some(squad =>
+      squad.league === mode && squad.user_id === row.userId && toNumber(squad.gameweek_id) < targetGameweek[mode]
+    )
+  );
+  if (hasHistory) previous.sort((a, b) => b.totalPoints - a.totalPoints);
+  return rows.map((row, index) => ({
+    ...row,
+    rank: index + 1,
+    gap: rows[0].totalPoints - row.totalPoints,
+    movement: hasHistory && !previous.some(other => other.userId !== row.userId && other.totalPoints === row.totalPoints - row.roundPoints)
+      ? previous.findIndex(other => other.userId === row.userId) - index
+      : null,
+  }));
+}
+
+function PositionChange({ row }: { row: RankingRow }) {
+  return (
+    <span className="text-xs font-bold text-[var(--muted)]">
+      {row.movement === null ? '—' : row.movement > 0 ? `↑${row.movement}` : row.movement < 0 ? `↓${-row.movement}` : '0'}
+    </span>
+  );
 }
 
 function Avatar({
@@ -320,442 +350,50 @@ function Avatar({
   );
 }
 
-function ModeCards({
-  mode,
-  onChange,
-}: {
-  mode: LeaderboardMode;
-  onChange: (mode: LeaderboardMode) => void;
-}) {
-  return (
-    <div className="-mx-3 flex gap-3 overflow-x-auto px-3 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0">
-      {(['overall', 'epl', 'ucl'] as LeaderboardMode[]).map((itemMode) => {
-        const meta = MODE_META[itemMode];
-        const active = mode === itemMode;
+function ModeCards({ mode, onChange }: { mode: LeaderboardMode; onChange: (mode: LeaderboardMode) => void }) {
+  return <div className="league-modes">{(['overall', 'epl', 'ucl'] as LeaderboardMode[]).map(item => (
+    <button key={item} aria-pressed={mode === item} onClick={() => onChange(item)}>
+      <LockedIcon src={MODE_META[item].icon} className="league-mode-icon" />
+      <strong>{item === 'epl' ? 'АПЛ' : item === 'ucl' ? 'Лига чемпионов' : 'Общий рейтинг'}</strong>
+      <small>{MODE_META[item].subtitle}</small>
+    </button>
+  ))}</div>;
+}
 
-        const background =
-          itemMode === 'overall'
-            ? 'linear-gradient(110deg, rgba(8,30,25,.98), rgba(6,16,31,.98) 55%, rgba(8,20,43,.98))'
-            : itemMode === 'epl'
-              ? 'linear-gradient(110deg, rgba(6,22,15,.98), rgba(8,42,26,.98))'
-              : 'linear-gradient(110deg, rgba(7,17,34,.98), rgba(10,27,62,.98))';
-
-        return (
-          <button
-            key={itemMode}
-            type="button"
-            onClick={() => onChange(itemMode)}
-            className="relative min-h-[104px] min-w-[286px] overflow-hidden rounded-2xl border p-4 text-left transition duration-200 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/20 sm:min-w-0"
-            style={{
-              background,
-              borderColor: active ? `${meta.accent}99` : 'rgba(255,255,255,.08)',
-              boxShadow: active
-                ? `0 0 0 1px ${meta.accent}33, 0 16px 36px ${meta.accentSoft}`
-                : '0 12px 30px rgba(0,0,0,.22)',
-            }}
-          >
-            <span
-              className="absolute -bottom-8 right-4 h-20 w-32 rounded-full blur-3xl"
-              style={{ backgroundColor: meta.accentSoft }}
-            />
-            <div className="relative flex items-center gap-3">
-              <div
-                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border bg-black/20"
-                style={{
-                  color: meta.accent,
-                  borderColor: active
-                    ? `${meta.accent}66`
-                    : 'rgba(255,255,255,.08)',
-                }}
-              >
-                <LockedIcon src={meta.icon} className="h-7 w-7" />
-              </div>
-              <div className="min-w-0">
-                <div className="line-clamp-2 text-sm font-black uppercase leading-5 tracking-wide text-white sm:truncate">
-                  {meta.title}
-                </div>
-                <div className="mt-1 text-xs font-semibold text-slate-400">
-                  {meta.subtitle}
-                </div>
-              </div>
-              {active && (
-                <div
-                  className="ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-full"
-                  style={{ color: meta.accent }}
-                >
-                  <LockedIcon
-                    src={`${ICON_ROOT}/league-card-check.svg`}
-                    className="h-7 w-7"
-                  />
-                </div>
-              )}
-            </div>
-          </button>
-        );
-      })}
+function TopHero({ rows, mode }: { rows: RankingRow[]; mode: LeaderboardMode }) {
+  const top = rows.slice(0, 3);
+  const ordered = top.length === 3 ? [top[1], top[0], top[2]] : top;
+  return <div className="league-podium">{ordered.map(row => (
+    <div key={row.userId} className="league-podium-card" data-rank={row.rank}>
+      <div className="league-podium-head"><b>{row.rank}</b>{row.movement !== null && <PositionChange row={row} />}</div>
+      <Avatar row={row} size="md" />
+      <strong>{row.userName}</strong>
+      <b>{formatPoints(row.totalPoints)} <small>очк.</small></b>
+      <small>{mode === 'overall' ? `АПЛ ${formatPoints(row.eplPoints)} · ЛЧ ${formatPoints(row.uclPoints)}` : `За тур ${formatPoints(row.roundPoints)}`}</small>
+      {row.hasBallonDorBonus && <span>Бонус Золотого мяча</span>}
     </div>
-  );
+  ))}</div>;
 }
 
-function TopHero({
-  rows,
-  mode,
-}: {
-  rows: RankingRow[];
-  mode: LeaderboardMode;
-}) {
-  if (rows.length === 0) return null;
-
-  const topRows = rows.slice(0, 3);
-
-  const renderCard = (
-    row: RankingRow,
-    {
-      compact = false,
-      winner = false,
-    }: {
-      compact?: boolean;
-      winner?: boolean;
-    } = {}
-  ) => {
-    const accent =
-      row.rank === 1
-        ? '#f6c84c'
-        : row.rank === 2
-          ? '#c7d2e0'
-          : '#e58a58';
-
-    return (
-      <div
-        key={row.userId}
-        className={`relative flex min-w-0 flex-col items-center rounded-2xl border text-center ${
-          compact ? 'px-2 py-3.5' : 'px-3 py-5'
-        } ${winner ? 'sm:-translate-y-2' : ''}`}
-        style={{
-          borderColor: `${accent}4d`,
-          background:
-            row.rank === 1
-              ? 'linear-gradient(180deg, rgba(245,195,64,.13), rgba(8,15,25,.68))'
-              : 'linear-gradient(180deg, rgba(255,255,255,.035), rgba(8,15,25,.64))',
-          boxShadow:
-            row.rank === 1
-              ? '0 18px 40px rgba(212,164,44,.12)'
-              : '0 12px 28px rgba(0,0,0,.18)',
-        }}
-      >
-        {row.rank === 1 && (
-          <div className="mb-2 text-[#f6c84c]">
-            <LockedIcon
-              src={`${ICON_ROOT}/leader-crown-v2.svg`}
-              className={compact ? 'h-5 w-5' : 'h-6 w-6'}
-            />
-          </div>
-        )}
-
-        <div className="flex items-center justify-center gap-3">
-          <span
-            className={`font-black ${
-              compact ? 'text-2xl' : 'text-3xl sm:text-4xl'
-            }`}
-            style={{ color: accent }}
-          >
-            {row.rank}
-          </span>
-          <Avatar row={row} size={compact ? 'md' : 'lg'} />
-        </div>
-
-        <div className={`mt-3 max-w-full font-black text-white flex items-center justify-center gap-1.5 ${compact ? 'text-xs' : 'text-sm'}`}>
-          <span className="truncate">{row.userName}</span>
-          {row.hasBallonDorBonus && (
-            <img src="/ballon-dor.png" alt="Золотой мяч" className="w-3.5 h-3.5 object-contain shrink-0 drop-shadow-[0_0_5px_rgba(245,158,11,0.6)]" title="Угадал обладателя Золотого мяча (+5 очков)" />
-          )}
-        </div>
-
-        <div
-          className={`mt-1 font-black ${compact ? 'text-base' : 'text-lg'}`}
-          style={{ color: accent }}
-        >
-          {formatPoints(row.totalPoints)} очков
-        </div>
-
-        {mode === 'overall' ? (
-          <div className="mt-3 flex flex-wrap justify-center gap-1.5">
-            <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-1 text-[10px] font-black text-emerald-300">
-              АПЛ {formatPoints(row.eplPoints)}
-            </span>
-            <span className="rounded-full border border-blue-400/30 bg-blue-400/10 px-2 py-1 text-[10px] font-black text-blue-300">
-              ЛЧ {formatPoints(row.uclPoints)}
-            </span>
-          </div>
-        ) : (
-          <div className="mt-3 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-            За тур {formatPoints(row.roundPoints)}
-          </div>
-        )}
-      </div>
-    );
-  };
-
-  const desktopRows =
-    topRows.length >= 3 ? [topRows[1], topRows[0], topRows[2]] : topRows;
-
-  return (
-    <>
-      <div
-        className={`hidden items-end gap-5 px-4 py-5 sm:grid ${
-          desktopRows.length === 1
-            ? 'mx-auto max-w-sm grid-cols-1'
-            : desktopRows.length === 2
-              ? 'mx-auto max-w-2xl grid-cols-2'
-              : 'grid-cols-3'
-        }`}
-      >
-        {desktopRows.map((row) =>
-          renderCard(row, { winner: row.rank === 1 })
-        )}
-      </div>
-
-      <div className="space-y-3 px-1 py-2 sm:hidden">
-        {topRows[0] && renderCard(topRows[0], { winner: true, compact: true })}
-        {topRows.length > 1 && (
-          <div className="grid grid-cols-2 gap-3">
-            {topRows.slice(1, 3).map((row) =>
-              renderCard(row, { compact: true })
-            )}
-          </div>
-        )}
-      </div>
-    </>
-  );
+function MyPosition({ row, mode, rows }: { row: RankingRow | null; mode: LeaderboardMode; rows: RankingRow[] }) {
+  if (!row) return null;
+  return <div className="league-my-position">
+    <small>Твоя позиция</small>
+    <div><strong>{row.rank}</strong><Avatar row={row} size="sm" /><b>{row.userName}</b><span>{formatPoints(row.totalPoints)} очк.</span></div>
+    <small>{row.gap > 0 ? `До лидера ${formatPoints(row.gap)} очк.` : 'Лидер рейтинга'} {mode !== 'overall' && ` · За тур ${formatPoints(row.roundPoints)}`}</small>
+    <div className="league-neighbors">{[rows[row.rank - 2], rows[row.rank]].map((neighbor, index) => neighbor && (
+      <div key={neighbor.userId}><small>{index ? 'Ближайший позади' : 'Ближайший впереди'}</small><b>{neighbor.userName}</b><span>{formatPoints(Math.abs(neighbor.totalPoints - row.totalPoints))} очк.</span></div>
+    ))}</div>
+  </div>;
 }
 
-function MyPosition({
-  row,
-  mode,
-}: {
-  row: RankingRow | null;
-  mode: LeaderboardMode;
-}) {
-  return (
-    <div className="rounded-2xl border border-emerald-400/35 bg-emerald-400/[0.08] px-4 py-3 shadow-[0_8px_28px_rgba(0,0,0,.18)]">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="flex shrink-0 items-center gap-2 text-emerald-300">
-          <LockedIcon src={`${ICON_ROOT}/my-rank.svg`} className="h-5 w-5" />
-          <span className="text-[11px] font-black uppercase tracking-wider">
-            Ваша позиция
-          </span>
-        </div>
-
-        {row ? (
-          <>
-            <div className="flex min-w-0 flex-1 items-center gap-3">
-              <div className="w-8 shrink-0 text-center text-lg font-black text-white">
-                {row.rank}
-              </div>
-              <Avatar row={row} size="sm" />
-              <div className="min-w-0 flex items-center gap-1.5 text-sm font-black text-white">
-                <span className="truncate">{row.userName}</span>
-                {row.hasBallonDorBonus && (
-                  <img src="/ballon-dor.png" alt="Золотой мяч" className="w-3.5 h-3.5 object-contain shrink-0 drop-shadow-[0_0_5px_rgba(245,158,11,0.6)]" title="Угадал обладателя Золотого мяча (+5 очков)" />
-                )}
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-              {mode === 'overall' ? (
-                <>
-                  <span className="rounded-full bg-emerald-400/10 px-2.5 py-1 text-[10px] font-black text-emerald-300">
-                    АПЛ {formatPoints(row.eplPoints)}
-                  </span>
-                  <span className="rounded-full bg-blue-400/10 px-2.5 py-1 text-[10px] font-black text-blue-300">
-                    ЛЧ {formatPoints(row.uclPoints)}
-                  </span>
-                </>
-              ) : (
-                <span className="text-xs font-bold text-slate-400">
-                  За тур {formatPoints(row.roundPoints)}
-                </span>
-              )}
-              <span className="text-sm font-black text-white">
-                {formatPoints(row.totalPoints)} очков
-              </span>
-              <span
-                className="text-xs font-bold text-slate-500"
-                title="История позиции пока не хранится надёжно"
-              >
-                —
-              </span>
-            </div>
-          </>
-        ) : (
-          <div className="text-sm font-semibold text-slate-400">
-            Вы пока не участвуете в этом рейтинге.
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function DesktopHeader({ mode }: { mode: LeaderboardMode }) {
-  return (
-    <div
-      className={`hidden items-center gap-3 rounded-xl bg-white/[0.025] px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-500 md:grid ${
-        mode === 'overall'
-          ? 'grid-cols-[56px_minmax(220px,1fr)_120px_120px_120px_120px]'
-          : 'grid-cols-[56px_minmax(220px,1fr)_130px_130px_130px]'
-      }`}
-    >
-      <span className="text-center">#</span>
-      <span>Менеджер</span>
-      {mode === 'overall' ? (
-        <>
-          <span className="text-right">АПЛ</span>
-          <span className="text-right">ЛЧ</span>
-          <span className="text-right">Всего</span>
-          <span className="text-right">Изменение</span>
-        </>
-      ) : (
-        <>
-          <span className="text-right">За тур</span>
-          <span className="text-right">Всего</span>
-          <span className="text-right">Изменение</span>
-        </>
-      )}
-    </div>
-  );
-}
-
-function RankingItem({
-  row,
-  mode,
-  currentUserId,
-}: {
-  row: RankingRow;
-  mode: LeaderboardMode;
-  currentUserId: string | null;
-}) {
-  const isMe = row.userId === currentUserId;
-
-  return (
-    <>
-      <div
-        className={`hidden items-center gap-3 rounded-xl border px-4 py-3 transition md:grid ${
-          mode === 'overall'
-            ? 'grid-cols-[56px_minmax(220px,1fr)_120px_120px_120px_120px]'
-            : 'grid-cols-[56px_minmax(220px,1fr)_130px_130px_130px]'
-        } ${
-          isMe
-            ? 'border-emerald-400/20 bg-emerald-400/[0.06]'
-            : 'border-white/[0.035] bg-black/20 hover:border-white/[0.08]'
-        }`}
-      >
-        <div className="text-center text-xs font-black text-slate-500">
-          {row.rank}
-        </div>
-        <div className="flex min-w-0 items-center gap-3">
-          <Avatar row={row} size="sm" />
-          <div className="min-w-0 flex items-center gap-1.5 text-sm font-bold text-white">
-            <span className="truncate">{row.userName}</span>
-            {row.hasBallonDorBonus && (
-              <img src="/ballon-dor.png" alt="Золотой мяч" className="w-3.5 h-3.5 object-contain shrink-0 drop-shadow-[0_0_5px_rgba(245,158,11,0.6)]" title="Угадал обладателя Золотого мяча (+5 очков)" />
-            )}
-            {isMe && (
-              <span className="text-[10px] font-black text-emerald-300 shrink-0">
-                (Вы)
-              </span>
-            )}
-          </div>
-        </div>
-
-        {mode === 'overall' ? (
-          <>
-            <div className="text-right text-sm font-black text-emerald-300">
-              {formatPoints(row.eplPoints)}
-            </div>
-            <div className="text-right text-sm font-black text-blue-300">
-              {formatPoints(row.uclPoints)}
-            </div>
-            <div className="text-right text-sm font-black text-white">
-              {formatPoints(row.totalPoints)}
-            </div>
-            <div
-              className="text-right text-sm font-bold text-slate-500"
-              title="История позиции пока не хранится надёжно"
-            >
-              —
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="text-right text-sm font-bold text-slate-300">
-              {formatPoints(row.roundPoints)}
-            </div>
-            <div className="text-right text-sm font-black text-white">
-              {formatPoints(row.totalPoints)}
-            </div>
-            <div
-              className="text-right text-sm font-bold text-slate-500"
-              title="История позиции пока не хранится надёжно"
-            >
-              —
-            </div>
-          </>
-        )}
-      </div>
-
-      <div
-        className={`rounded-xl border p-3 md:hidden ${
-          isMe
-            ? 'border-emerald-400/25 bg-emerald-400/[0.07]'
-            : 'border-white/[0.05] bg-black/20'
-        }`}
-      >
-        <div className="flex items-center gap-3">
-          <div className="w-6 shrink-0 text-center text-xs font-black text-slate-500">
-            {row.rank}
-          </div>
-          <Avatar row={row} size="sm" />
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 text-sm font-black text-white">
-              <span className="truncate">{row.userName}</span>
-              {row.hasBallonDorBonus && (
-                <img src="/ballon-dor.png" alt="Золотой мяч" className="w-3.5 h-3.5 object-contain shrink-0 drop-shadow-[0_0_5px_rgba(245,158,11,0.6)]" title="Угадал обладателя Золотого мяча (+5 очков)" />
-              )}
-              {isMe && (
-                <span className="text-[10px] text-emerald-300 shrink-0">
-                  (Вы)
-                </span>
-              )}
-            </div>
-
-            {mode === 'overall' ? (
-              <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[10px] font-bold">
-                <span className="text-emerald-300">
-                  АПЛ {formatPoints(row.eplPoints)}
-                </span>
-                <span className="text-blue-300">
-                  ЛЧ {formatPoints(row.uclPoints)}
-                </span>
-              </div>
-            ) : (
-              <div className="mt-1 text-[10px] font-bold text-slate-500">
-                За тур {formatPoints(row.roundPoints)}
-              </div>
-            )}
-          </div>
-          <div className="text-right">
-            <div className="text-sm font-black text-white">
-              {formatPoints(row.totalPoints)}
-            </div>
-            <div className="text-[9px] font-bold uppercase tracking-wide text-slate-600">
-              всего
-            </div>
-          </div>
-        </div>
-      </div>
-    </>
-  );
+function RankingItem({ row, mode, currentUserId }: { row: RankingRow; mode: LeaderboardMode; currentUserId: string | null }) {
+  return <div className="league-row" data-mine={row.userId === currentUserId}>
+    <span>{row.rank}</span><PositionChange row={row} /><Avatar row={row} size="sm" />
+    <strong>{row.userName}{row.hasBallonDorBonus && <small> · Золотой мяч</small>}</strong>
+    {mode === 'overall' ? <><span>{formatPoints(row.eplPoints)}</span><span>{formatPoints(row.uclPoints)}</span></> : <span>{formatPoints(row.roundPoints)}</span>}
+    <b>{formatPoints(row.totalPoints)}</b>
+  </div>;
 }
 
 function Pagination({
@@ -836,8 +474,8 @@ function LeaderboardPanel({
   }, [page, safePage, onPage]);
 
   return (
-    <section className="overflow-hidden rounded-[22px] border border-white/[0.07] bg-[#09111d]/90 shadow-[0_24px_70px_rgba(0,0,0,.38)] backdrop-blur-2xl">
-      <div className="border-b border-white/[0.06] px-4 py-5 sm:px-6">
+    <section className="league-panel">
+      <div className="league-panel-head">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h2 className="text-xl font-black uppercase tracking-wide text-white sm:text-2xl">
@@ -860,13 +498,15 @@ function LeaderboardPanel({
       </div>
 
       {rows.length > 0 ? (
-        <div className="space-y-4 p-3 sm:p-5">
+        <div className="league-panel-content">
           <TopHero rows={rows} mode={mode} />
-          <MyPosition row={myRow} mode={mode} />
+          <MyPosition row={myRow} mode={mode} rows={rows} />
 
           {tableRows.length > 0 && (
             <div className="space-y-2">
-              <DesktopHeader mode={mode} />
+              <h3 className="league-list-title">Рейтинг участников</h3>
+              <p className="league-list-note">Первые три участника показаны выше</p>
+              <div className="league-row-head"># · Менеджер <span>{mode === 'overall' ? 'АПЛ · ЛЧ · Всего' : 'За тур · Всего'}</span></div>
               {paginated.map((row) => (
                 <RankingItem
                   key={row.userId}
@@ -901,60 +541,17 @@ function PrivateLeagueList({
   leagues: PrivateLeague[];
   onSelect: (league: PrivateLeague) => void;
 }) {
-  if (leagues.length === 0) {
-    return (
-      <div className="rounded-[22px] border border-white/[0.07] bg-[#09111d]/88 px-5 py-14 text-center backdrop-blur-2xl">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-white/[0.08] bg-white/[0.03] text-slate-300">
-          <LockedIcon src={`${ICON_ROOT}/tab-private.svg`} className="h-7 w-7" />
-        </div>
-        <div className="mt-4 text-base font-black text-white">
-          Приватных лиг пока нет
-        </div>
-        <div className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
-          Здесь появятся приватные лиги, в которых вы участвуете.
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="rounded-[22px] border border-white/[0.07] bg-[#09111d]/88 p-4 backdrop-blur-2xl sm:p-5">
-      <div className="mb-4">
-        <h2 className="text-lg font-black uppercase tracking-wide text-white">
-          Мои лиги
-        </h2>
-        <p className="mt-1 text-xs font-semibold text-slate-500">
-          Выберите приватную лигу для просмотра рейтинга.
-        </p>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {leagues.map((league) => (
-          <button
-            type="button"
-            key={league.id}
-            onClick={() => onSelect(league)}
-            className="group rounded-2xl border border-white/[0.07] bg-black/20 p-4 text-left transition hover:border-emerald-400/25 hover:bg-emerald-400/[0.04]"
-          >
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.03] text-slate-300 transition group-hover:text-emerald-300">
-                <LockedIcon
-                  src={`${ICON_ROOT}/tab-private.svg`}
-                  className="h-6 w-6"
-                />
-              </div>
-              <div className="min-w-0">
-                <div className="truncate text-sm font-black text-white">
-                  {league.name}
-                </div>
-                <div className="mt-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                  Открыть рейтинг
-                </div>
-              </div>
-            </div>
-          </button>
-        ))}
-      </div>
-    </div>
+    <section className="league-private">
+      <h2>Мои лиги</h2>
+      <p>Выбери приватную лигу, чтобы открыть рейтинг друзей.</p>
+      {leagues.length === 0 ? <p className="league-private-empty">Приватных лиг пока нет</p> : leagues.map(league => (
+        <button key={league.id} onClick={() => onSelect(league)}>
+          <LockedIcon src={`${ICON_ROOT}/tab-private.svg`} className="h-7 w-7" />
+          <span><strong>{league.name}</strong><small>Открыть рейтинг</small></span><b>›</b>
+        </button>
+      ))}
+    </section>
   );
 }
 
@@ -1271,25 +868,19 @@ export default function LeaderboardSystemV2() {
   }
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-[#050b14] pb-28 text-white lg:pb-12">
-      <div
-        className="fixed inset-0 bg-cover bg-center transition-all duration-500"
-        style={{ backgroundImage }}
-      />
-      <div className="fixed inset-0 bg-[#020711]/20" />
+    <div className="leagues-screen" data-league={mode === 'ucl' ? 'ucl' : 'epl'}>
 
-      <main className="relative z-10 mx-auto w-full max-w-[1240px] px-3 pb-8 pt-3 sm:px-5 sm:pt-5">
-        <div className="mb-6">
-          <h1 className="text-2xl font-black uppercase tracking-wide text-white sm:text-3xl">
-            Таблица лидеров
-          </h1>
+
+      <main className="squad-shell">
+        <div className="squad-title league-title">
+          <b className="squad-kicker">Fantasy &amp; Friends · Сезон 26/27</b>
+          <h1>Лиги</h1>
           <p className="mt-2 max-w-2xl text-xs font-medium leading-5 text-slate-400 sm:text-sm">
-            Сравнивай результаты, поднимайся в рейтинге и следи за прогрессом
-            во всех турнирах Fantasy & Friends.
+            Сравни очки, найди своё место и посмотри, кто впереди.
           </p>
         </div>
 
-        <div className="mb-4 flex gap-6 border-b border-white/[0.08]">
+        <div className="league-tabs">
           {[
             {
               key: 'global' as const,
@@ -1308,15 +899,11 @@ export default function LeaderboardSystemV2() {
                 type="button"
                 key={item.key}
                 onClick={() => changeTab(item.key)}
-                className={`relative flex items-center gap-2 pb-3 text-xs font-black transition focus:outline-none focus-visible:ring-2 focus-visible:ring-white/15 sm:text-sm ${
-                  active ? 'text-emerald-300' : 'text-slate-500 hover:text-white'
-                }`}
+                aria-pressed={active}
               >
                 <LockedIcon src={item.icon} className="h-5 w-5" />
                 <span>{item.label}</span>
-                {active && (
-                  <span className="absolute bottom-0 left-0 h-[2px] w-full rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(49,229,139,.55)]" />
-                )}
+
               </button>
             );
           })}
@@ -1376,7 +963,7 @@ export default function LeaderboardSystemV2() {
             </div>
 
             {loadingPrivate ? (
-              <div className="rounded-[22px] border border-white/[0.07] bg-[#09111d]/90 px-5 py-16 text-center text-sm font-semibold text-slate-500 backdrop-blur-2xl">
+              <div className="panel px-5 py-16 text-center text-sm font-semibold text-slate-500 backdrop-blur-2xl">
                 Загружаем приватный рейтинг...
               </div>
             ) : (

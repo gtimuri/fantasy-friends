@@ -84,7 +84,6 @@ export default function AuthPage() {
       }
 
       // Устанавливаем флаг перед переходом и отправляем в турниры
-      sessionStorage.setItem('showSplash', 'true');
       router.push('/main');
     } else {
       const { error: signInError } = await supabase.auth.signInWithPassword({
@@ -99,7 +98,6 @@ export default function AuthPage() {
       }
 
       // Устанавливаем флаг перед переходом и отправляем в турниры
-      sessionStorage.setItem('showSplash', 'true');
       router.push('/main');
     }
 

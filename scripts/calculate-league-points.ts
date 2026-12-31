@@ -1,6 +1,7 @@
 import { config } from 'dotenv';
 import { createClient } from '@supabase/supabase-js';
 import { ScoringEngine, type ScoredPlayer } from '../src/lib/scoring';
+import { SECRET_EVENT_ENABLED, savedEventBonus } from '../src/lib/secret-event';
 import { getLeagueConfig } from '../src/lib/league-config';
 
 config({ path: '.env.local' });
@@ -200,11 +201,22 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
 
   // Результаты дуэлей: считаются в базе одной функцией (единственный источник правды)
   const duelOutcomeByUser = new Map<string, string>();
-  if (LEAGUE === 'epl' && dbGameweekId === DUEL_GW) {
+  if (SECRET_EVENT_ENABLED && LEAGUE === 'epl' && dbGameweekId === DUEL_GW) {
     const { data: duelRows, error: duelError } = await supabase.rpc('duel_compute_for_gameweek', { p_gameweek_id: DUEL_GW });
     if (duelError) throw duelError;
     for (const row of (duelRows || []) as Array<{ challenger: string; outcome: string }>) {
       duelOutcomeByUser.set(row.challenger, row.outcome);
+    }
+  }
+
+  if (LEAGUE === 'epl' && dbGameweekId === 11) {
+    for (const squad of targetSquads) {
+      if (!squad.secret_event_player_1_success && !squad.secret_event_player_2_success) continue;
+      const goalkeeper = allPlayers.find(p => Number(p.id) === Number(squad.clean_sheet_goalkeeper_id));
+      const defender = allPlayers.find(p => Number(p.id) === Number(squad.clean_sheet_defender_id));
+      if (!squad.clean_sheet_goalkeeper_id || !squad.clean_sheet_defender_id || !goalkeeper || !defender) {
+        throw new Error(`Не удалось восстановить выбор секретного ивента для состава ${squad.id}`);
+      }
     }
   }
 
@@ -257,6 +269,11 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
           if (squad.secret_event_player_1_success) eventBonus += pointsPerSuccess;
           if (squad.secret_event_player_2_success) eventBonus += pointsPerSuccess;
         }
+      }
+    } else if (!SECRET_EVENT_ENABLED) {
+      // Для других туров сохранённый total_points уже включает бонус.
+      if (recalculatedSquadPoints.has(squad.id)) {
+        eventBonus = savedEventBonus(LEAGUE, dbGameweekId, squad.secret_event_success);
       }
     } else if (LEAGUE === 'epl' && Number(squad.gameweek_id) === SECRET_EVENT_GW) {
       if (dbGameweekId === SECRET_EVENT_GW) {
@@ -328,7 +345,7 @@ async function calculateLeaguePoints(gameweekId: number, dryRun: boolean) {
       if (isTargetGw && isNewlySuccessful) {
         update.secret_event_success = true;
       }
-      if (isTargetGw && LEAGUE === 'epl' && dbGameweekId === DUEL_GW) {
+      if (SECRET_EVENT_ENABLED && isTargetGw && LEAGUE === 'epl' && dbGameweekId === DUEL_GW) {
         update.secret_event_success = eventBonus > 0;
       }
 

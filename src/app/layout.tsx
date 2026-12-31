@@ -1,19 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { MotionConfig } from "framer-motion";
 import Navbar from "@/components/Navbar";
 import WrappedEntry from "@/components/wrapped/WrappedEntry";
 import { Analytics } from '@vercel/analytics/next';
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
 
 export const metadata: Metadata = {
   title: "Fantasy Football",
@@ -27,7 +17,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#030805",
+  themeColor: "#0b161d",
 };
 
 export default function RootLayout({
@@ -38,18 +28,18 @@ export default function RootLayout({
   return (
     <html
       lang="ru"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className="h-full antialiased"
     >
-      <body className="min-h-full flex flex-col text-white relative bg-[#030805]">
+      <body className="min-h-full flex flex-col text-white relative bg-background">
         
         {/* Навбар */}
-        <Navbar />
-        
-        {/* Глобальный отступ сверху для всех страниц */}
-        <main className="flex-1 pt-28">
-          <WrappedEntry />
-          {children}
-        </main>
+        <MotionConfig reducedMotion="user">
+          <Navbar />
+          <main className="flex-1 pt-[68px] lg:pt-[72px]">
+            <WrappedEntry />
+            {children}
+          </main>
+        </MotionConfig>
 
         <Analytics />
       </body>

@@ -1,3 +1,4 @@
+import { SECRET_EVENT_ENABLED } from '../src/lib/secret-event';
 import { config } from 'dotenv';
 import { createClient } from '@supabase/supabase-js';
 
@@ -34,10 +35,12 @@ async function createSquadSnapshots(gameweekId: number) {
     bench: team.bench || [],
     captain_id: team.captain_id,
     vice_captain_id: team.vice_captain_id,
-    secret_event_player_id: team.secret_event_player_id ?? null,
-    secret_event_player_id_2: team.secret_event_player_id_2 ?? null,
-    clean_sheet_goalkeeper_id: team.clean_sheet_goalkeeper_id ?? null,
-    clean_sheet_defender_id: team.clean_sheet_defender_id ?? null,
+    ...(SECRET_EVENT_ENABLED ? {
+      secret_event_player_id: team.secret_event_player_id ?? null,
+      secret_event_player_id_2: team.secret_event_player_id_2 ?? null,
+      clean_sheet_goalkeeper_id: team.clean_sheet_goalkeeper_id ?? null,
+      clean_sheet_defender_id: team.clean_sheet_defender_id ?? null,
+    } : {}),
     total_points: 0 // Очки пока 0, они посчитаются после матчей
   }));
 
@@ -45,7 +48,10 @@ async function createSquadSnapshots(gameweekId: number) {
   if (snapshotsToInsert.length > 0) {
     const { error: insertError } = await supabase
       .from('user_squads')
-      .upsert(snapshotsToInsert, { onConflict: 'user_id,gameweek_id,league' });
+      .upsert(snapshotsToInsert, {
+        onConflict: 'user_id,gameweek_id,league',
+        ignoreDuplicates: !SECRET_EVENT_ENABLED,
+      });
 
     if (insertError) {
       console.error('❌ Ошибка при создании снимков:', insertError.message);

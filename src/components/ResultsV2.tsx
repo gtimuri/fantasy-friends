@@ -1,6 +1,8 @@
 'use client';
 
 import { supabase } from '@/lib/supabase';
+import './results/results.css';
+import PlayerAvatar from '@/components/PlayerAvatar';
 import { useState, useEffect } from 'react';
 import EplPlayerCardV1 from '@/components/EplPlayerCardV1';
 import UclPlayerCardV1 from '@/components/UclPlayerCardV1';
@@ -12,6 +14,15 @@ import EventPanel from '@/components/results/EventPanel';
 import type { ResultsEvent } from '@/components/results/types';
 import { getLeagueConfig } from '@/lib/league-config';
 
+
+function MatchTeamLogo({ src, name }: { src?: string; name: string }) {
+  const [failedSrc, setFailedSrc] = useState<string>();
+  const initials = name.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase();
+  if (!src || src === failedSrc) {
+    return <span aria-hidden="true" className="teamLogoMini teamLogoFallback">{initials || '—'}</span>;
+  }
+  return <img src={src} alt="" className="teamLogoMini" onError={() => setFailedSrc(src)} />;
+}
 
 // --- ВСТРОЕННЫЕ ТИПЫ ---
 export type ResultsLeague = 'epl' | 'ucl';
@@ -27,6 +38,7 @@ export interface ResultsPlayer {
   points: number | null;
   captain?: boolean;
   viceCaptain?: boolean;
+  doublePoints?: boolean;
   injuryStatus?: string | null;
 }
 
@@ -179,7 +191,7 @@ function PlayerChip({
   const points =
     player.points === null
       ? '—'
-      : player.captain
+      : player.doublePoints
         ? `${formatPoints(player.points)} ×2`
         : formatPoints(player.points);
 
@@ -190,8 +202,6 @@ function PlayerChip({
       title={player.team ? `${player.name} · ${player.team}` : player.name}
       onClick={() => onClick?.(player)}
     >
-      {player.captain ? <span className="roleMark captain">C</span> : null}
-      {player.viceCaptain ? <span className="roleMark vice">V</span> : null}
       {player.injuryStatus === 'out' && (
         <img src="/icons/injury-badge.png" alt="Травма" className="injuryBadgePitch" />
       )}
@@ -201,7 +211,7 @@ function PlayerChip({
             src={`/players/${player.id}.png`}
             alt={player.name}
             className="playerPhoto"
-            onError={(e) => { e.currentTarget.src = '/players/default.png'; }}
+            onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/players/default.png'; }}
           />
           <div className="playerPhotoGradient" />
         </div>
@@ -254,7 +264,7 @@ function ResultsBench({ bench, onPlayerClick }: { bench: ResultsFixture['bench']
             title={player.team ? `${player.name} · ${player.team}` : player.name} 
             onClick={() => onPlayerClick?.(player)}
           >
-            <div className="benchPosition">{getRuPosition(player.position)}</div>
+            <PlayerAvatar id={player.id} name={player.name} className="w-10 h-10" />
             <div className="benchPlayer">
               <div className="benchPlayerNameRow">
                 <strong>{player.name.split(' ').pop()}</strong>
@@ -280,9 +290,9 @@ function RoundTopPerformers({ players, onPlayerClick }: { players: ResultsPlayer
   if (!players || !players.length) return null;
 
   return (
-    <section className="rankingSection mt-4">
+    <section className="rankingSection">
       <div className="rankingSectionHeader">
-        <div><span className="sectionEyebrow">Герои тура</span></div>
+        <div><span className="sectionEyebrow">Лучшие игроки</span><strong>Герои тура</strong></div>
       </div>
       <div className="rankingRows">
         {players.map((player, index) => (
@@ -298,7 +308,7 @@ function RoundTopPerformers({ players, onPlayerClick }: { players: ResultsPlayer
                 src={`/players/${player.id}.png`} 
                 alt={player.name} 
                 style={{ width: '28px', height: '28px', borderRadius: '50%', objectFit: 'cover', background: 'rgba(255,255,255,0.05)', flexShrink: 0 }}
-                onError={(e) => { e.currentTarget.src = '/players/default.png'; }} 
+                onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/players/default.png'; }}
               />
               <span className="rankingName" style={{ flex: 1 }}>
                 <span className="rankingNameLine"><strong>{player.name.split(' ').pop()}</strong></span>
@@ -316,9 +326,11 @@ function RoundTopPerformers({ players, onPlayerClick }: { players: ResultsPlayer
 function RoundKeyPlayers({
   starters,
   bench,
+  squadPoints,
 }: {
   starters: ResultsPlayer[];
   bench: ResultsBenchPlayer[];
+  squadPoints: number;
 }) {
   const playersWithPoints = starters.filter((player) => player.points !== null);
   const bestPlayer = playersWithPoints.reduce<ResultsPlayer | null>(
@@ -330,42 +342,54 @@ function RoundKeyPlayers({
     },
     null,
   );
-  const captain = starters.find((player) => player.captain);
+  const captain = starters.find((player) => player.doublePoints);
   const captainRaw = captain?.points ?? null;
   const captainContribution = captainRaw === null ? null : captainRaw * 2;
   const benchContribution = bench.reduce(
     (sum, player) => sum + (player.countedPoints ?? 0),
     0,
   );
+  const startersRaw = starters.reduce((sum, player) => sum + (player.points ?? 0), 0);
+  const visibleTotal = startersRaw + (captainRaw ?? 0) + benchContribution;
+  const discrepancy = Math.abs(visibleTotal - squadPoints) > 0.05;
 
   return (
     <section className="keyPlayersSection">
       <div className="sectionHeading">
         <div>
           <span className="sectionEyebrow">Ключевые игроки</span>
-          <strong>Главные события состава</strong>
+          <strong>Кто сделал тур</strong>
         </div>
       </div>
       <div className="keyPlayersGrid">
         <div className="keyPlayerCard">
           <span className="keyPlayerLabel">Лучший игрок</span>
-          <strong>{bestPlayer?.name ?? '—'}</strong>
+          {bestPlayer && <PlayerAvatar id={bestPlayer.id} name={bestPlayer.name} className="w-12 h-12" />}
+          <strong>{bestPlayer?.name.split(" ").pop() ?? '—'}</strong>
           <span className="keyPlayerValue">
             {formatPoints(bestPlayer?.points ?? null)} очк.
           </span>
         </div>
         <div className="keyPlayerCard">
-          <span className="keyPlayerLabel">Капитан</span>
-          <strong>{captain?.name ?? '—'}</strong>
+          <span className="keyPlayerLabel">{captain?.viceCaptain ? "Вице-капитан ×2" : "Капитан"}</span>
+          {captain && <PlayerAvatar id={captain.id} name={captain.name} className="w-12 h-12" />}
+          <strong>{captain?.name.split(" ").pop() ?? '—'}</strong>
           <span className="keyPlayerValue">
-            {formatPoints(captain?.points ?? null)} очк.
+            {captainRaw === null ? '—' : formatPoints(captainRaw) + ' ×2 = ' + formatPoints(captainContribution)}
           </span>
         </div>
         <div className="keyPlayerCard">
-          <span className="keyPlayerLabel">Вклад скамейки</span>
+          <span className="keyPlayerLabel">Скамейка</span>
           <strong>{formatSignedPoints(benchContribution)}</strong>
           <span className="keyPlayerValue">в зачёт</span>
         </div>
+      </div>
+      <div className="round-breakdown">
+        <div>Стартовый состав <b>{formatPoints(startersRaw)}</b></div>
+        <div>Доп. очки {captain?.viceCaptain ? "вице-капитана" : "капитана"} <b>{formatSignedPoints(captainRaw)}</b></div>
+        <div>Запасные ×0,5 <b>{formatSignedPoints(benchContribution)}</b></div>
+        {discrepancy && <div>По доступной статистике <b>{formatPoints(visibleTotal)}</b></div>}
+        <div>{discrepancy ? "Сохранённые очки состава" : "Очки состава"} <b>{formatPoints(squadPoints)}</b></div>
       </div>
     </section>
   );
@@ -388,15 +412,11 @@ function RoundMatches({ matches }: { matches: ResultsPlayedMatch[] }) {
           <div className="matchCard" key={`${match.home}-${match.away}-${match.date}-${index}`}>
             <div className="matchTeams">
               <div className="matchTeamRow">
-                {match.homeLogo && (
-                  <img src={match.homeLogo} alt="" className="teamLogoMini" />
-                )}
+                <MatchTeamLogo src={match.homeLogo} name={match.home} />
                 <span>{match.home}</span>
               </div>
               <div className="matchTeamRow">
-                {match.awayLogo && (
-                  <img src={match.awayLogo} alt="" className="teamLogoMini" />
-                )}
+                <MatchTeamLogo src={match.awayLogo} name={match.away} />
                 <span>{match.away}</span>
               </div>
             </div>
@@ -630,7 +650,7 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
     return () => { cancelled = true; };
   }, [selectedCardPlayer, fixture.league]);
 
-  const accent = fixture.league === 'ucl' ? '#4cb3ff' : '#00e676';
+  const accent = fixture.league === 'ucl' ? '#bbd7ff' : '#b7f467';
   const standingRows = fixture.ranking.map((row) => ({ ...row, event: row.event ?? 0, predictions: row.predictions ?? 0 }));
   const selectedRow = standingRows.find((row) => row.nickname === selectedNickname);
   const sortedTotals = standingRows.map((row) => row.total).sort((a, b) => b - a);
@@ -672,34 +692,11 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
     : null;
 
   return (
-    <main className="resultsPage">
+    <div className="resultsPage">
       <div className="mx-auto w-full max-w-[1500px]">
-        <header className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 lg:mb-7">
-          <div>
-            <p className="eyebrow">Fantasy &amp; Friends</p>
-            <h1>Итоги тура</h1>
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="text-[15px] font-bold text-white/70">{fixture.round.name}</span>
-            {fixture.round.status === 'live' ? (
-              <span className="flex items-center gap-1.5 rounded-full border border-emerald-300/30 bg-emerald-400/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-emerald-300">
-                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-300" /> Live
-              </span>
-            ) : (
-              <span className="rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-white/70">Завершён</span>
-            )}
-            <div className="flex items-center gap-2">
-              <div className="h-1.5 w-24 overflow-hidden rounded-full bg-white/10 sm:w-32">
-                <div className="h-full rounded-full" style={{ width: `${fixture.round.matchesTotal ? (fixture.round.matchesFinished / fixture.round.matchesTotal) * 100 : 0}%`, background: accent }} />
-              </div>
-              <span className="text-xs font-bold text-white/60">{fixture.round.matchesFinished}/{fixture.round.matchesTotal} матчей</span>
-            </div>
-          </div>
-        </header>
-
-        <div className="space-y-5 lg:space-y-6">
-          <div className="grid gap-5 lg:grid-cols-12 lg:gap-6">
-            <div className="lg:col-span-5">
+        <div className="round-layout">
+          <div className="round-overview">
+            <div >
               <ScoreHero
                 nickname={selectedRow?.nickname ?? selectedNickname}
                 isMe={Boolean(selectedRow?.currentUser)}
@@ -717,7 +714,7 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
                 onBackToMe={() => setSelectedNickname(fixture.manager.nickname)}
               />
             </div>
-            <div className="lg:col-span-7">
+            <div >
               <Standings
                 rows={standingRows}
                 selectedNickname={selectedNickname}
@@ -731,11 +728,11 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
 
           {fixture.event && <EventPanel event={fixture.event} accent={accent} />}
 
-          <div className="grid gap-5 lg:grid-cols-12 lg:gap-6">
-            <div className="space-y-5 lg:col-span-7">
+          <div className="round-body">
+            <div className="round-team" id="round-squad">
               <div className="selectedSquadBar">
-                <span>Состав</span>
-                <strong>{selectedNickname}</strong>
+                <div><span>{selectedRow?.currentUser ? 'Мой состав' : 'Состав'}</span><strong>{selectedNickname}</strong></div>
+                <span>Только просмотр</span>
               </div>
               <ResultsPitch players={activeStarters} onPlayerClick={setSelectedCardPlayer} />
               <ResultsBench
@@ -752,8 +749,8 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
                 }
               />
             </div>
-            <div className="space-y-5 lg:col-span-5">
-              <RoundKeyPlayers starters={activeStarters} bench={activeBench} />
+            <div className="round-side">
+              <RoundKeyPlayers starters={activeStarters} bench={activeBench} squadPoints={selectedRow?.squad ?? fixture.manager.squadPoints} />
               <RoundMatches matches={fixture.playedMatches} />
               <RoundTopPerformers players={topOverallPlayers} onPlayerClick={setSelectedCardPlayer} />
             </div>
@@ -764,6 +761,9 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
       {selectedCardData ? (
         <div
           className="playerCardOverlay"
+          tabIndex={-1}
+          ref={node => { if (node && !node.contains(document.activeElement)) node.focus(); }}
+          onKeyDown={event => { if (event.key === "Escape") setSelectedCardPlayer(null); }}
           role="dialog"
           aria-modal="true"
           aria-label={`Карточка игрока ${selectedCardData.name}`}
@@ -797,1185 +797,6 @@ export default function ResultsV2({ fixture }: ResultsV2Props) {
         </div>
       ) : null}
 
-      <style jsx global>{`
-        * {
-          box-sizing: border-box;
-        }
-
-        body {
-          margin: 0;
-          background:
-            radial-gradient(
-              circle at 20% 0%,
-              rgba(0, 230, 118, 0.09),
-              transparent 34rem
-            ),
-            #080b0a;
-          color: #f6f7f6;
-        }
-          
-        /* ЦВЕТА И СВЕЧЕНИЕ ДЛЯ ОЧКОВ */
-        .pts-null {
-          color: #65716b !important; 
-          font-weight: 600; 
-          text-shadow: none !important; 
-        }
-
-        .pts-negative {
-          color: #ff4d4d !important;
-          text-shadow: 0 0 10px rgba(255, 77, 77, 0.7);
-        }
-
-        .pts-epic {
-          color: #fbbf24 !important;
-          text-shadow: 0 0 15px rgba(251, 191, 36, 0.8);
-          animation: pulse-epic 2s infinite ease-in-out;
-        }
-
-        @keyframes pulse-epic {
-          0%, 100% { text-shadow: 0 0 10px rgba(251, 191, 36, 0.5); }
-          50% { text-shadow: 0 0 22px rgba(251, 191, 36, 1); }
-        }
-
-        .playerCardOverlay {
-          position: fixed;
-          inset: 0;
-          z-index: 1000;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          padding: 8px;
-          background: rgba(0, 0, 0, 0.72);
-          backdrop-filter: blur(8px);
-          -webkit-backdrop-filter: blur(8px);
-          animation: overlayFadeIn 0.2s ease-out forwards;
-        }
-
-        @keyframes overlayFadeIn {
-          from { opacity: 0; }
-          to { opacity: 1; }
-        }
-
-        .resultsPage {
-          min-height: 100vh;
-          padding: 20px 14px 96px;
-          font-family:
-            Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
-            'Segoe UI', sans-serif;
-        }
-
-        @media (min-width: 1024px) {
-          .resultsPage {
-            padding: 28px 34px 56px;
-          }
-        }
-
-        .pageHeader {
-          width: min(1500px, 100%);
-          margin: 0 auto 24px;
-          display: flex;
-          justify-content: space-between;
-          align-items: flex-end;
-          gap: 24px;
-        }
-
-        .eyebrow {
-          margin: 0 0 7px;
-          color: #00e676;
-          font-size: 12px;
-          font-weight: 800;
-          letter-spacing: 0.16em;
-          text-transform: uppercase;
-        }
-
-        h1 {
-          margin: 0;
-          font-size: clamp(32px, 4vw, 58px);
-          line-height: 0.95;
-          letter-spacing: -0.045em;
-        }
-
-        .headerRound {
-          display: flex;
-          align-items: center;
-          gap: 12px;
-          color: #a7b0ab;
-          font-size: 14px;
-        }
-
-        .headerRound strong {
-          color: #fff;
-          font-size: 15px;
-        }
-
-        .mainGrid {
-          width: min(1500px, 100%);
-          margin: 0 auto;
-          display: grid;
-          grid-template-columns: minmax(0, 1fr) 430px;
-          gap: 22px;
-          align-items: start;
-        }
-
-        .leftColumn {
-          min-width: 0;
-          display: flex;
-          flex-direction: column;
-          gap: 16px;
-        }
-
-        .selectedSquadBar {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 16px;
-          padding: 12px 16px;
-          border: 1px solid rgba(255, 255, 255, 0.07);
-          border-radius: 14px;
-          background: rgba(255, 255, 255, 0.025);
-        }
-
-        .selectedSquadBar span {
-          color: #7f8a84;
-          font-size: 10px;
-          font-weight: 800;
-          letter-spacing: 0.1em;
-          text-transform: uppercase;
-        }
-
-        .selectedSquadBar strong {
-          color: #00e676;
-          font-size: 13px;
-        }
-
-        .rightColumn {
-          min-width: 0;
-          display: flex;
-          flex-direction: column;
-          gap: 16px;
-        }
-
-        .benchSection {
-          padding: 18px;
-          border: 1px solid rgba(255, 255, 255, 0.08);
-          border-radius: 22px;
-          background: rgba(255, 255, 255, 0.025);
-        }
-
-        .benchHeader {
-          display: flex;
-          align-items: flex-end;
-          justify-content: space-between;
-          gap: 18px;
-          margin-bottom: 14px;
-        }
-
-        .benchHeader > div {
-          display: flex;
-          flex-direction: column;
-          gap: 3px;
-        }
-
-        .benchEyebrow {
-          color: #7f8a84;
-          font-size: 10px;
-          font-weight: 800;
-          letter-spacing: 0.12em;
-          text-transform: uppercase;
-        }
-
-        .benchHeader strong {
-          font-size: 17px;
-        }
-
-        .benchContributionLabel {
-          color: #00e676;
-          font-size: 11px;
-          font-weight: 800;
-        }
-
-        .benchGrid {
-          display: grid;
-          grid-template-columns: repeat(4, minmax(0, 1fr));
-          gap: 10px;
-        }
-
-        .benchCard {
-          min-width: 0;
-          display: grid;
-          grid-template-columns: 38px minmax(0, 1fr) auto;
-          align-items: center;
-          gap: 10px;
-          padding: 12px;
-          border: 1px solid rgba(255, 255, 255, 0.07);
-          border-radius: 14px;
-          color: #fff;
-          background: rgba(7, 16, 13, 0.82);
-          text-align: left;
-          cursor: pointer;
-          transition:
-            transform 140ms ease,
-            border-color 140ms ease;
-        }
-
-        .benchCard:hover {
-          transform: translateY(-2px);
-          border-color: rgba(0, 230, 118, 0.35);
-        }
-
-        .benchPosition {
-          display: grid;
-          place-items: center;
-          width: 38px;
-          height: 38px;
-          border: 1px solid rgba(255, 255, 255, 0.12);
-          border-radius: 11px;
-          color: #8fa098;
-          background: rgba(255, 255, 255, 0.035);
-          font-size: 9px;
-          font-weight: 900;
-          letter-spacing: 0.06em;
-        }
-
-        .benchPlayer {
-          min-width: 0;
-          display: flex;
-          flex-direction: column;
-          gap: 3px;
-        }
-
-        .benchPlayer strong,
-        .benchPlayer span {
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-        }
-
-        .benchPlayer strong {
-          font-size: 12px;
-        }
-
-        .benchPlayer span {
-          color: #7f8a84;
-          font-size: 9px;
-        }
-
-        .benchPoints {
-          display: flex;
-          flex-direction: column;
-          align-items: flex-end;
-          gap: 2px;
-        }
-
-        .benchPoints > span {
-          color: #fff;
-          font-size: 15px;
-          font-weight: 900;
-        }
-
-        .benchPoints strong {
-          color: #00e676;
-          font-size: 8px;
-          white-space: nowrap;
-        }
-
-        .benchPoints small {
-          color: #65716b;
-          font-size: 8px;
-          white-space: nowrap;
-        }
-
-        .keyPlayersSection {
-          padding: 18px;
-          border: 1px solid rgba(255, 255, 255, 0.08);
-          border-radius: 22px;
-          background: rgba(255, 255, 255, 0.025);
-        }
-
-        .sectionHeading {
-          display: flex;
-          align-items: flex-end;
-          justify-content: space-between;
-          margin-bottom: 14px;
-        }
-
-        .sectionHeading > div {
-          display: flex;
-          flex-direction: column;
-          gap: 3px;
-        }
-
-        .sectionEyebrow {
-          color: #7f8a84;
-          font-size: 10px;
-          font-weight: 800;
-          letter-spacing: 0.12em;
-          text-transform: uppercase;
-        }
-
-        .sectionHeading strong {
-          font-size: 17px;
-        }
-
-        .keyPlayersGrid {
-          display: grid;
-          grid-template-columns: repeat(3, minmax(0, 1fr));
-          gap: 10px;
-        }
-
-        .keyPlayerCard {
-          min-width: 0;
-          display: flex;
-          flex-direction: column;
-          gap: 6px;
-          padding: 16px;
-          border: 1px solid rgba(255, 255, 255, 0.07);
-          border-radius: 14px;
-          background: rgba(7, 16, 13, 0.82);
-        }
-
-        .keyPlayerLabel {
-          color: #7f8a84;
-          font-size: 9px;
-          font-weight: 700;
-          text-transform: uppercase;
-          letter-spacing: 0.08em;
-        }
-
-        .keyPlayerCard strong {
-          overflow: hidden;
-          color: #fff;
-          font-size: 15px;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-        }
-
-        .keyPlayerValue {
-          color: #00e676;
-          font-size: 11px;
-          font-weight: 800;
-        }
-
-        .matchesSection {
-          padding: 18px;
-          border: 1px solid rgba(255, 255, 255, 0.08);
-          border-radius: 22px;
-          background: rgba(255, 255, 255, 0.025);
-        }
-
-        .matchesCount {
-          display: grid;
-          place-items: center;
-          min-width: 30px;
-          height: 30px;
-          padding: 0 8px;
-          border-radius: 999px;
-          color: #a6b0ab;
-          background: rgba(255, 255, 255, 0.06);
-          font-size: 10px;
-          font-weight: 800;
-        }
-
-        .matchesGrid {
-          display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 10px;
-        }
-
-        .matchCard {
-          min-width: 0;
-          display: grid;
-          grid-template-columns: minmax(0, 1fr) auto;
-          gap: 8px 14px;
-          padding: 14px;
-          border: 1px solid rgba(255, 255, 255, 0.07);
-          border-radius: 14px;
-          background: rgba(7, 16, 13, 0.82);
-        }
-
-        .matchTeams {
-          min-width: 0;
-          display: flex;
-          flex-direction: column;
-          gap: 5px;
-        }
-
-        .matchTeams span {
-          overflow: hidden;
-          color: #fff;
-          font-size: 11px;
-          font-weight: 750;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-        }
-
-        .matchTeamRow {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-        }
-
-        .teamLogoMini {
-          width: 16px;
-          height: 16px;
-          object-fit: contain;
-          flex-shrink: 0;
-        }
-
-        .matchScore {
-          align-self: center;
-          color: #00e676;
-          font-size: 17px;
-          white-space: nowrap;
-        }
-
-        .matchDate {
-          grid-column: 1 / -1;
-          color: #65716b;
-          font-size: 8px;
-          font-weight: 700;
-        }
-
-        .rankingSection {
-          padding: 20px;
-          border: 1px solid rgba(255, 255, 255, 0.08);
-          border-radius: 22px;
-          background:
-            linear-gradient(
-              180deg,
-              rgba(255, 255, 255, 0.035),
-              rgba(255, 255, 255, 0.012)
-            ),
-            #0b100e;
-        }
-
-        .rankingSectionHeader {
-          display: flex;
-          align-items: flex-end;
-          justify-content: space-between;
-          gap: 16px;
-          margin-bottom: 14px;
-        }
-
-        .rankingSectionHeader > div {
-          display: flex;
-          flex-direction: column;
-          gap: 3px;
-        }
-
-        .rankingSectionHeader strong {
-          font-size: 17px;
-        }
-
-        .rankingCount {
-          display: grid;
-          place-items: center;
-          min-width: 30px;
-          height: 30px;
-          padding: 0 8px;
-          border-radius: 999px;
-          color: #a6b0ab;
-          background: rgba(255, 255, 255, 0.06);
-          font-size: 10px;
-          font-weight: 800;
-        }
-
-        .rankingRows {
-          overflow: hidden;
-          border: 1px solid rgba(255, 255, 255, 0.065);
-          border-radius: 14px;
-          background: rgba(7, 16, 13, 0.72);
-        }
-
-        .rankingRow {
-          width: 100%;
-          display: grid;
-          grid-template-columns: 28px minmax(0, 1fr) auto;
-          align-items: center;
-          gap: 10px;
-          padding: 13px 12px;
-          border: 0;
-          border-top: 1px solid rgba(255, 255, 255, 0.055);
-          color: #cbd2ce;
-          background: transparent;
-          text-align: left;
-          cursor: pointer;
-          transition:
-            background 140ms ease,
-            transform 140ms ease;
-        }
-
-        .rankingRow:first-child {
-          border-top: 0;
-        }
-
-        .rankingRow:hover {
-          background: rgba(255, 255, 255, 0.035);
-        }
-
-        .rankingRow.current {
-          background: rgba(0, 230, 118, 0.065);
-          box-shadow: inset 3px 0 0 #00e676;
-        }
-
-        .rankingRow.selected {
-          background: rgba(0, 230, 118, 0.1);
-          box-shadow:
-            inset 3px 0 0 #00e676,
-            inset 0 0 0 1px rgba(0, 230, 118, 0.14);
-        }
-
-        .rankingPlace {
-          color: #7f8a84;
-          font-size: 12px;
-          font-weight: 900;
-          text-align: center;
-        }
-
-        .rankingName {
-          min-width: 0;
-          display: flex;
-          flex-direction: column;
-          gap: 3px;
-        }
-
-        .rankingNameLine {
-          min-width: 0;
-          display: flex;
-          align-items: center;
-          gap: 7px;
-        }
-
-        .rankingNameLine strong {
-          overflow: hidden;
-          color: #fff;
-          font-size: 11px;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-        }
-
-        .rankingNameLine small {
-          flex: none;
-          padding: 3px 6px;
-          border-radius: 999px;
-          color: #07100d;
-          background: #00e676;
-          font-size: 7px;
-          font-weight: 900;
-          text-transform: uppercase;
-        }
-
-        .rankingMeta {
-          overflow: hidden;
-          color: #66736c;
-          font-size: 8px;
-          font-weight: 650;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-        }
-
-        .rankingTotal {
-          color: #00e676;
-          font-size: 14px;
-          text-align: right;
-        }
-
-        .pitchShell {
-          min-width: 0;
-          padding: 12px;
-          border: 1px solid rgba(255, 255, 255, 0.08);
-          border-radius: 26px;
-          background: rgba(255, 255, 255, 0.025);
-          box-shadow: 0 24px 80px rgba(0, 0, 0, 0.3);
-        }
-
-        .pitch {
-          position: relative;
-          min-height: 720px;
-          overflow: hidden;
-          border-radius: 18px;
-          border: 2px solid rgba(255, 255, 255, 0.34);
-          background:
-            linear-gradient(
-              90deg,
-              rgba(255, 255, 255, 0.025) 50%,
-              transparent 50%
-            ),
-            linear-gradient(
-              180deg,
-              #17462c 0%,
-              #0e3924 48%,
-              #17462c 100%
-            );
-          background-size: 16.666% 100%, 100% 100%;
-        }
-
-        .pitch::before {
-          content: '';
-          position: absolute;
-          inset: 0;
-          background: repeating-linear-gradient(
-            90deg,
-            rgba(255, 255, 255, 0.028) 0,
-            rgba(255, 255, 255, 0.028) 90px,
-            transparent 90px,
-            transparent 180px
-          );
-          pointer-events: none;
-        }
-
-        .pitchHalfLine {
-          position: absolute;
-          top: 50%;
-          left: 0;
-          right: 0;
-          border-top: 2px solid rgba(255, 255, 255, 0.28);
-        }
-
-        .centerCircle {
-          position: absolute;
-          top: 50%;
-          left: 50%;
-          width: 142px;
-          height: 142px;
-          border: 2px solid rgba(255, 255, 255, 0.28);
-          border-radius: 50%;
-          transform: translate(-50%, -50%);
-        }
-
-        .centerCircle::after {
-          content: '';
-          position: absolute;
-          top: 50%;
-          left: 50%;
-          width: 7px;
-          height: 7px;
-          border-radius: 50%;
-          background: rgba(255, 255, 255, 0.42);
-          transform: translate(-50%, -50%);
-        }
-
-        .topBox,
-        .bottomBox {
-          position: absolute;
-          left: 50%;
-          width: 42%;
-          height: 16%;
-          border: 2px solid rgba(255, 255, 255, 0.28);
-          transform: translateX(-50%);
-        }
-
-        .topBox {
-          top: -2px;
-          border-top: 0;
-        }
-
-        .bottomBox {
-          bottom: -2px;
-          border-bottom: 0;
-        }
-
-        .formation {
-          position: absolute;
-          inset: 28px 34px;
-          z-index: 2;
-          display: grid;
-          grid-template-rows: repeat(4, 1fr);
-          align-items: center;
-        }
-
-        .pitchLine {
-          display: flex;
-          justify-content: space-evenly;
-          align-items: center;
-          gap: 10px;
-        }
-
-        .playerChip {
-          position: relative;
-          width: clamp(110px, 12vw, 160px);
-          padding: 0;
-          border: 0;
-          border-radius: 15px;
-          color: #fff;
-          background: rgba(7, 16, 13, 0.9);
-          box-shadow:
-            0 12px 28px rgba(0, 0, 0, 0.24),
-            0 0 0 1px rgba(255, 255, 255, 0.08);
-          cursor: pointer;
-          overflow: visible;
-          transition:
-            transform 140ms ease,
-            box-shadow 140ms ease;
-        }
-
-        .playerChip:hover {
-          transform: translateY(-3px);
-          box-shadow:
-            0 15px 34px rgba(0, 0, 0, 0.34),
-            0 0 0 1px rgba(0, 230, 118, 0.42);
-        }
-
-        .playerBadge {
-          position: relative;
-          min-height: 64px; 
-          display: flex;
-          align-items: center;
-          justify-content: flex-start; 
-          padding-left: 10px;
-          border-radius: 15px 15px 0 0;
-          background: linear-gradient(
-            145deg,
-            rgba(0, 230, 118, 0.18),
-            rgba(255, 255, 255, 0.035)
-          );
-          overflow: hidden; 
-        }
-
-        .injuryBadgePitch {
-          position: absolute;
-          top: -6px;
-          right: 18px; 
-          z-index: 20;
-          width: 22px;
-          height: 22px;
-          object-fit: contain;
-          filter: drop-shadow(0 0 7px rgba(255, 45, 65, 0.72));
-          pointer-events: none;
-        }
-
-        .benchPlayerNameRow {
-          display: flex;
-          align-items: center;
-          gap: 5px;
-        }
-
-        .injuryBadgeBench {
-          width: 14px;
-          height: 14px;
-          object-fit: contain;
-          filter: drop-shadow(0 0 4px rgba(255, 45, 65, 0.6));
-        }
-
-        .playerPhotoWrapper {
-          position: absolute;
-          right: 5px; 
-          bottom: 0;
-          width: 70%; 
-          height: 115%; 
-          z-index: 1;
-          pointer-events: none;
-        }
-
-        .playerPhoto {
-          width: 100%;
-          height: 100%;
-          object-fit: contain;
-          object-position: bottom right;
-        }
-
-        .playerPhotoGradient {
-          position: absolute;
-          top: 0;
-          bottom: 0;
-          left: -100%; 
-          right: -20%; 
-          background: linear-gradient(
-            to top,
-            rgba(7, 16, 13, 1) 0%,
-            rgba(7, 16, 13, 0.7) 30%,
-            transparent 95%
-          );
-        }
-
-        .shirtIcon {
-          display: grid;
-          place-items: center;
-          width: 42px;
-          height: 42px;
-          border: 1px solid rgba(255, 255, 255, 0.16);
-          border-radius: 13px;
-          background: #122019;
-          color: #8fa098;
-          font-size: 10px;
-          font-weight: 900;
-          letter-spacing: 0.08em;
-        }
-
-        .roleMark {
-          position: absolute;
-          top: -8px; 
-          z-index: 10;
-          display: grid;
-          place-items: center;
-          width: 24px;
-          height: 24px;
-          border-radius: 50%;
-          font-size: 11px;
-          font-weight: 900;
-          box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4); 
-        }
-
-        .captain {
-          right: -6px; 
-          background: #00e676;
-          color: #07100d;
-        }
-
-        .vice {
-          left: -6px; 
-          background: rgba(255, 255, 255, 0.15);
-          backdrop-filter: blur(4px); 
-          border: 1px solid rgba(255, 255, 255, 0.1);
-          color: #fff;
-        }
-
-        .playerName {
-          overflow: hidden;
-          padding: 8px 9px 4px;
-          font-size: 13px;
-          font-weight: 800;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-        }
-
-        .playerMeta {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 6px;
-          padding: 0 9px 9px;
-          color: #8fa098;
-          font-size: 10px;
-        }
-
-        .playerMeta span {
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-        }
-
-        .playerMeta strong {
-          flex: none;
-          color: #00e676;
-          font-size: 13px;
-        }
-
-        .summary {
-          display: flex;
-          flex-direction: column;
-          gap: 18px;
-          padding: 24px;
-          border: 1px solid rgba(255, 255, 255, 0.09);
-          border-radius: 26px;
-          background:
-            linear-gradient(
-              180deg,
-              rgba(255, 255, 255, 0.045),
-              rgba(255, 255, 255, 0.015)
-            ),
-            #0b100e;
-          box-shadow: 0 24px 80px rgba(0, 0, 0, 0.26);
-        }
-
-        .summaryEyebrow,
-        .roundBlock,
-        .breakdownHeader,
-        .breakdownRows > div {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 14px;
-        }
-
-        .summaryEyebrow {
-          color: #00e676;
-          font-size: 12px;
-          font-weight: 900;
-          letter-spacing: 0.12em;
-        }
-
-        .status {
-          padding: 7px 10px;
-          border-radius: 999px;
-          font-size: 10px;
-          letter-spacing: 0.1em;
-        }
-
-        .status.finished {
-          background: rgba(255, 255, 255, 0.08);
-          color: #c3ccc7;
-        }
-
-        .status.live {
-          background: rgba(0, 230, 118, 0.14);
-          color: #00e676;
-        }
-
-        .roundBlock {
-          padding-bottom: 18px;
-          border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-        }
-
-        .roundName {
-          margin: 0 0 4px;
-          font-size: 24px;
-          font-weight: 850;
-          letter-spacing: -0.03em;
-        }
-
-        .roundDate {
-          margin: 0;
-          color: #7f8a84;
-          font-size: 12px;
-        }
-
-        .matchesProgress {
-          display: flex;
-          flex-direction: column;
-          align-items: flex-end;
-          gap: 2px;
-        }
-
-        .matchesProgress strong {
-          font-size: 18px;
-        }
-
-        .matchesProgress span,
-        .muted {
-          color: #7f8a84;
-          font-size: 11px;
-        }
-
-        .managerBlock {
-          display: flex;
-          flex-direction: column;
-          gap: 5px;
-        }
-
-        .managerName {
-          overflow: hidden;
-          font-size: 19px;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-        }
-
-        .totalBlock {
-          padding: 22px;
-          border: 1px solid rgba(0, 230, 118, 0.17);
-          border-radius: 20px;
-          background: rgba(0, 230, 118, 0.055);
-        }
-
-        .totalPoints {
-          display: block;
-          margin: 5px 0 3px;
-          color: #fff;
-          font-size: clamp(54px, 6vw, 78px);
-          line-height: 0.92;
-          letter-spacing: -0.06em;
-        }
-
-        .totalBreakdown {
-          color: #8fa098;
-          font-size: 11px;
-        }
-
-        .summaryGrid {
-          display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 10px;
-        }
-
-        .summaryStat {
-          padding: 14px;
-          border: 1px solid rgba(255, 255, 255, 0.07);
-          border-radius: 14px;
-          background: rgba(255, 255, 255, 0.025);
-        }
-
-        .summaryStat span {
-          display: block;
-          margin-bottom: 5px;
-          color: #7f8a84;
-          font-size: 10px;
-        }
-
-        .summaryStat strong {
-          font-size: 21px;
-        }
-
-        .squadBreakdown {
-          padding: 17px;
-          border-radius: 16px;
-          background: rgba(255, 255, 255, 0.025);
-        }
-
-        .breakdownHeader {
-          padding-bottom: 12px;
-          border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-        }
-
-        .breakdownHeader span {
-          color: #c3ccc7;
-          font-size: 12px;
-          font-weight: 700;
-        }
-
-        .breakdownHeader strong {
-          color: #00e676;
-          font-size: 18px;
-        }
-
-        .breakdownRows {
-          padding-top: 7px;
-        }
-
-        .breakdownRows > div {
-          padding: 7px 0;
-          color: #89958f;
-          font-size: 11px;
-        }
-
-        .breakdownRows strong {
-          color: #fff;
-          font-size: 12px;
-        }
-
-        .provisional {
-          margin-top: auto;
-          padding: 12px 14px;
-          border: 1px solid rgba(0, 230, 118, 0.12);
-          border-radius: 12px;
-          color: #91a29a;
-          background: rgba(0, 230, 118, 0.035);
-          font-size: 11px;
-          line-height: 1.5;
-        }
-
-        @media (max-width: 1200px) {
-          .benchGrid {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-          }
-        }
-
-        @media (max-width: 700px) {
-          .keyPlayersGrid {
-            grid-template-columns: 1fr;
-          }
-
-          .matchesGrid {
-            grid-template-columns: 1fr;
-          }
-
-          .benchGrid {
-            grid-template-columns: 1fr;
-          }
-
-          .benchCard {
-            grid-template-columns: 38px minmax(0, 1fr) auto;
-          }
-        }
-
-        @media (max-width: 1050px) {
-          .mainGrid {
-            grid-template-columns: minmax(0, 1fr) 320px;
-          }
-
-          .pitch {
-            min-height: 660px;
-          }
-
-          .resultsPage {
-            padding: 24px;
-          }
-        }
-
-        @media (max-width: 820px) {
-          .resultsPage {
-            padding: 18px;
-          }
-
-          .mainGrid {
-            grid-template-columns: 1fr;
-          }
-
-          .rightColumn {
-            display: contents;
-          }
-
-          .summary {
-            order: -2;
-          }
-
-          .leftColumn {
-            order: 0;
-          }
-
-          .rankingSection {
-            order: 1;
-          }
-
-          .pitch {
-            min-height: 620px;
-          }
-
-          .formation {
-            inset: 18px 8px;
-          }
-
-          .pitchLine {
-            gap: 4px;
-          }
-
-          .playerChip {
-            width: clamp(64px, 18vw, 74px);
-            border-radius: 12px;
-          }
-
-          .playerBadge {
-            min-height: 52px; 
-            padding-left: 6px; 
-            border-radius: 12px 12px 0 0;
-          }
-
-          .shirtIcon {
-            width: 34px;
-            height: 34px;
-            border-radius: 10px;
-            font-size: 8px;
-          }
-
-          .roleMark {
-            top: -5px;
-            width: 20px;
-            height: 20px;
-            font-size: 9px;
-          }
-
-          .captain {
-            right: -5px;
-          }
-
-          .vice {
-            left: -5px;
-          }
-
-          .playerName {
-            padding: 7px 5px 3px;
-            font-size: 10px;
-          }
-
-          .playerMeta {
-            padding: 0 5px 7px;
-            font-size: 8px;
-          }
-
-          .playerMeta strong {
-            font-size: 11px;
-          }
-        }
-      `}</style>
-    </main>
+    </div>
   );
 }

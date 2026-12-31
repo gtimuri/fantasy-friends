@@ -1,116 +1,104 @@
 'use client';
 
 import Link from 'next/link';
-import { BallonDorWidget } from '@/components/ui/BallonDorWidget'; // <-- Импортируем виджет
+import { useEffect, useState } from 'react';
+import { ArrowRight } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
+import { currentGameweek, previousSquad, transferCount } from '@/lib/current-gameweek';
+import { LEAGUE_CONFIG, type LeagueConfig } from '@/lib/league-config';
+import WrappedEntry from '@/components/wrapped/WrappedEntry';
+import './tournaments.css';
+
+async function loadTournament(league: LeagueConfig, userId: string) {
+  const { data: week, error } = await currentGameweek(league);
+  if (error) throw error;
+  if (!week) return { round: null, status: 'Тур не назначен', detail: '' };
+
+  const round = week.round ?? (league.slug === 'ucl' && week.id > 100 ? week.id - 100 : week.id);
+  const [team, previous, fixtures] = await Promise.all([
+    supabase.from('user_teams').select('starters, bench, captain_id, vice_captain_id, transfers_used, transfers_gameweek_id')
+      .eq('user_id', userId).eq('league', league.slug).maybeSingle(),
+    previousSquad(userId, league.slug, week.id),
+    supabase.from('fixtures').select('start_time').eq('season_id', league.seasonId)
+      .eq('round', round).order('start_time').limit(1).maybeSingle(),
+  ]);
+  if (team.error || previous.error || fixtures.error) throw new Error('Не удалось загрузить тур');
+
+  const squad = team.data;
+  const ids = [...(squad?.starters ?? []), ...(squad?.bench ?? [])].filter(Number.isFinite);
+  const ready = ids.length === 15 && squad?.captain_id && squad?.vice_captain_id;
+  const closed = week.deadline_time && Date.now() >= Date.parse(week.deadline_time);
+  const date = fixtures.data?.start_time;
+  const next = date ? 'Следующие матчи ' + new Date(date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }) : '';
+  if (closed) return { round, status: ready ? 'Состав готов' : 'Состав не готов', detail: 'Трансферы закрыты' };
+  if (!previous.data || !squad) return { round, status: ready ? 'Состав готов' : 'Собрать состав', detail: next };
+  const old = [...(previous.data.starters ?? []), ...(previous.data.bench ?? [])].filter(Number.isFinite);
+  const saved = squad.transfers_gameweek_id === week.id ? squad.transfers_used ?? 0 : 0;
+  const remaining = Math.max(0, 3 - Math.max(saved, transferCount(old, ids)));
+  return { round, status: `${remaining} ${remaining === 1 ? 'трансфер' : remaining ? 'трансфера' : 'трансферов'}`, detail: next };
+}
+
+function Tournament({ league }: { league: LeagueConfig }) {
+  const [info, setInfo] = useState<Awaited<ReturnType<typeof loadTournament>>>();
+  useEffect(() => {
+    let active = true;
+    supabase.auth.getSession().then(async ({ data }) => {
+      if (!data.session) {
+        if (active) setInfo({ round: null, status: 'Войти', detail: '' });
+        return;
+      }
+      const result = await loadTournament(league, data.session.user.id);
+      if (active) setInfo(result);
+    }).catch(() => {
+      if (active) setInfo({ round: null, status: 'Данные тура недоступны', detail: '' });
+    });
+    return () => { active = false; };
+  }, [league]);
+
+  return (
+    <Link href={`/${league.slug}/squad`} className={`tournament-card ${league.slug}`}>
+      <span className="tournament-art" />
+      <div className="tournament-body">
+        <div>
+          <b>{league.slug === 'epl' ? 'АПЛ' : 'ЛЧ'}{info?.round && ` · Тур ${info.round}`}</b>
+          <h2>{league.slug === 'epl' ? 'Английская Премьер-лига' : league.label}</h2>
+        </div>
+        <div className="tournament-status">
+          <strong>{info?.status ?? 'Загрузка…'}</strong>
+          {info?.detail && <span>{info.detail}</span>}
+        </div>
+        <span className="tournament-action">Мой состав <ArrowRight /></span>
+      </div>
+    </Link>
+  );
+}
 
 export default function MainPage() {
   return (
-    <div className="min-h-screen bg-transparent font-sans pb-20 px-4 md:px-8 relative overflow-hidden">
-      
-      {/* ФОНОВАЯ КАРТИНКА НА ВСЮ СТРАНИЦУ (опущена ниже на экране) */}
-      <div 
-        className="fixed inset-0 bg-cover pointer-events-none z-0"
-        style={{ 
-          backgroundImage: "url('/wallpaper-epl.png')",
-          backgroundPosition: 'center 15%' 
-        }}
-      />
-      {/* Затемнение фона, чтобы карточки и текст оставались читаемыми */}
-      <div className="fixed inset-0 bg-black/70 pointer-events-none z-0" />
-
-      <div className="max-w-6xl mx-auto animate-fade-in relative z-10 pt-4">
-        
-        <div className="text-center mb-8">
-          <h1 className="text-2xl md:text-4xl font-black text-white uppercase tracking-wider">
-            Выбор <span className="text-[#00e676]">Турнира</span>
-          </h1>
-        </div>
-
-        {/* Главный контейнер в стиле Battle Pass */}
-        <div className="flex flex-col gap-4">
-          
-          {/* 1. ГЛАВНЫЙ БАННЕР: АПЛ */}
-          <Link 
-            href="/epl/squad" 
-            className="relative group overflow-hidden rounded-2xl bg-[#0b1a10] block cursor-pointer shadow-2xl transition-all duration-500 hover:scale-[1.01] hover:shadow-[0_0_50px_rgba(0,230,118,0.3)] border border-[#00e676]/30 hover:border-[#00e676]"
-          >
-            <div className="absolute inset-0 bg-[url('/epl-bg.png')] bg-cover bg-center group-hover:scale-105 transition-transform duration-700 ease-out opacity-40 group-hover:opacity-65" />
-            
-            <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/50 to-transparent" />
-            <div className="absolute top-0 right-1/4 w-96 h-96 bg-[#00e676]/15 rounded-full blur-3xl pointer-events-none" />
-
-            <div className="relative z-20 p-8 md:p-12 flex flex-col items-center text-center min-h-[320px] md:min-h-[380px] justify-end">
-              <div className="inline-block bg-[#00e676] text-black text-[10px] font-black uppercase tracking-widest px-3 py-1 mb-4 transform -skew-x-12 shadow-md">
-                Текущий сезон • Главный ивент
-              </div>
-              <h2 className="text-3xl md:text-6xl font-black text-white uppercase tracking-tighter leading-none mb-3 transform -skew-x-6 drop-shadow-lg">
-                Английская Премьер-Лига
-              </h2>
-              <p className="text-zinc-300 text-xs md:text-sm font-bold uppercase tracking-wider drop-shadow max-w-xl">
-                Собери состав. Управляй бюджетом. Победи друзей в самом популярном турнире.
-              </p>
-            </div>
-          </Link>
-
-          {/* НИЖНИЙ РЯД: 2 КАРТОЧКИ */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            
-            {/* 2. ЛИГА ЧЕМПИОНОВ */}
-            <Link 
-              href="/ucl/squad"
-              className="relative group overflow-hidden rounded-2xl bg-[#09101d] block shadow-xl transition-all duration-500 hover:scale-[1.02] hover:shadow-[0_0_30px_rgba(59,130,246,0.3)] border border-blue-500/30 hover:border-blue-500 cursor-pointer h-[200px]"
-              >
-              <div className="absolute inset-0 bg-[url('/ucl-bg.png')] bg-cover bg-center group-hover:scale-110 transition-transform duration-700 ease-out opacity-40 group-hover:opacity-65" />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/50 to-transparent" />
-
-              <div className="absolute bottom-0 left-0 p-5 z-20 w-full">
-                <span className="text-[10px] font-black text-blue-400 uppercase tracking-widest block mb-1">
-                  Текущий сезон
-                </span>
-                <h3 className="text-xl md:text-2xl font-black text-white uppercase tracking-tight leading-none mb-1 drop-shadow-md">
-                  Лига Чемпионов
-                </h3>
-                <p className="text-zinc-400 text-[10px] font-bold uppercase tracking-wider">
-                  Лучшие клубы Европы
-                </p>
-              </div>
-            </Link>
-
-            {/* 3. ПРЕДИКТЫ */}
-            <Link 
-              href="/epl/predictions"
-              className="relative group overflow-hidden rounded-2xl bg-[#120a1d] block shadow-xl transition-all duration-500 hover:scale-[1.02] hover:shadow-[0_0_30px_rgba(168,85,247,0.3)] border border-purple-500/30 hover:border-purple-500 cursor-pointer h-[200px]"
-            >
-              <div className="absolute inset-0 bg-[url('/predicts-bg.png')] bg-cover bg-center group-hover:scale-110 transition-transform duration-700 ease-out opacity-30 group-hover:opacity-50" />
-              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-32 h-32 bg-purple-600/30 rounded-full blur-2xl group-hover:bg-purple-600/50 transition-all duration-500" />
-
-              <div className="absolute bottom-0 left-0 p-5 z-20 w-full bg-gradient-to-t from-black/90 to-transparent">
-                <span className="text-[10px] font-black text-purple-400 uppercase tracking-widest block mb-1">
-                  Активно
-                </span>
-                <h3 className="text-xl md:text-2xl font-black text-white uppercase tracking-tight leading-none mb-1">
-                  Предикты
-                </h3>
-                <p className="text-zinc-400 text-[10px] font-bold uppercase tracking-wider">
-                  Бонусные очки за исходы
-                </p>
-              </div>
-            </Link>
-
-          </div>
-
-          {/* 4. ВИДЖЕТ ЗОЛОТОГО МЯЧА */}
-          <div className="w-full mt-2">
-            <BallonDorWidget />
-          </div>
-
-        </div>
+    <div className="tournaments">
+      <div className="tournament-title">
+        <h1>Выбор <span>турнира</span></h1>
+        <span>Сезон 2026/27</span>
       </div>
-
-      <style dangerouslySetInnerHTML={{__html: `
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
-        .animate-fade-in { animation: fadeIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-      `}} />
+      <WrappedEntry tournamentHub />
+      <div className="tournament-grid">
+        <div className="tournament-leagues">
+          <Tournament league={LEAGUE_CONFIG.epl} />
+          <Tournament league={LEAGUE_CONFIG.ucl} />
+        </div>
+        <Link href="/epl/predictions" className="tournament-card predictions">
+          <img src="/predicts-bg.png" alt="" />
+          <div className="tournament-body">
+            <div>
+              <b>Бонусные очки</b>
+              <h2>Предикты</h2>
+              <p>Угадывай исходы и отвечай на вопросы тура.</p>
+            </div>
+            <span className="tournament-action">К предиктам <ArrowRight /></span>
+          </div>
+        </Link>
+      </div>
+      <footer>FANTASY &amp; FRIENDS · 26/27</footer>
     </div>
   );
 }

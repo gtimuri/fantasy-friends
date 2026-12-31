@@ -192,18 +192,17 @@ export default function AchievementsSection() {
   const previewItems = items.filter((item) => Boolean(item.progress?.[0]?.earned_at)).slice(0, 3);
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-white/[0.07] bg-[#101319]/90 shadow-2xl backdrop-blur-2xl">
+    <section className="panel overflow-hidden">
       <div className="p-4 sm:px-5 sm:py-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#36d98b]/15 bg-[#36d98b]/[0.08]">
-            <Trophy className="h-5 w-5 text-[#36d98b]" />
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#36d98b]/15 bg-[var(--accent)]/[0.08]">
+            <Trophy className="h-5 w-5 text-[#f6d58f]" />
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <h2 className="text-sm font-black tracking-tight text-white sm:text-base">Достижения</h2>
-              <span className="rounded-md border border-white/[0.07] bg-white/[0.035] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-zinc-500">Коллекция</span>
+              <h2 className="text-[17px] tracking-tight text-white min-[390px]:text-xl sm:text-2xl">Достижения</h2>
             </div>
-            <div className="mt-1 flex items-center gap-2 text-[10px] text-zinc-500">
+            <div className="mt-1 flex items-center gap-2 text-xs text-[var(--muted)]">
               <span><b className="text-zinc-200 tabular-nums">{earnedCount}</b> из {totalCount || '—'} получено</span>
               <span className="h-1 w-1 rounded-full bg-zinc-700" />
               <span className="tabular-nums">{percent}%</span>
@@ -212,7 +211,7 @@ export default function AchievementsSection() {
           <button
             type="button"
             onClick={() => setIsExpanded((value) => !value)}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/[0.09] bg-white/[0.04] px-3 py-2 text-[10px] font-black uppercase tracking-wider text-zinc-300 transition hover:border-[#36d98b]/30 hover:bg-[#36d98b]/[0.07] hover:text-white"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/[0.09] bg-white/[0.04] px-3 py-2 text-[10px] font-black uppercase tracking-wider text-zinc-300 transition hover:border-[#36d98b]/30 hover:bg-[var(--accent)]/[0.07] hover:text-white"
             aria-expanded={isExpanded}
           >
             {isExpanded ? 'Свернуть' : 'Открыть'}
@@ -220,7 +219,7 @@ export default function AchievementsSection() {
           </button>
         </div>
         <div className="mt-3 h-1 overflow-hidden rounded-full bg-white/[0.07]">
-          <div className="h-full rounded-full bg-[#36d98b] transition-all duration-500" style={{ width: `${percent}%` }} />
+          <div className="h-full rounded-full bg-[var(--accent)] transition-all duration-500" style={{ width: `${percent}%` }} />
         </div>
         {!isExpanded && !loading && !error && (
           <div className="mt-3 flex items-center gap-2">
@@ -233,7 +232,7 @@ export default function AchievementsSection() {
                     </span>
                   ))}
                 </div>
-                <span className="truncate text-[10px] text-zinc-500">{earnedCount === 1 ? 'Первое достижение открыто' : 'Последние награды в коллекции'}</span>
+                <span className="truncate text-xs text-[var(--muted)]">{earnedCount === 1 ? 'Первое достижение открыто' : 'Последние награды в коллекции'}</span>
               </>
             ) : (
               <span className="text-[10px] text-zinc-600">Выполняй условия туров, чтобы открывать награды</span>
@@ -245,7 +244,7 @@ export default function AchievementsSection() {
             <div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {FILTERS.map((item) => (
                 <button key={item.id} type="button" onClick={() => { setFilter(item.id); setPage(0); }}
-                  className={`shrink-0 rounded-lg border px-3 py-1.5 text-[10px] font-bold transition ${filter === item.id ? 'border-[#36d98b]/30 bg-[#36d98b]/[0.09] text-[#8ce8bb]' : 'border-white/[0.06] bg-black/10 text-zinc-500 hover:text-zinc-200'}`}>
+                  className={`shrink-0 rounded-lg border px-3 py-1.5 text-[10px] font-bold transition ${filter === item.id ? 'border-[#36d98b]/30 bg-[var(--accent)]/[0.09] text-[#8ce8bb]' : 'border-white/[0.06] bg-black/10 text-zinc-500 hover:text-zinc-200'}`}>
                   {item.label}
                 </button>
               ))}
@@ -322,7 +321,7 @@ export default function AchievementsSection() {
 
       {selected && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 px-4 py-6 backdrop-blur-sm" onClick={() => setSelected(null)}>
-          <div className="w-full max-w-sm rounded-2xl border border-white/[0.1] bg-[#151920] p-5 shadow-2xl" onClick={(event) => event.stopPropagation()}>
+          <div role="dialog" aria-modal="true" aria-label={selected.title} tabIndex={-1} ref={node => node?.focus()} onKeyDown={e => { if (e.key === "Escape") setSelected(null); }} className="panel w-full max-w-sm max-h-[90dvh] overflow-y-auto p-5" onClick={(event) => event.stopPropagation()}>
             <div className="flex items-center justify-between">
               <span className={`rounded-md border px-2 py-1 text-[9px] font-black uppercase tracking-wider ${RARITY_META[selected.rarity].className}`}>{RARITY_META[selected.rarity].label}</span>
               <button type="button" onClick={() => setSelected(null)} className="rounded-lg p-1.5 text-zinc-500 hover:bg-white/[0.06] hover:text-white" aria-label="Закрыть"><X className="h-4 w-4" /></button>
@@ -338,12 +337,12 @@ export default function AchievementsSection() {
                 <span className="text-zinc-200 tabular-nums">{formatProgress(Number(selected.progress?.[0]?.current_value ?? 0))} / {formatProgress(Number(selected.progress?.[0]?.target_value ?? selected.target_value))}</span>
               </div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[0.07]">
-                <div className="h-full rounded-full bg-[#36d98b]" style={{ width: `${Math.min(100, (Number(selected.progress?.[0]?.current_value ?? 0) / Number(selected.progress?.[0]?.target_value ?? selected.target_value)) * 100)}%` }} />
+                <div className="h-full rounded-full bg-[var(--accent)]" style={{ width: `${Math.min(100, (Number(selected.progress?.[0]?.current_value ?? 0) / Number(selected.progress?.[0]?.target_value ?? selected.target_value)) * 100)}%` }} />
               </div>
               {selected.progress?.[0]?.earned_at ? (
                 <div className="mt-3 text-[10px] font-bold text-emerald-300">Получено {new Date(selected.progress[0].earned_at).toLocaleDateString('ru-RU')}</div>
               ) : (
-                <div className="mt-3 text-[10px] text-zinc-500">Награда откроется автоматически после выполнения условия.</div>
+                <div className="mt-3 text-xs text-[var(--muted)]">Награда откроется автоматически после выполнения условия.</div>
               )}
             </div>
           </div>

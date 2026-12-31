@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { WrappedData } from '@/lib/wrapped/types';
+import YearRecap from '@/components/year-recap/YearRecap';
 import Stories from '@/components/wrapped/Stories';
 import { buildSlides } from '@/components/wrapped/slides';
 import { markWrappedOpened } from '@/lib/wrapped/seen';
@@ -16,6 +17,11 @@ type State =
   | { status: 'ready'; data: WrappedData };
 
 export default function WrappedPage() {
+  const params = useParams();
+  return params.league === 'epl' ? <YearRecap /> : <UclWrappedPage />;
+}
+
+function UclWrappedPage() {
   const params = useParams();
   const router = useRouter();
   const league = params.league as string;

@@ -4,9 +4,10 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronRight, X } from 'lucide-react';
+import { ChevronRight, Gift, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { Medal, TitleIcon } from './icons';
+import { YEAR_RECAP_ENABLED,YEAR_RECAP_HREF } from '@/lib/year-recap/config';
 import { WRAPPED_ENABLED, WRAPPED_HREF } from '@/lib/wrapped/config';
 
 const BANNER_HIDDEN_KEY = 'wrapped-ucl-26-banner-hidden';
@@ -183,20 +184,39 @@ function WrappedWelcome({ eligible }: { eligible: boolean }) {
   );
 }
 
-export default function WrappedEntry() {
+export default function WrappedEntry({ tournamentHub = false }: { tournamentHub?: boolean }) {
   const pathname = usePathname() ?? '';
   const hasSession = useHasSession();
 
-  if (!WRAPPED_ENABLED) return null;
+  if (!WRAPPED_ENABLED && !YEAR_RECAP_ENABLED) return null;
 
   const isUcl = pathname === '/ucl' || pathname.startsWith('/ucl/');
   const isWrappedPage = pathname.startsWith(WRAPPED_HREF);
-  const onTournamentHub = pathname === '/main';
+  if (pathname === '/main') {
+    if (!tournamentHub) return null;
+    return hasSession ? (
+      <>
+      {YEAR_RECAP_ENABLED && <Link href={YEAR_RECAP_HREF} className="tournament-wrapped">
+        <Gift aria-hidden="true" />
+        <span><strong>АПЛ · Твои итоги 2026</strong><small>Открой пак с персональной статистикой и тренерским двойником</small></span>
+        <span>Открыть →</span>
+      </Link>}
+      {WRAPPED_ENABLED && <Link href={WRAPPED_HREF} className="tournament-wrapped">
+        <Gift aria-hidden="true" />
+        <span>
+          <strong>UCL Wrapped: итоги первой половины сезона готовы</strong>
+          <small>Твои достижения и карточки сезона</small>
+        </span>
+        <span>Смотреть →</span>
+      </Link>}
+      </>
+    ) : null;
+  }
 
   return (
     <>
-      <WrappedBanner visible={hasSession && !isWrappedPage && (isUcl || onTournamentHub)} />
-      <WrappedWelcome eligible={hasSession && isUcl && !isWrappedPage} />
+      <WrappedBanner visible={WRAPPED_ENABLED && hasSession && !isWrappedPage && isUcl} />
+      <WrappedWelcome eligible={WRAPPED_ENABLED && hasSession && isUcl && !isWrappedPage} />
     </>
   );
 }
